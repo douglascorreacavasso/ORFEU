@@ -1,0 +1,308 @@
+====================================================================
+        ORFEU — DOCUMENTACAO COMPLETA DO SISTEMA
+        Estudio local de Musica e Voz  |  versao 1.0
+        Maquina alvo: RTX 3060 12GB / Ryzen 7 5700X / 32GB RAM
+====================================================================
+
+--------------------------------------------------------------------
+ 1. O QUE E O ORFEU
+--------------------------------------------------------------------
+O ORFEU nao e um unico programa de IA. Ele e uma PLATAFORMA DE
+ORQUESTRACAO: um nucleo (o "Mestre") que coordena varios MOTORES
+especialistas. O Mestre nunca gera audio sozinho — ele decide qual
+motor usar, com quais parametros, e junta os resultados.
+
+Tudo roda LOCAL, no seu PC. Sem nuvem, sem creditos, sem limite.
+Detecta a placa NVIDIA e usa CUDA automaticamente.
+
+--------------------------------------------------------------------
+ 2. COMO INSTALAR E ABRIR
+--------------------------------------------------------------------
+INSTALAR.bat  -> roda UMA vez. Ele:
+   1. Confere Python e Git.
+   2. Cria o ambiente isolado (venv) e instala as dependencias.
+   3. Instala o PyTorch (CUDA se tiver NVIDIA, CPU se nao tiver).
+      >> Este passo e obrigatorio: a clonagem de voz depende dele.
+   4. Instala o XTTS (clonagem de voz).
+   5. Instala o gerenciador "uv".
+   6. Baixa o ACE-Step do seu GitHub (fork) e roda "uv sync".
+   7. Baixa o YuE do seu GitHub (fork).
+   8. Faz AUTO-TESTE de tudo e escreve o resultado em setup_log.txt.
+   9. Cria o atalho "ORFEU Estudio" na Area de Trabalho.
+   Downloads sao idempotentes: o que ja existe nao e rebaixado.
+
+ORFEU.bat  -> o botao do dia a dia. Abre em JANELA NATIVA do Windows
+              (nao e navegador, nao tem barra de endereco).
+
+LOGS: setup_log.txt (instalacao) e orfeu_log.txt (execucao).
+      Se algo falhar, esses arquivos dizem exatamente o que foi.
+
+--------------------------------------------------------------------
+ 3. AS TELAS (barra superior)
+--------------------------------------------------------------------
+
+3.1 MUSICA — "Invoque uma cancao"
+    - Campo de LETRA (com marcacoes [verso] / [refrao]).
+    - Campo de ESTILO + 16 etiquetas clicaveis (trap, pop, rock,
+      gospel, funk, sertanejo, lo-fi, cinematografico, synthwave,
+      epico, sombrio, romantico, 808 graves, cordas, piano, coral).
+    - BPM (60-180), TOM (C, G, D, A, E, Am, Em, Dm, F).
+    - DURACAO LIVRE: digite o que quiser (3:30, 40s, 10min) ou
+      escolha "A IA decide". Nunca e fixa.
+    - Indicador do motor de musica + botao "Ligar motor de musica"
+      (sobe o servidor do ACE-Step; na 1a vez ele baixa os modelos).
+    - Botao INVOCAR: manda o pedido ao motor e traz o resultado.
+    - MESA MULTIFAIXA (abaixo) — ver item 3.7.
+
+3.2 VOZ — "De voz ao texto"  (locucao / propaganda / narracao)
+    - Texto livre.
+    - Escolha de VOZ (Piper: PT-BR e ingles).
+    - AMBIENCIA: Nenhum, Propaganda/Radio, Podcast, Cinematico,
+      Sussurro, Telefone/retro, Estadio.
+    - "Voz criada": aplica por cima uma voz que voce criou.
+    - Controles: Energia, Tom, Velocidade, Volume.
+    - LINHA DE INTENSIDADE (entonacao): um grafico onde voce ARRASTA
+      as bolinhas (cima/baixo E para os lados). Botoes "+ ponto",
+      "- ponto" e "Resetar (reto)". Serve para dar enfase: ex.
+      "FALA GALERA!" com pico no inicio, calmo no meio, subindo no fim.
+    - CLONAR VOZ (painel proprio) — ver item 4.
+
+3.3 LABORATORIO — edicao manual de som e criacao de vozes
+    Nada e automatico aqui: voce ajusta e escuta.
+    - Escolhe um som da biblioteca como origem.
+    - "Previa ao vivo": mexeu no controle, ele toca sozinho (~0,5s).
+    - CONTROLES BASICOS: Tom, Velocidade, Corpo(grave), Presenca,
+      Brilho(agudo), Eco, Coro, Distorcao, Volume.
+    - EFEITOS PRO: Reverb, Delay, Compressor, Saturacao, Noise gate,
+      Phaser, Flanger.
+    - TRANSFORMAR VOZ (os 3 pilares do timbre) — ver item 5.
+    - "Salvar como nova voz": guarda a combinacao com um nome; ela
+      passa a aparecer na aba VOZ.
+    - ACABAMENTO PROFISSIONAL (masterizacao):
+        * Masterizar (alto e limpo) — loudnorm padrao de estudio
+        * Vinil / analogico (quente) — band-limited + leve wow/flutter
+        * Natural / caloroso
+        * Digital / brilhante
+        * Limpar ruido (denoise)
+        * Voz de radio (clara)
+
+3.4 ANALISE — Engenharia reversa
+    Envie qualquer AUDIO ou VIDEO (ele extrai o som) e recebe:
+    - BPM detectado (por envelope de onset).
+    - TOM + ESCALA com % de confianca (algoritmo Krumhansl-Schmuckler).
+    - COMPASSO e DURACAO.
+    - NIVEIS reais: LUFS (ebur128), Pico (dB), RMS (dB).
+    - ACORDES PROVAVEIS (deteccao por chroma).
+    - CROMATOGRAMA: energia por nota (C ate B) em barras.
+
+3.5 BIBLIOTECA — acervo inteligente
+    - Busca por nome ou etiqueta.
+    - Categorias: Tudo, Musicas/Mix, Vozes, Camadas, Importados,
+      Masterizados, Favoritos, Recentes.
+    - Grade de cards; clique abre o painel do item.
+    - Por item: tocar, usar como faixa, editar, extrair faixas,
+      baixar, favoritar (estrela), apagar, e adicionar ETIQUETAS.
+    - DNA MUSICAL (botao "Analisar DNA"): calcula e guarda no item
+      Energia, Dinamica, Complexidade (medidas reais), alem de
+      tom/escala/BPM/acordes e uma leitura de "emocao".
+
+3.6 MOTORES IA — a arquitetura multi-motor
+    Lista todos os motores por categoria, com status:
+      verde = disponivel | botao INSTALAR = instala sozinho
+      "use INSTALAR.bat" = motor pesado que vem por download
+    Categorias e motores:
+      COMPOSITORES: ACE-Step, MusicGen, Stable Audio
+      MANIPULACAO:  Demucs, Laboratorio ORFEU (nativo), AFINA*, LIMPA*
+      VOZ:          Piper, XTTS (Coqui), RVC, OpenVoice
+      ANALISE:      Whisper
+      (* AFINA e LIMPA sao motores proprios ainda a construir)
+    >> INSTALACAO SOB DEMANDA: clicar em INSTALAR baixa e instala
+       aquele motor na hora, sem sair do programa.
+    Abaixo, o resumo do que o ORFEU aprendeu com voce.
+
+3.7 MESA MULTIFAIXA (dentro da aba Musica)
+    Cada faixa e um canal completo:
+      - Volume (-24 a +6 dB)
+      - MUDO e SOLO
+      - PAN (esquerda <-> direita)
+      - EQ de 3 bandas: GRAVE, MEDIO, AGUDO
+      - FADE de entrada (↗) e de saida (↘)
+      - Botao ✎ abre a faixa no Laboratorio
+    Exportacao: MP3, WAV, FLAC ou OGG ("Mixar / Exportar").
+
+3.8 PROJETOS — central/orquestrador
+    - Criar, selecionar e apagar projetos (ex: "Album 2026").
+    - Adicionar qualquer item da biblioteca ao projeto.
+    - GRAFO: os itens aparecem agrupados por tipo (som, camada,
+      voz, mix, master).
+    - Estatisticas do projeto (total e contagem por tipo).
+
+3.9 CONFIGURACOES
+    - SISTEMA (dados reais): dispositivo/GPU, RAM ao vivo, versao do
+      Python, versao do FFmpeg, versao do ORFEU, tamanho do acervo.
+    - PREFERENCIAS que aplicam de verdade: voz padrao, ambiencia
+      padrao, formato de export padrao, previa ao vivo.
+    - MOTORES: ligar/desligar cada um.
+    - MANUTENCAO: Backup (.zip da sua biblioteca/presets/vozes),
+      Limpar cache (apaga audios gerados, mantem a biblioteca),
+      Ver logs.
+    - AUTO-AJUSTE E AUTO-REPARO — ver item 7.
+
+--------------------------------------------------------------------
+ 4. CLONAGEM DE VOZ (aba Voz -> "Clonar voz para locucao")
+--------------------------------------------------------------------
+Motor: XTTS (Coqui). Usa GPU automaticamente.
+Passos:
+  1. De um NOME ao clone (ex: "Minha Voz").
+  2. Envie o AUDIO DE REFERENCIA (qualquer formato).
+  3. RECORTE O TRECHO: campos "inicio (seg)" e "fim (seg)".
+     Serve para pegar so o pedaco limpo da voz (ex: de 5s a 20s),
+     ignorando musica, ruido ou silencio do resto do arquivo.
+  4. Escreva o TEXTO que a voz vai falar e escolha o idioma.
+  5. "Clonar e gerar audio".
+O clone e salvo na biblioteca e fica na lista de clones para reuso.
+Quanto mais audios de referencia da mesma pessoa, melhor o resultado.
+Se o motor nao estiver instalado, a mensagem manda voce ate a aba
+"Motores IA", onde um clique instala.
+
+--------------------------------------------------------------------
+ 5. TRANSFORMAR VOZ — os 3 pilares do timbre (Laboratorio)
+--------------------------------------------------------------------
+Uma voz humana e definida por tres coisas independentes:
+
+  1) TOM (pitch) — a altura da fundamental. Grave <-> agudo.
+  2) TIMBRE / CORPO (formantes) — a ressonancia do trato vocal.
+     E ISTO que faz uma voz soar "de homem" ou "de mulher" mesmo
+     no mesmo tom. Homem tem trato vocal maior = formantes mais
+     baixos. Este e o controle que faltava.
+  3) BRILHO — energia nos agudos (ar, presenca).
+
+Mexer SO no tom = efeito esquilo (voz fina mas ainda "de homem").
+Mexer no TOM + TIMBRE juntos = muda o genero percebido de verdade.
+
+PRESETS PRONTOS (um clique):
+  Original | Homem -> Mulher | Mulher -> Homem | Crianca | Idoso |
+  Gigante/monstro | Robo agudo | Locutor grave
+
+Tecnica: filtro rubberband (pitch com formante preservado) somado ao
+deslocamento isolado de formante via asetrate. Botoes "Ouvir
+transformacao" e "Salvar voz".
+
+--------------------------------------------------------------------
+ 6. IMPORTACAO E SEPARACAO DE FAIXAS
+--------------------------------------------------------------------
+IMPORTAR: aceita QUALQUER formato — mp3, wav, opus, m4a, flac, aac,
+e tambem VIDEO (mp4, mkv, mov, webm). De video ele extrai o audio.
+
+EXTRAIR FAIXAS (stems) — motor Demucs:
+  Separa em ate 6 CAMADAS: voz, bateria, baixo, guitarra, piano e
+  outros. Cada camada vira um arquivo salvo, entra na biblioteca
+  etiquetada e pode ir direto para a mesa. Assim voce pega so a
+  parte que quer (ex: so a voz) e salva sozinha.
+
+--------------------------------------------------------------------
+ 7. AUTO-AJUSTE E AUTO-REPARO
+--------------------------------------------------------------------
+No startup o ORFEU roda um reparo silencioso (recria pastas que
+faltam, conserta arquivos de dados quebrados) — dado corrompido nao
+trava mais o programa.
+Em Configuracoes:
+  "Diagnosticar" — 16+ verificacoes: pastas, ffmpeg, modulos
+                   obrigatorios, integridade de cada arquivo de
+                   dados, e se os motores estao baixados.
+  "Reparar agora" — recria pastas e conserta JSON corrompido
+                   (sempre salvando um backup do arquivo antes).
+
+--------------------------------------------------------------------
+ 8. O QUE O ORFEU "APRENDE"
+--------------------------------------------------------------------
+Honestidade tecnica: o ORFEU NAO re-treina redes neurais sozinho —
+isso nao e viavel num app local e degradaria a qualidade. O que ele
+aprende de verdade, e que melhora com o uso:
+  - FAVORITOS (estrela) — o que voce marca como bom.
+  - PRESETS de voz e de efeito que voce salva.
+  - VOZES CRIADAS e VOZES CLONADAS (acervo proprio).
+  - ETIQUETAS da biblioteca (colecao organizada e pesquisavel).
+  - DICIONARIO DE PRONUNCIA (ex: Cavasso -> Cavassu).
+  - DNA MUSICAL dos sons analisados.
+  - PREFERENCIAS de uso (voz/ambiencia/formato padrao).
+Tudo isso fica em dados_aprendizado/ e entra no backup.
+
+--------------------------------------------------------------------
+ 9. ESTRUTURA DE ARQUIVOS (modular)
+--------------------------------------------------------------------
+  ORFEU.bat        botao de abrir (janela nativa)
+  INSTALAR.bat     instalador completo com auto-teste
+  desktop.py       abre a janela nativa (porta livre automatica)
+  backend.py       servidor e todos os endpoints
+  motor_voz.py     sintese Piper, efeitos, masterizacao, clonagem
+  voz_morph.py     transformacao de voz (tom/timbre/brilho)
+  analise.py       BPM, tom, escala, niveis, acordes, cromatograma
+  biblioteca.py    acervo, etiquetas, favoritos, DNA
+  vozes.py         vozes criadas
+  aprendizado.py   presets, pronuncia, clones
+  motores.py       registro multi-motor + instalacao sob demanda
+  projetos.py      central de projetos
+  config.py        preferencias
+  reparo.py        auto-diagnostico e auto-reparo
+  web/index.html   interface completa (tema TRON azul)
+  Pastas criadas em uso: gerados/, uploads/, vozes/,
+  dados_aprendizado/, motores/
+
+--------------------------------------------------------------------
+ 10. LIMITES HONESTOS (o que NAO faz)
+--------------------------------------------------------------------
+  - Gerar musica cantada exige o ACE-Step ligado (motor externo,
+    baixa GBs de modelos). Sem ele, todo o resto funciona.
+  - A qualidade bruta de geracao vem do ACE-Step base/turbo local,
+    nao de um data center como o Suno.
+  - Nao ha controle de placa de audio ASIO/buffer: uma janela web
+    nao tem acesso ao driver nativo de audio do Windows.
+  - Sem export MIDI, sem partitura completa, sem colaboracao em
+    tempo real e sem backup em nuvem.
+  - A "emocao" do DNA e uma heuristica (escala + BPM), nao leitura
+    real de sentimento.
+  - AFINA e LIMPA ainda nao existem: estao listados como motores
+    proprios planejados.
+====================================================================
+
+====================================================================
+ ANEXO — REQUISITO CRITICO: VERSAO DO PYTHON
+====================================================================
+O PyTorch (base da clonagem de voz XTTS, do Demucs e dos motores de
+musica) NAO possui versao para Python 3.13 ou 3.14.
+Se o seu Python for 3.13+, o INSTALAR.bat resolve sozinho: ele usa o
+"uv" para baixar um Python 3.12 e cria o ambiente do ORFEU com ele.
+O Python do sistema continua intacto — o 3.12 fica so dentro do venv.
+Sintoma de ambiente errado no log:
+  "ERROR: Could not find a version that satisfies the requirement torch"
+Nesse caso, apague a pasta venv e rode o INSTALAR.bat de novo.
+====================================================================
+
+====================================================================
+ MIXER PROFISSIONAL (v7)
+====================================================================
+Aba MUSICA -> secao inferior. Tres abas internas:
+
+ [MIXER] Console de canais verticais, um por faixa:
+   - KNOB de PAN rotativo (arraste vertical; duplo-clique centraliza)
+   - Botoes S (solo) e M (mudo) com cor de estado
+   - VU METER animado, ligado ao audio real (Web Audio API)
+   - FADER vertical de -40 a +6 dB com leitura numerica
+   - Botao de editar a faixa no Laboratorio
+   - Canal MASTER com LUFS / RMS / Peak e fader proprio
+   - PRESETS: Pop, Rock, Eletronica, Acustico, Cinematico, Podcast, Zerar
+
+ [EQ PARAMETRICO] 6 bandas por faixa (80Hz, 220Hz, 1.2k, 3.5k, 6k, 12k):
+   - Curva desenhada em tempo real no grafico
+   - Cada banda de -12 a +12 dB
+   - Aplicada de verdade na exportacao (filtro equalizer do ffmpeg)
+
+ [MASTER / ANALISE] Medidores reais do mix:
+   - LUFS integrado (ebur128), True Peak, RMS e Faixa dinamica
+   - Botao "Medir mix atual"
+
+PROTECAO CONTRA TELA PRETA: se o servidor nao subir, o ORFEU abre uma
+pagina explicando o motivo tecnico e o passo a passo da correcao, em
+vez de ficar preto.
+====================================================================

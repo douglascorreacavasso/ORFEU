@@ -1,0 +1,50 @@
+{
+  "gostei": {
+    "ritmo": 3,
+    "sonoridade": 1,
+    "tag:[Chorus]": 1,
+    "tag:[Guitar Solo]": 1,
+    "tag:[Intro]": 1
+  },
+  "nao_gostei": {},
+  "presets": {
+    "ritmo": {
+      "titulo": "Ritmo & andamento",
+      "perfil": {
+        "bpm": 117,
+        "energia": 13
+      },
+      "quando": 1787077522.9651566
+    },
+    "sonoridade": {
+      "titulo": "Sonoridade",
+      "perfil": {
+        "corpo": -2.6,
+        "presenca": 0.7,
+        "brilho": 3.4
+      },
+      "quando": 1787077378.1599927
+    },
+    "tag:[Chorus]": {
+      "titulo": "[Chorus]",
+      "perfil": {
+        "tag": "[Chorus]"
+      },
+      "quando": 1787096219.7103693
+    },
+    "tag:[Guitar Solo]": {
+      "titulo": "[Guitar Solo]",
+      "perfil": {
+        "tag": "[Guitar Solo]"
+      },
+      "quando": 1787096219.711369
+    },
+    "tag:[Intro]": {
+      "titulo": "[Intro]",
+      "perfil": {
+        "tag": "[Intro]"
+      },
+      "quando": 1787096260.6527946
+    }
+  }
+}

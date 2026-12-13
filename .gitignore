@@ -1,22 +1,28 @@
-
-# --- pastas que não devem subir (adicionado pelo Spark, 13/12/2026) ---
-.venv/
-.venv*/
-venv/
-env/
-node_modules/
-dist/
-build/
-.next/
+# ambiente e binarios (nao vao para o Git)
+programa/venv/
+programa/motores/
+programa/motores_env/
+programa/dados_aprendizado/
+programa/gerados/
+programa/processed/
+programa/uploads/
+programa/vozes_clonadas/
+programa/__pycache__/
 __pycache__/
 *.pyc
-MATERIAL_BASE/
-archives/
+# midia e modelos
+*.mp3
+*.wav
+*.mp4
+*.onnx
+*.bin
+*.pth
+*.ckpt
+*.exe
+*.dll
+*.zip
 *.rar
-*.7z
-*.iso
+# ruido
 *.log
-*.tmp
-Thumbs.db
-desktop.ini
-# --- fim do bloco ---
+setup_log.txt
+orfeu_log.txt

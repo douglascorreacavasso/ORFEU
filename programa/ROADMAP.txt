@@ -1,0 +1,152 @@
+====================================================================
+ ORFEU — ROADMAP  (o que os outros fazem x o que temos x o que vem)
+====================================================================
+Pesquisei o que Suno, Udio e mesas/DAW profissionais fazem (jul/2026)
+e comparei com o nosso. Abaixo o mapa honesto do projeto.
+
+--------------------------------------------------------------------
+1) O QUE OS CONCORRENTES FAZEM (pesquisa)
+--------------------------------------------------------------------
+SUNO (v5.5) + SUNO STUDIO (a DAW deles):
+  - Texto -> musica completa (voz+letra+instrumentos) em ~30s.
+  - Separacao de ate 12 stems alinhados, export WAV, export MIDI.
+  - Editor multifaixa em timeline, misturar stems da IA com gravacoes suas.
+  - EQ parametrico de 6 bandas por faixa ou no master.
+  - "Warp Markers" (mexer no tempo sem regerar).
+  - "Remove FX" (tirar reverb/eco de um stem).
+  - "Alternates" (regerar so um trecho e escolher a melhor versao).
+  - Personas / clonagem de voz. Hum-to-song (cantarolar vira musica).
+  - Upload de audio pra guiar a geracao. Video de letra.
+UDIO (1.5):
+  - "Inpainting": seleciona 2s da musica e troca ("troque o solo de
+    guitarra por sax") - regenera SO aquele pedaco. (o mais forte deles)
+  - Audio-to-audio / remix. Extensao em blocos ate 15 min. 48kHz stereo.
+MESA / DAW PROFISSIONAL (Ableton, FL, Logic):
+  - Faixas com volume, PAN, solo/mudo, automacao (linha no tempo).
+  - EQ, compressor, reverb/delay/chorus como "sends", fades.
+  - Time-stretch/warp, corte, loop, marcadores, exportar stems/mixdown.
+
+--------------------------------------------------------------------
+2) O QUE O ORFEU JA TEM (marcado)
+--------------------------------------------------------------------
+[x] Programa proprio (janela nativa), 2 mundos: MUSICA e LOCUCAO.
+[x] Importar QUALQUER formato (audio e video - extrai o som).
+[x] Extrair ate 6 camadas (voz/bateria/baixo/guitarra/piano/outros).
+[x] Extrair as camadas de um item ja salvo (botao "extrair").
+[x] Biblioteca com etiquetas, FAVORITOS (2 listas), apagar, baixar.
+[x] Laboratorio de som: editar na mao (tom/corpo/brilho/eco/coro/
+    distorcao/volume), ouvir previa, salvar como VOZ NOVA.
+[x] Acabamento pro: Masterizar, Vinil, Natural, Digital, Limpar ruido.
+[x] Mesa multifaixa: volume+mudo por faixa, mixdown final.
+[x] LOCUCAO: vozes, ambiencias, voz criada, e LINHA DE INTENSIDADE
+    (entonacao desenhada no tempo) + resetar.
+[x] Play/Pause de verdade. GPU CUDA automatica.
+[~] MUSICA (gerar cantando): pronto pra ligar no ACE-Step (motor).
+
+--------------------------------------------------------------------
+3) O QUE VEM (proximas fases) — inclui coisas que os outros NAO tem
+--------------------------------------------------------------------
+FASE A — fechar o basico que falta:
+  - Ligar de vez o ACE-Step (mapear a API) -> "Invocar" canta.
+  - EQ de 6 bandas por faixa (igual Suno Studio) na mesa.
+  - PAN (esquerda/direita) e solo por faixa.
+  - Fades (entrada/saida) e cortar/loopar trecho.
+  - Export do mixdown em WAV, e export de cada stem.
+
+FASE B — edicao "cirurgica" (o forte do Udio):
+  - Regerar/So-trocar um trecho selecionado (inpainting) via ACE-Step.
+  - Remove FX (tirar reverb de um stem) - denoise/dereverb.
+  - Warp (mexer no tempo sem regerar).
+
+FASE C — o que o ORFEU tera de DIFERENTE:
+  - Linha de intensidade tambem na MUSICA (nao so na voz) e por FAIXA.
+  - "Mesa esoterica": presets de humor/atmosfera (teu lado Orfeu).
+  - Voz cantada a partir de voz clonada sua (timbre transfer) + a nossa
+    linha de entonacao desenhavel -> controle que o Suno nao da.
+  - Biblioteca que sugere sons por etiqueta na hora de compor (o acervo
+    vira ferramenta ativa, nao so pasta).
+  - Modo Oraculo avancado: gera variacoes e voce vota (favoritos) ->
+    ele passa a propor mais no seu gosto.
+
+--------------------------------------------------------------------
+VERDADE (pra alinhar expectativa)
+--------------------------------------------------------------------
+- Suno/Udio rodam modelos gigantes na nuvem. Local na sua 3060 (12GB)
+  da pra fazer MUITO (tudo acima), mas a qualidade bruta de geracao
+  vem do ACE-Step base/turbo, nao de um data center.
+- MIDI export e "hum-to-song" sao fases mais longas (precisam de
+  modelos extras) - da pra fazer, mas nao e de um dia.
+- Nada aqui "treina sozinho" no sentido magico. O que aprende de
+  verdade: seus favoritos, presets, vozes criadas e etiquetas.
+Diz por qual FASE comecar que eu sigo.
+====================================================================
+
+====================================================================
+ ONDE ESTA O MOTOR DE MUSICA (ACE-Step) — leia
+====================================================================
+O ACE-Step NAO vem dentro deste pacote de proposito: ele e um projeto
+externo e pesado (GBs, baixa modelos do HuggingFace). E aquele que voce
+mesmo me enviou: "ACE-Step-1.5-main.zip".
+
+Como usar junto do ORFEU:
+  1. Extraia o ACE-Step-1.5-main em uma pasta.
+  2. La dentro, rode o instalador/servidor dele (start_api_server.bat).
+  3. Com o servidor do ACE-Step aberto, o botao "Invocar" do ORFEU
+     manda o pedido pra ele e traz a musica pra nossa mesa.
+Enquanto ele nao estiver aberto, o "Invocar" avisa - o resto do ORFEU
+(locucao, estudio, mesa, stems, masterizacao) funciona sozinho.
+
+====================================================================
+ 2 MOTORES AUXILIARES QUE SUGIRO CRIAR (cada um especialista)
+====================================================================
+Ideia: em vez de um motorzao que faz tudo mais ou menos, motores
+pequenos e AFIADOS, cada um mestre numa coisa, com aprendizado proprio.
+
+MOTOR 1 — "AFINA" (afinacao e harmonia):
+  - Auto-tune preservando o timbre (formante), correcao nota-a-nota.
+  - Detecta tom/escala da musica; puxa vozes desafinadas pro tom certo.
+  - Gera vozes de apoio / harmonias (2a e 3a voz).
+  - APRENDE: seu tom/escala favoritos e as correcoes que voce aceita.
+  - Base tecnica: analise de pitch + pitch-shift com formante
+    (rubberband/world), tudo local.
+
+MOTOR 2 — "LIMPA" (restauracao e nitidez):
+  - Denoise avancado, tirar reverb (de-reverb), tirar cliques/estalos.
+  - Remove vazamento entre stems (a voz "suja" de bateria, etc).
+  - Realce de voz pra locucao ficar cristalina.
+  - APRENDE: os perfis de ruido que voce marca como "isso e ruido".
+  - Base tecnica: reducao espectral de ruido + modelos de dereverb.
+
+(Opcional futuro, MOTOR 3 — "RITMO": detecta BPM, alinha stems no
+compasso, quantiza e faz time-stretch preciso.)
+
+Cada motor entra como um modulo proprio (afina.py, limpa.py) e um
+botao na aba Estudio. Diz qual dos 2 comeco primeiro.
+
+====================================================================
+ AS 9 TELAS DO SPEC — STATUS HONESTO (o que ja tem x o que falta)
+====================================================================
+[parcial] TELA 1 Compositor: letra, estilo(chips), BPM/tom, DURACAO ABERTA,
+          seed/criatividade -> UI ok; o CANTAR depende do ACE-Step ligado.
+[parcial] TELA 2 Laboratorio: extrair 6 stems, efeitos, converter, restaurar.
+          Falta: inpainting/trocar instrumento (precisa ACE-Step/modelo).
+[ok]      TELA 3 Estudio de Voz: locucao, clonar, editar, emocao (efeitos),
+          linha de intensidade. Falta: dublagem/voice-conversion (RVC plugin).
+[ok]      TELA 4 Mixer: PAN, EQ, SOLO, MUDO, FADE, export WAV/MP3/FLAC/OGG.
+          Falta: automacao por linha, sends/buses, medidores LUFS ao vivo.
+[falta]   TELA 5 Engenharia Reversa: partitura/acordes/ritmo. Precisa de
+          motores de analise (Whisper + deteccao de acordes/beat).
+[parcial] TELA 6 Biblioteca: etiquetas, favoritos, busca. Falta DNA musical
+          e recomendacao semantica.
+[ok]      TELA 7 Motores IA: registro multi-motor com status (feito agora).
+[parcial] TELA 8 Configuracoes: barra de hardware feita; falta painel cheio.
+[falta]   TELA 9 Orquestrador/Projetos: grafo + timeline + versionamento.
+
+Design system TRON (azul #0A0F1E / painel #111A2E / neon #2FA9FF /
+ciano #5CE1E6) aplicado, barra de navegacao, hardware no topo e rodape.
+
+Por fase, o que rende mais agora:
+  1) Ligar ACE-Step (telas 1 e 2 ganham o "gerar/trocar de verdade").
+  2) Motor AFINA ou LIMPA (voce escolhe) pra tela 2/3.
+  3) Tela 5 (analise) com Whisper + deteccao de acordes.
+Diga por onde seguir.

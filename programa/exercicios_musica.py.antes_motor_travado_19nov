@@ -1,0 +1,421 @@
+# -*- coding: utf-8 -*-
+"""
+exercicios_musica.py - os 3 EXERCICIOS do Orfeu com as musicas da lista do Douglas (17/11/2026).
+
+Pedido do Douglas:
+  1) refazer cada musica da lista com uma das vozes clonadas (catalogo: vozes do HIPNO-LAB);
+  2) refazer com outros instrumentos - e identificar a letra cantada;
+  3) traduzir a letra para outra lingua e cantar nessa lingua;
+  por ultimo, tudo passa pelo aval dele: galeria numerada com o original do lado.
+
+Para cada musica (trecho de 40 s onde a voz canta):
+  - separa a voz e LE A LETRA (leitor de letra de fora - faster-whisper - por enquanto: o 4o pilar, ouvir a letra
+    pelo grafo, ainda nao existe; isto fica marcado em cada item);
+  - Exercicio 1: o motor recria a musica (cover) com a voz do catalogo como referencia e a mesma letra;
+  - Exercicio 2: recria com outra instrumentacao, mesma letra e melodia;
+  - Exercicio 3: a letra e traduzida (gemma3:4b local) e a musica e recriada cantada na outra lingua;
+  - cada resultado e MEDIDO: a voz aparece? a letra pedida foi cantada (o leitor ouve as palavras)? a voz e do
+    genero certo? -> nota guardada no grafo (simulacao_propria) e mostrada na galeria.
+
+Roda pelo executor (trava de processo pesado; liga e desliga o motor de musica). Continua de onde parou.
+Uso: python exercicios_musica.py [quantas=10]
+"""
+import os
+import re
+import sys
+import json
+import time
+import glob
+import random
+import shutil
+import datetime
+import subprocess
+import urllib.request
+
+AQUI = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, AQUI)
+sys.path.insert(0, r"E:\ORFEU_TRABALHO\TESTES_QUALIDADE")
+os.chdir(AQUI)
+GAL = r"E:\ORFEU_TRABALHO\GALERIA_EXERCICIOS"
+TRAVA = r"C:\Users\Douglas\Downloads\ARCH-NEURAL 3D-MNLS v3\FORJA\TRAVA_PROCESSO_PESADO.json"
+LISTA = r"E:\ORFEU_TRABALHO\lista_musicas_fone.txt"
+CAT = os.path.join(AQUI, "vozes_catalogo")
+OLLAMA = "http://127.0.0.1:11434"
+POR_RODADA = 30          # musicas por rodada do executor (~2 h); depois solta a placa para os outros trabalhos
+INSTRUMENTACOES = [
+    "acoustic version, nylon guitar, soft percussion, intimate",
+    "orchestral version, strings, piano, cinematic",
+    "bossa nova, nylon guitar, brushed drums, upright bass",
+    "rock version, distorted electric guitars, live drums, bass",
+    "electronic version, synthesizers, 808, deep house groove",
+    "forro, accordion, zabumba bass drum, triangle",
+    "jazz trio, piano, upright bass, brushed drums",
+    "reggae, offbeat guitar skank, organ, deep bass",
+]
+
+
+def log(*a):
+    print(time.strftime("%H:%M:%S"), *a, flush=True)
+
+
+# ------------------------------------------------------------------------------------------- trava e motor
+def pegar_trava():
+    while True:
+        if not os.path.exists(TRAVA):
+            try:
+                fd = os.open(TRAVA, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+                os.write(fd, json.dumps({"dono": "conversa Orfeu (exercicios com as musicas)",
+                                         "desde": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+                                         "o_que": "Orfeu: 3 exercicios (voz clonada, instrumentos, traducao) com o motor de musica na GPU",
+                                         "pid": os.getpid()}, ensure_ascii=False).encode("utf-8"))
+                os.close(fd)
+                return
+            except FileExistsError:
+                pass
+        time.sleep(20)
+
+
+def soltar_trava():
+    try:
+        d = json.load(open(TRAVA, encoding="utf-8"))
+        if d.get("pid") == os.getpid():
+            os.remove(TRAVA)
+    except Exception:
+        pass
+
+
+def motor_vivo():
+    try:
+        with urllib.request.urlopen("http://127.0.0.1:8001/health", timeout=3) as r:
+            return r.status == 200
+    except Exception:
+        return False
+
+
+def ligar_motor(B):
+    if motor_vivo():
+        return None
+    py = os.path.join(B.ACE_DIR, ".venv", "Scripts", "python.exe")
+    env = dict(os.environ)
+    env.update({"ACESTEP_API_PORT": "8001", "ACESTEP_CHECKPOINTS_DIR": B.ACE_CHECKPOINTS, "HF_HUB_OFFLINE": "1",
+                "ACESTEP_LM_MODEL_PATH": "acestep-5Hz-lm-1.7B", "ACESTEP_LM_BACKEND": "pt"})
+    p = subprocess.Popen([py, "-m", "acestep.api_server"], cwd=B.ACE_DIR, env=env,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    for _ in range(180):
+        if motor_vivo():
+            return p
+        time.sleep(5)
+    raise RuntimeError("o motor de musica nao ligou em 15 min")
+
+
+# ------------------------------------------------------------------------------------------- escolha das musicas
+def escolher(n, rng):
+    import sqlite3
+    c = sqlite3.connect("file:E:/NERAEL_GEP/orfeu.gep.sqlite?mode=ro", uri=True)
+    cands = []
+    for (f,) in c.execute("SELECT fatos FROM gep_nos WHERE tipo='arquivo' AND fatos LIKE '%\"medidas\"%' AND fatos LIKE '%voz_hz%'"):
+        try:
+            d = json.loads(f)
+            m = d["medidas"]
+            if m.get("voz") and os.path.exists(d["caminho"]) and (m.get("faixas") or {}).get("vocals", 0) >= 0.18:
+                cands.append((d["caminho"], m))
+        except Exception:
+            pass
+    c.close()
+    rng.shuffle(cands)
+    escolhidas, faixas_bpm = [], set()
+    for cam, m in cands:                       # variedade: BPM diferentes
+        fb = int((m.get("bpm") or 100) // 20)
+        if fb in faixas_bpm and len(escolhidas) < n // 2:
+            continue
+        faixas_bpm.add(fb)
+        escolhidas.append((cam, m))
+        if len(escolhidas) >= n:
+            break
+    return escolhidas
+
+
+def vozes_do_catalogo():
+    out = []
+    for f in sorted(glob.glob(os.path.join(CAT, "*", "ficha.json"))):
+        d = json.load(open(f, encoding="utf-8"))
+        d["ref"] = os.path.join(os.path.dirname(f), d["amostras"][0])
+        out.append(d)
+    return out
+
+
+# ------------------------------------------------------------------------------------------- ouvir e traduzir
+def separar_voz(cam, destino):
+    import soundfile as sf
+    import aprender_musicas as AM
+    rms, voc, sr, _ = AM.separar(cam)
+    sf.write(destino, voc, sr)
+    tot = sum(rms.values()) or 1e-9
+    return rms.get("vocals", 0) / tot
+
+
+def ler_letra(cam_voz, idioma=None):
+    import aud_base as A
+    segs, info = A.whisper().transcribe(cam_voz, language=idioma, beam_size=1, vad_filter=True)
+    texto = " ".join(s.text.strip() for s in segs).strip()
+    return texto, getattr(info, "language", idioma or "?")
+
+
+def traduzir(letra, de, para):
+    nomes = {"pt": "portugues do Brasil", "en": "ingles", "es": "espanhol"}
+    pedido = (f"Traduza esta letra de musica do {nomes.get(de, de)} para o {nomes.get(para, para)}. Mantenha o sentido, "
+              f"linhas curtas que deem para cantar, quase o mesmo numero de silabas por linha. Responda SO com a letra "
+              f"traduzida, sem explicacao.\n\n{letra}")
+    corpo = json.dumps({"model": "gemma3:4b", "prompt": pedido, "stream": False, "keep_alive": "2m",
+                        "options": {"temperature": 0.3}}).encode()
+    q = urllib.request.Request(OLLAMA + "/api/generate", corpo, {"Content-Type": "application/json"})
+    with urllib.request.urlopen(q, timeout=300) as r:
+        t = json.loads(r.read())["response"].strip()
+    return re.sub(r"^(aqui esta|here is)[^\n]*\n", "", t, flags=re.I).strip()
+
+
+def ollama_vivo():
+    try:
+        urllib.request.urlopen(OLLAMA + "/api/tags", timeout=3)
+        return True
+    except Exception:
+        exe = os.path.expandvars(r"%LOCALAPPDATA%\Programs\Ollama\ollama.exe")
+        if os.path.exists(exe):
+            subprocess.Popen([exe, "serve"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            time.sleep(8)
+            return True
+        return False
+
+
+def em_linhas(texto, palavras=7):
+    w = texto.split()
+    return "\n".join(" ".join(w[i:i + palavras]) for i in range(0, len(w), palavras))
+
+
+# ------------------------------------------------------------------------------------------- medir
+def medir(cam, letra_pedida, idioma, ref_genero=None):
+    import aud_base as A
+    tmp = cam[:-4] + "_voz.wav"
+    parte_voz = separar_voz(cam, tmp)
+    ouvido, _ = ler_letra(tmp, idioma)
+    rec = A.recall_palavras(letra_pedida, ouvido) if letra_pedida.strip() else 0.0
+    f0 = A.f0_mediana(tmp)
+    genero_ouvido = "feminina" if f0 and f0 >= 165 else ("masculina" if f0 else "?")
+    os.remove(tmp)
+    m = {"voz_presente": round(parte_voz, 3), "letra_cantada": round(rec, 3), "leitor_ouviu": ouvido[:400],
+         "f0_voz_hz": round(float(f0), 1) if f0 else None, "genero_ouvido": genero_ouvido}
+    nota = 0.5 * min(1.0, rec / 0.6) + 0.3 * min(1.0, parte_voz / 0.15)
+    if ref_genero:
+        m["genero_certo"] = genero_ouvido == ref_genero
+        nota += 0.2 * (1.0 if m["genero_certo"] else 0.0)
+    else:
+        nota += 0.2
+    m["nota"] = round(min(1.0, nota), 3)
+    return m
+
+
+# ------------------------------------------------------------------------------------------- galeria
+def galeria():
+    itens = []
+    for f in sorted(glob.glob(os.path.join(GAL, "[0-9][0-9][0-9]", "item.json"))):
+        itens.append(json.load(open(f, encoding="utf-8")))
+    cards = []
+    for it in itens:
+        n = it["n"]
+        def bloco(chave, titulo, extra=""):
+            e = it.get(chave)
+            if not e or not e.get("arquivo"):
+                return f'<div class="ex"><h4>{titulo}</h4><p class="falta">{(e or {}).get("erro", "ainda nao feito")}</p></div>'
+            md = e.get("medida", {})
+            return (f'<div class="ex"><h4>{titulo}</h4>{extra}<audio controls preload="none" src="{n:03d}/{e["arquivo"]}"></audio>'
+                    f'<p class="med">letra cantada {round(100 * md.get("letra_cantada", 0))}% · voz {round(100 * md.get("voz_presente", 0))}%'
+                    f'{" · voz " + md.get("genero_ouvido", "") if md.get("genero_ouvido") else ""} · nota {md.get("nota", "?")}</p>'
+                    f'<label>Sua nota <select data-n="{n}" data-ex="{chave}"><option></option><option>1</option><option>2</option>'
+                    f'<option>3</option><option>4</option><option>5</option></select></label>'
+                    f'<textarea data-n="{n}" data-ex="{chave}" placeholder="o que achou"></textarea></div>')
+        cards.append(f'''<section class="card"><h3>{n:03d} · {it["titulo"]}</h3>
+  <div class="grade">
+   <div class="ex orig"><h4>Original (trecho)</h4><audio controls preload="none" src="{n:03d}/{it["original"]}"></audio>
+     <details><summary>letra que o leitor ouviu ({it.get("idioma", "?")})</summary><pre>{it.get("letra", "")}</pre></details></div>
+   {bloco("ex1", "1 · Voz clonada: " + it.get("ex1", {}).get("voz", ""))}
+   {bloco("ex2", "2 · Outros instrumentos", '<p class="sub">' + it.get("ex2", {}).get("instrumentos", "") + '</p>')}
+   {bloco("ex3", "3 · Traduzida (" + it.get("ex3", {}).get("idioma", "") + ")", '<details><summary>letra traduzida</summary><pre>' + it.get("ex3", {}).get("letra", "") + '</pre></details>')}
+  </div></section>''')
+    html = f'''<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Orfeu - exercicios para o aval</title>
+<style>
+body{{font-family:Segoe UI,Arial,sans-serif;background:#f4f1ec;color:#2f2a26;margin:0;padding:16px;font-size:17px}}
+h1{{font-size:24px}} .card{{background:#fffdf9;border:1px solid #e3dccf;border-radius:12px;padding:12px 14px;margin:14px 0}}
+.grade{{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}}
+.ex{{background:#f8f4ee;border-radius:10px;padding:10px}} .orig{{background:#eef3f6}}
+h3{{margin:4px 0 8px}} h4{{margin:0 0 6px;font-size:16px}} audio{{width:100%}} .med{{font-size:14px;color:#6b5f55}}
+.sub{{font-size:14px;color:#7a6b60;margin:0 0 4px}} .falta{{color:#a05a4a}} textarea{{width:100%;min-height:44px;font-size:15px}}
+pre{{white-space:pre-wrap;font-size:14px}} #barra{{position:sticky;top:0;background:#f4f1ec;padding:8px 0;border-bottom:1px solid #e3dccf}}
+button{{font-size:16px;padding:8px 14px;border-radius:8px;border:1px solid #bfb3a3;background:#fff;cursor:pointer}}
+#saida{{width:100%;min-height:90px;font-size:13px}}
+</style></head><body>
+<h1>Orfeu · exercícios com as suas músicas ({len(itens)} músicas)</h1>
+<p>Cada música: o original (trecho de 40 s) e os 3 exercícios. A "letra cantada" é quanto da letra pedida o leitor ouviu de volta.
+A letra original foi lida por um leitor de fora (faster-whisper), porque o Orfeu ainda não lê letra pelo próprio grafo.</p>
+<div id="barra"><button onclick="salvar()">💾 Salvar minhas notas (arquivo em Downloads)</button>
+ <button onclick="copiar()">📋 Copiar</button> <span id="ok"></span>
+ <textarea id="saida" readonly placeholder="aqui aparece o que você anotou (copie se o arquivo não salvar)"></textarea></div>
+{"".join(cards)}
+<script>
+function notas(){{const o={{}};document.querySelectorAll('[data-n]').forEach(e=>{{const k=e.dataset.n+'_'+e.dataset.ex;o[k]=o[k]||{{}};
+ if(e.tagName==='SELECT')o[k].nota=e.value;else o[k].comentario=e.value;}});
+ const f={{}};for(const k in o){{if(o[k].nota||o[k].comentario)f[k]=o[k];}}return f;}}
+function atualizar(){{document.getElementById('saida').value=JSON.stringify(notas(),null,1);}}
+document.addEventListener('input',atualizar);document.addEventListener('change',atualizar);
+function salvar(){{atualizar();const b=new Blob([document.getElementById('saida').value],{{type:'application/json'}});
+ const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='ORFEU_AVAL_EXERCICIOS.json';document.body.appendChild(a);a.click();
+ document.getElementById('ok').textContent='arquivo ORFEU_AVAL_EXERCICIOS.json salvo em Downloads';}}
+function copiar(){{const t=document.getElementById('saida');atualizar();t.select();try{{document.execCommand('copy');document.getElementById('ok').textContent='copiado';}}catch(e){{}}}}
+</script></body></html>'''
+    open(os.path.join(GAL, "index.html"), "w", encoding="utf-8").write(html)
+
+
+# ------------------------------------------------------------------------------------------- principal
+def main(quantas=10):
+    import backend as B
+    import orfeu_gep as G
+    import motor_voz as MV
+    os.makedirs(GAL, exist_ok=True)
+    rng = random.Random(17112026)
+    vozes = vozes_do_catalogo()
+    lista_arq = os.path.join(GAL, "lista.json")
+    lista = json.load(open(lista_arq, encoding="utf-8")) if os.path.exists(lista_arq) else []
+    if len(lista) < quantas:                      # 18/11: a lista cresce em lotes (as primeiras ficam com o mesmo numero)
+        ja = {x["caminho"] for x in lista}
+        for c, m in escolher(quantas + len(ja), rng):
+            if c in ja:
+                continue
+            lista.append({"n": len(lista) + 1, "caminho": c,
+                          "medidas": {k: m.get(k) for k in ("bpm", "tom", "escala", "melhor_trecho_s", "duracao_s")}})
+            ja.add(c)
+            if len(lista) >= quantas:
+                break
+        json.dump(lista, open(lista_arq, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    log(len(lista), "musicas;", len(vozes), "vozes no catalogo")
+    pegar_trava()
+    proc = None
+    try:
+        proc = ligar_motor(B)
+        tem_ollama = ollama_vivo()
+        ff = MV._ffmpeg()
+        feitas_agora = 0
+        for item in lista:
+            n = item["n"]
+            pasta = os.path.join(GAL, f"{n:03d}")
+            arq_pronto = os.path.join(pasta, "item.json")
+            if os.path.exists(arq_pronto) and all(json.load(open(arq_pronto, encoding="utf-8")).get(k, {}).get("medida")
+                                                  for k in ("ex1", "ex2", "ex3")):
+                continue                              # ja feita (retoma de onde parou, inclusive depois de reiniciar o PC)
+            if feitas_agora >= POR_RODADA:
+                log(f"{POR_RODADA} musicas nesta rodada: solto a placa de video; o executor chama de novo")
+                break
+            feitas_agora += 1
+            os.makedirs(pasta, exist_ok=True)
+            arq_item = os.path.join(pasta, "item.json")
+            it = json.load(open(arq_item, encoding="utf-8")) if os.path.exists(arq_item) else {
+                "n": n, "titulo": os.path.splitext(os.path.basename(item["caminho"]))[0][:90], "fonte": item["caminho"]}
+            # trecho de 40 s onde a voz canta
+            if not it.get("original"):
+                mt = (item["medidas"].get("melhor_trecho_s") or {}).get("vocals")
+                dur = item["medidas"].get("duracao_s") or 180
+                ini = max(0.0, (mt or dur / 2) - 8)
+                subprocess.run([ff, "-y", "-v", "error", "-ss", str(ini), "-t", "40", "-i", item["caminho"], "-ac", "2", "-ar", "44100",
+                                os.path.join(pasta, "original.wav")], check=True)
+                it["original"] = "original.wav"
+                it["inicio_s"] = round(ini, 1)
+            orig = os.path.join(pasta, "original.wav")
+            if not it.get("letra"):
+                voz_tmp = os.path.join(pasta, "_voz_original.wav")
+                it["voz_presente_original"] = round(separar_voz(orig, voz_tmp), 3)
+                letra, lang = ler_letra(voz_tmp)
+                os.remove(voz_tmp)
+                it["letra"], it["idioma"] = em_linhas(letra), lang
+                it["leitor_letra"] = "faster-whisper medium (de fora, so referencia)"
+                json.dump(it, open(arq_item, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+            letra, lang = it["letra"], it.get("idioma") or "pt"
+            estilo_base = f"{item['medidas'].get('bpm') and int(item['medidas']['bpm'])} bpm, {item['medidas'].get('tom') or ''} {item['medidas'].get('escala') or ''}".strip()
+
+            def gerar(chave, prompt, letra_usada, ref=None, forca=0.6, idioma=None):
+                if it.get(chave, {}).get("arquivo"):
+                    return
+                corpo = {"task_type": "cover", "src_audio_path": orig, "prompt": prompt, "lyrics": letra_usada or "[Instrumental]",
+                         "audio_format": "mp3", "batch_size": 1, "audio_cover_strength": forca}
+                if ref:
+                    corpo["reference_audio_path"] = ref
+                if idioma:
+                    corpo["vocal_language"] = idioma
+                corpo["thinking"] = False            # sem o LM: cabe com 6 GB livres na placa
+                t = time.time()
+                try:
+                    dados = B._ace_gerar(corpo, timeout=900)
+                    src = B._resolver_local(dados["url"])
+                    nome = f"{chave}.mp3"
+                    shutil.copyfile(src, os.path.join(pasta, nome))
+                    os.remove(src)
+                    it.setdefault(chave, {})["arquivo"] = nome
+                    it[chave]["segundos"] = round(time.time() - t)
+                except Exception as e:
+                    it.setdefault(chave, {})["erro"] = repr(e)[:200]
+                json.dump(it, open(arq_item, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+
+            # 1) voz clonada do catalogo
+            voz = vozes[(n - 1) % len(vozes)]
+            it.setdefault("ex1", {})["voz"] = voz["nome"]
+            gerar("ex1", f"{voz['genero']} vocals, same song and melody, {estilo_base}", letra, ref=voz["ref"], forca=0.55, idioma=lang)
+            # 2) outros instrumentos
+            inst = INSTRUMENTACOES[(n - 1) % len(INSTRUMENTACOES)]
+            it.setdefault("ex2", {})["instrumentos"] = inst
+            gerar("ex2", inst + ", same melody and lyrics", letra, forca=0.45, idioma=lang)
+            # 3) traducao
+            para = "en" if lang == "pt" else "pt"
+            if not it.get("ex3", {}).get("letra"):
+                try:
+                    it.setdefault("ex3", {})["letra"] = traduzir(letra, lang, para) if tem_ollama else ""
+                    it["ex3"]["idioma"] = para
+                except Exception as e:
+                    it.setdefault("ex3", {})["erro"] = "traducao: " + repr(e)[:160]
+                json.dump(it, open(arq_item, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+            if it.get("ex3", {}).get("letra"):
+                gerar("ex3", f"same song and melody, {estilo_base}, sung in {'English' if para == 'en' else 'Brazilian Portuguese'}",
+                      it["ex3"]["letra"], forca=0.5, idioma=para)
+            # medidas + grafo
+            for chave, pedida, idi, gen in (("ex1", letra, lang, voz.get("genero")), ("ex2", letra, lang, None),
+                                            ("ex3", it.get("ex3", {}).get("letra", ""), para, None)):
+                e = it.get(chave, {})
+                if e.get("arquivo") and not e.get("medida"):
+                    try:
+                        e["medida"] = medir(os.path.join(pasta, e["arquivo"]), pedida, idi, gen)
+                        ep = G.registrar({"ex1": "clonar_voz", "ex2": "recriar_estilo", "ex3": "compor"}[chave],
+                                         f"exercicio {chave} musica {n}: {it['titulo']}"[:600],
+                                         {"letra_cantada": e["medida"]["letra_cantada"], "voz_presente": e["medida"]["voz_presente"]},
+                                         os.path.join(pasta, e["arquivo"]), conceitos=["exercicio " + chave], log=log)
+                        if ep:                       # nota da MEDIDA automatica: simulacao_propria, nunca douglas_feedback
+                            gg = G._gep()
+                            try:
+                                gg.feedback(ep, e["medida"]["nota"], "medida automatica do exercicio", origem="simulacao_propria")
+                            finally:
+                                gg.fechar()
+                    except Exception as ex:
+                        e["medida_erro"] = repr(ex)[:200]
+            json.dump(it, open(arq_item, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+            galeria()
+            log(f"musica {n} pronta:", {k: it.get(k, {}).get("medida", {}).get("nota") for k in ("ex1", "ex2", "ex3")})
+    finally:
+        if proc:
+            proc.terminate()
+        soltar_trava()
+    galeria()
+    feitos = sum(1 for f in glob.glob(os.path.join(GAL, "[0-9][0-9][0-9]*", "item.json"))
+                 if all(json.load(open(f, encoding="utf-8")).get(k, {}).get("medida") for k in ("ex1", "ex2", "ex3")))
+    log(f"{feitos} de {len(lista)} musicas com os 3 exercicios medidos")
+    if feitos >= quantas:
+        open(os.path.join(GAL, "FIM.txt"), "w").write(time.strftime("%Y-%m-%d %H:%M"))
+        log("FIM")
+
+
+if __name__ == "__main__":
+    main(int(sys.argv[1]) if len(sys.argv) > 1 else 10)

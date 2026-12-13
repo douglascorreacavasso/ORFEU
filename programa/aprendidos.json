@@ -1,0 +1,461 @@
+[
+  {
+    "url": "/gerados/musica_1794292464_1.mp3",
+    "quando": 1794294038.2451262,
+    "resumo": "musica · 123bpm · D Maior · brilho 8 · Neutro/equilibrado",
+    "cards": [
+      {
+        "cat": "ritmo",
+        "titulo": "Ritmo & andamento",
+        "detalhe": "123 BPM · energia baixo · ataque baixo",
+        "perfil": {
+          "bpm": 123,
+          "energia": 29
+        },
+        "aplicavel": true,
+        "id": "ritmo"
+      },
+      {
+        "cat": "sonoridade",
+        "titulo": "Sonoridade (EQ)",
+        "detalhe": "graves medio · médios alto · agudos baixo · brilho baixo",
+        "perfil": {
+          "corpo": 0.2,
+          "presenca": 2.2,
+          "brilho": -3.2
+        },
+        "aplicavel": true,
+        "id": "sonoridade"
+      },
+      {
+        "cat": "volume",
+        "titulo": "Volume & dinâmica",
+        "detalhe": "loudness -14.8 LUFS · faixa dinâmica 17.3 dB",
+        "perfil": {
+          "lufs_alvo": -14.8,
+          "compressor": 8.099999999999994
+        },
+        "aplicavel": true,
+        "id": "volume"
+      },
+      {
+        "cat": "ambiencia",
+        "titulo": "Ambiência / espaço",
+        "detalhe": "reverberação/espaço medio",
+        "perfil": {
+          "reverb": 27.6
+        },
+        "aplicavel": true,
+        "id": "ambiencia"
+      },
+      {
+        "cat": "tom",
+        "titulo": "Tom / escala musical",
+        "detalhe": "tom aproximado: D",
+        "perfil": {
+          "tom": "D"
+        },
+        "aplicavel": false,
+        "id": "tom"
+      },
+      {
+        "cat": "emocao",
+        "titulo": "Emoção / clima",
+        "detalhe": "clima percebido: Neutro/equilibrado",
+        "perfil": {
+          "emocao": "Neutro/equilibrado"
+        },
+        "aplicavel": false,
+        "id": "emocao"
+      }
+    ],
+    "parecidos": [
+      {
+        "url": "/gerados/loc_gosto_locucao_1787139469.mp3",
+        "nome": "loc_gosto_locucao_1787139469.mp3",
+        "tipo": "musica",
+        "similaridade": 75
+      },
+      {
+        "url": "/gerados/locucao_1787057585.mp3",
+        "nome": "locucao_1787057585.mp3",
+        "tipo": "indefinido",
+        "similaridade": 71
+      }
+    ]
+  },
+  {
+    "url": "/gerados/loc_gosto_locucao_1787139469.mp3",
+    "quando": 1787139536.372058,
+    "resumo": "musica · 136bpm · F menor · brilho 36 · Sombrio/tenso",
+    "cards": [
+      {
+        "cat": "ritmo",
+        "titulo": "Ritmo & andamento",
+        "detalhe": "136 BPM · energia baixo · ataque alto",
+        "perfil": {
+          "bpm": 136,
+          "energia": 18
+        },
+        "aplicavel": true,
+        "id": "ritmo"
+      },
+      {
+        "cat": "sonoridade",
+        "titulo": "Sonoridade (EQ)",
+        "detalhe": "graves baixo · médios medio · agudos alto · brilho medio",
+        "perfil": {
+          "corpo": -2.6,
+          "presenca": -0.3,
+          "brilho": 5.0
+        },
+        "aplicavel": true,
+        "id": "sonoridade"
+      },
+      {
+        "cat": "volume",
+        "titulo": "Volume & dinâmica",
+        "detalhe": "loudness -20.0 LUFS · faixa dinâmica 15.6 dB",
+        "perfil": {
+          "lufs_alvo": -20.0,
+          "compressor": 13.200000000000003
+        },
+        "aplicavel": true,
+        "id": "volume"
+      },
+      {
+        "cat": "ambiencia",
+        "titulo": "Ambiência / espaço",
+        "detalhe": "reverberação/espaço alto",
+        "perfil": {
+          "reverb": 48.6
+        },
+        "aplicavel": true,
+        "id": "ambiencia"
+      },
+      {
+        "cat": "tom",
+        "titulo": "Tom / escala musical",
+        "detalhe": "tom aproximado: F",
+        "perfil": {
+          "tom": "F"
+        },
+        "aplicavel": false,
+        "id": "tom"
+      },
+      {
+        "cat": "emocao",
+        "titulo": "Emoção / clima",
+        "detalhe": "clima percebido: Sombrio/tenso",
+        "perfil": {
+          "emocao": "Sombrio/tenso"
+        },
+        "aplicavel": false,
+        "id": "emocao"
+      }
+    ],
+    "parecidos": [
+      {
+        "url": "/gerados/locucao_1787057585.mp3",
+        "nome": "locucao_1787057585.mp3",
+        "tipo": "indefinido",
+        "similaridade": 95
+      }
+    ]
+  },
+  {
+    "url": "/gerados/loc_gosto_locucao_1787139469.mp3",
+    "quando": 1787139496.2272425,
+    "resumo": "musica · 136bpm · F menor · brilho 36 · Sombrio/tenso",
+    "cards": [
+      {
+        "cat": "ritmo",
+        "titulo": "Ritmo & andamento",
+        "detalhe": "136 BPM · energia baixo · ataque alto",
+        "perfil": {
+          "bpm": 136,
+          "energia": 18
+        },
+        "aplicavel": true,
+        "id": "ritmo"
+      },
+      {
+        "cat": "sonoridade",
+        "titulo": "Sonoridade (EQ)",
+        "detalhe": "graves baixo · médios medio · agudos alto · brilho medio",
+        "perfil": {
+          "corpo": -2.6,
+          "presenca": -0.3,
+          "brilho": 5.0
+        },
+        "aplicavel": true,
+        "id": "sonoridade"
+      },
+      {
+        "cat": "volume",
+        "titulo": "Volume & dinâmica",
+        "detalhe": "loudness -20.0 LUFS · faixa dinâmica 15.6 dB",
+        "perfil": {
+          "lufs_alvo": -20.0,
+          "compressor": 13.200000000000003
+        },
+        "aplicavel": true,
+        "id": "volume"
+      },
+      {
+        "cat": "ambiencia",
+        "titulo": "Ambiência / espaço",
+        "detalhe": "reverberação/espaço alto",
+        "perfil": {
+          "reverb": 48.6
+        },
+        "aplicavel": true,
+        "id": "ambiencia"
+      },
+      {
+        "cat": "tom",
+        "titulo": "Tom / escala musical",
+        "detalhe": "tom aproximado: F",
+        "perfil": {
+          "tom": "F"
+        },
+        "aplicavel": false,
+        "id": "tom"
+      },
+      {
+        "cat": "emocao",
+        "titulo": "Emoção / clima",
+        "detalhe": "clima percebido: Sombrio/tenso",
+        "perfil": {
+          "emocao": "Sombrio/tenso"
+        },
+        "aplicavel": false,
+        "id": "emocao"
+      }
+    ],
+    "parecidos": [
+      {
+        "url": "/gerados/locucao_1787057585.mp3",
+        "nome": "locucao_1787057585.mp3",
+        "tipo": "indefinido",
+        "similaridade": 95
+      }
+    ]
+  },
+  {
+    "url": "/gerados/locucao_1787057585.mp3",
+    "quando": 1787077509.5608785,
+    "resumo": "indefinido · 117bpm · F menor · brilho 33 · Sombrio/tenso",
+    "cards": [
+      {
+        "cat": "ritmo",
+        "titulo": "Ritmo & andamento",
+        "detalhe": "117 BPM · energia baixo · ataque alto",
+        "perfil": {
+          "bpm": 117,
+          "energia": 13
+        },
+        "aplicavel": true,
+        "id": "ritmo"
+      },
+      {
+        "cat": "sonoridade",
+        "titulo": "Sonoridade (EQ)",
+        "detalhe": "graves baixo · médios medio · agudos alto · brilho medio",
+        "perfil": {
+          "corpo": -3.5,
+          "presenca": 0.4,
+          "brilho": 5.0
+        },
+        "aplicavel": true,
+        "id": "sonoridade"
+      },
+      {
+        "cat": "volume",
+        "titulo": "Volume & dinâmica",
+        "detalhe": "loudness -22.0 LUFS · faixa dinâmica 16.7 dB",
+        "perfil": {
+          "lufs_alvo": -22.0,
+          "compressor": 9.900000000000006
+        },
+        "aplicavel": true,
+        "id": "volume"
+      },
+      {
+        "cat": "ambiencia",
+        "titulo": "Ambiência / espaço",
+        "detalhe": "reverberação/espaço alto",
+        "perfil": {
+          "reverb": 42.0
+        },
+        "aplicavel": true,
+        "id": "ambiencia"
+      },
+      {
+        "cat": "tom",
+        "titulo": "Tom / escala musical",
+        "detalhe": "tom aproximado: F",
+        "perfil": {
+          "tom": "F"
+        },
+        "aplicavel": false,
+        "id": "tom"
+      },
+      {
+        "cat": "emocao",
+        "titulo": "Emoção / clima",
+        "detalhe": "clima percebido: Sombrio/tenso",
+        "perfil": {
+          "emocao": "Sombrio/tenso"
+        },
+        "aplicavel": false,
+        "id": "emocao"
+      }
+    ],
+    "parecidos": []
+  },
+  {
+    "url": "/gerados/locucao_1787057585.mp3",
+    "quando": 1787077458.8441403,
+    "resumo": "indefinido · 117bpm · F menor · brilho 33 · Sombrio/tenso",
+    "cards": [
+      {
+        "cat": "ritmo",
+        "titulo": "Ritmo & andamento",
+        "detalhe": "117 BPM · energia baixo · ataque alto",
+        "perfil": {
+          "bpm": 117,
+          "energia": 13
+        },
+        "aplicavel": true,
+        "id": "ritmo"
+      },
+      {
+        "cat": "sonoridade",
+        "titulo": "Sonoridade (EQ)",
+        "detalhe": "graves baixo · médios medio · agudos alto · brilho medio",
+        "perfil": {
+          "corpo": -3.5,
+          "presenca": 0.4,
+          "brilho": 5.0
+        },
+        "aplicavel": true,
+        "id": "sonoridade"
+      },
+      {
+        "cat": "volume",
+        "titulo": "Volume & dinâmica",
+        "detalhe": "loudness -22.0 LUFS · faixa dinâmica 16.7 dB",
+        "perfil": {
+          "lufs_alvo": -22.0,
+          "compressor": 9.900000000000006
+        },
+        "aplicavel": true,
+        "id": "volume"
+      },
+      {
+        "cat": "ambiencia",
+        "titulo": "Ambiência / espaço",
+        "detalhe": "reverberação/espaço alto",
+        "perfil": {
+          "reverb": 42.0
+        },
+        "aplicavel": true,
+        "id": "ambiencia"
+      },
+      {
+        "cat": "tom",
+        "titulo": "Tom / escala musical",
+        "detalhe": "tom aproximado: F",
+        "perfil": {
+          "tom": "F"
+        },
+        "aplicavel": false,
+        "id": "tom"
+      },
+      {
+        "cat": "emocao",
+        "titulo": "Emoção / clima",
+        "detalhe": "clima percebido: Sombrio/tenso",
+        "perfil": {
+          "emocao": "Sombrio/tenso"
+        },
+        "aplicavel": false,
+        "id": "emocao"
+      }
+    ],
+    "parecidos": []
+  },
+  {
+    "url": "/gerados/teste_xtts_molhadas.wav",
+    "quando": 1787077378.1589909,
+    "resumo": "musica · 117bpm · D menor · brilho 29 · Sombrio/tenso",
+    "cards": [
+      {
+        "cat": "ritmo",
+        "titulo": "Ritmo & andamento",
+        "detalhe": "117 BPM · energia baixo · ataque alto",
+        "perfil": {
+          "bpm": 117,
+          "energia": 14
+        },
+        "aplicavel": true,
+        "id": "ritmo"
+      },
+      {
+        "cat": "sonoridade",
+        "titulo": "Sonoridade (EQ)",
+        "detalhe": "graves baixo · médios medio · agudos alto · brilho baixo",
+        "perfil": {
+          "corpo": -2.6,
+          "presenca": 0.7,
+          "brilho": 3.4
+        },
+        "aplicavel": true,
+        "id": "sonoridade"
+      },
+      {
+        "cat": "volume",
+        "titulo": "Volume & dinâmica",
+        "detalhe": "loudness -21.3 LUFS · faixa dinâmica 14.0 dB",
+        "perfil": {
+          "lufs_alvo": -21.3,
+          "compressor": 18.0
+        },
+        "aplicavel": true,
+        "id": "volume"
+      },
+      {
+        "cat": "ambiencia",
+        "titulo": "Ambiência / espaço",
+        "detalhe": "reverberação/espaço alto",
+        "perfil": {
+          "reverb": 45.6
+        },
+        "aplicavel": true,
+        "id": "ambiencia"
+      },
+      {
+        "cat": "tom",
+        "titulo": "Tom / escala musical",
+        "detalhe": "tom aproximado: D",
+        "perfil": {
+          "tom": "D"
+        },
+        "aplicavel": false,
+        "id": "tom"
+      },
+      {
+        "cat": "emocao",
+        "titulo": "Emoção / clima",
+        "detalhe": "clima percebido: Sombrio/tenso",
+        "perfil": {
+          "emocao": "Sombrio/tenso"
+        },
+        "aplicavel": false,
+        "id": "emocao"
+      }
+    ],
+    "parecidos": []
+  }
+]

@@ -1,0 +1,63 @@
+=====================================================================
+ORFEU v8 — CORREÇÕES (rodada 9) · DIAGNÓSTICO DE 50 FORMAS
+=====================================================================
+
+SUA IDEIA (ótima): um .bat focado em tentar baixar cada motor de 50
+formas diferentes, rastreando por tentativa-e-erro qual é o problema
+de cada um, e gerando um relatório completo dos erros. Feito.
+
+O QUE FOI CRIADO:
+
+1) DIAGNOSTICO_MOTORES.bat  +  diagnostico_motores.py
+   Roda fora do app, clicando 2x. Para CADA motor problemático
+   (RVC, OpenVoice, Stable Audio, ACE-Step, MusicGen), ele testa
+   ATÉ 50 FORMAS DIFERENTES de instalar, combinando:
+   - vários NOMES/FONTES do pacote (pypi, nomes alternativos, git
+     de repositórios diferentes)
+   - 14 conjuntos de FLAGS (--prefer-binary, --only-binary,
+     --no-build-isolation, --no-deps, --pre, --use-pep517,
+     index alternativo, extra-index do PyTorch, combinações...)
+   - 3 PRÉ-PASSOS de ambiente (pip novo / pip antigo p/ RVC /
+     build tools completas)
+   Cada tentativa roda num ambiente virtual DESCARTÁVEL, pra não
+   sujar a sua instalação boa.
+   No fim gera o RELATORIO_MOTORES.txt com:
+   - cada uma das ~50 tentativas por motor
+   - o erro EXATO de cada tentativa que falhou (filtrando os
+     [notice] inúteis do pip)
+   - e, se achar, a FORMA QUE FUNCIONA (o comando exato)
+   - um resumo final [OK]/[FALHA] por motor
+
+2) BOTÃO "🔬 Diagnosticar" dentro do app (aba Motores IA)
+   Ao lado de cada motor que costuma falhar, um botão que roda o
+   mesmo diagnóstico ali dentro, mostrando o progresso ao vivo no
+   log (que você copia com o botão 📋). Não precisa nem sair do app.
+
+COMO USAR (2 opções):
+   a) No app: aba Motores IA -> "🔬 Diagnosticar" no motor que
+      quer investigar -> acompanha o log -> me manda o resultado.
+   b) Fora do app: clique 2x em DIAGNOSTICO_MOTORES.bat -> espera
+      (demora bastante) -> ele abre o RELATORIO_MOTORES.txt no fim
+      -> me manda esse arquivo.
+
+BÔNUS (bug que achei e corrigi):
+   O import "threading" estava faltando no backend. Isso faria a
+   função de auto-update (da versão passada) falhar também. Corrigido
+   — agora tanto o auto-update quanto o diagnóstico funcionam.
+
+TESTADO:
+   - o diagnóstico cria venv descartável, testa, captura o erro
+     exato de cada tentativa e gera o relatório
+   - caminho de sucesso (acha forma que instala) e de falha (reporta
+     todos os erros) — os dois funcionam
+   - botão no app dispara e mostra progresso ao vivo, com fim certo
+   - RVC/OpenVoice/Stable/ACE-Step/MusicGen todos com botão
+   - 9 telas navegam, zero erros de JS
+
+POR QUE ISSO RESOLVE DE VEZ:
+   Em vez de eu adivinhar por que cada motor falha na SUA máquina,
+   o diagnóstico testa 50 caminhos reais no SEU ambiente e me diz
+   exatamente qual funciona ou por que nenhum funciona. Com o
+   RELATORIO_MOTORES.txt na mão, eu corrijo a instalação na fonte
+   com certeza, não no chute.
+=====================================================================

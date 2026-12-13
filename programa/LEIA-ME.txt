@@ -1,0 +1,63 @@
+====================================================================
+ ORFEU — Estudio de Voz e Musica (local, com cara propria)
+ Feito pra: RTX 3060 12GB, Ryzen 7 5700X, 32GB RAM.
+====================================================================
+
+COMO USAR (um clique)
+---------------------
+- De 2 cliques em  ORFEU.bat
+- Na 1a vez ele instala tudo sozinho e abre a JANELA do programa
+  (detecta sua NVIDIA e instala a aceleracao CUDA).
+- Nas proximas vezes, so abre.
+
+Sao 2 arquivos: ORFEU.bat (o botao) e ORFEU.py (o programa inteiro).
+As pastas orfeu_* que aparecem sao onde ficam seus audios/biblioteca.
+
+O QUE TEM
+---------
+- Aba MUSICA: compor (liga no motor ACE-Step) + MESA multifaixa.
+- Aba ANALISE (Engenharia Reversa): BPM, tom, escala, LUFS, cromatograma
+  de qualquer audio/video (motor proprio com librosa).
+- Aba LOCUCAO: ler textos/propaganda com voz humana, ambiencias,
+  voz criada, e LINHA DE INTENSIDADE (entonacao desenhavel).
+- Aba ESTUDIO: editar som na mao (tom/corpo/brilho/eco/coro/distorcao),
+  salvar como VOZ NOVA, e ACABAMENTO pro (Masterizar/Vinil/Natural/
+  Digital/Limpar ruido).
+- Aba BIBLIOTECA: busca, categorias, e DNA MUSICAL (energia/dinamica/
+  complexidade/emocao) de cada som. Etiquetas, favoritos, extrair.
+- Importar QUALQUER formato (audio e VIDEO - extrai o som).
+
+MESA PROFISSIONAL (Fase A - novo)
+---------------------------------
+Cada faixa tem: volume, MUDO, SOLO, PAN (esq/dir), EQ de 3 bandas
+(grave/medio/agudo) e FADE de entrada/saida.
+Botoes: "Mixar (MP3)" e "Exportar WAV".
+
+MUSICA (gerar cantando)
+-----------------------
+Precisa do motor ACE-Step aberto (ele gera; o ORFEU comanda e mixa).
+Enquanto nao estiver ligado, o "Invocar" avisa. O resto tudo funciona.
+
+VERDADE
+-------
+- Extrair faixas (Demucs) e clonagem (XTTS) se instalam na 1a vez que
+  voce usa (baixam modelos). Fiz assim pra abertura ser rapida.
+- Qualidade bruta de geracao de musica vem do ACE-Step base/turbo,
+  nao de um data center como o Suno.
+- Se a janela nao abrir, veja orfeu_log.txt e me mande.
+====================================================================
+
+NOVIDADES DESTA VERSAO
+----------------------
+- Codigo MODULAR (varios arquivos) entregue num zip so.
+- Estudio com PREVIA AO VIVO: mexeu no controle, ja escuta (marque
+  "previa ao vivo"). Auto-toca ~0,5s depois de cada ajuste.
+- Linha de entonacao com pontos MOVEIS + botoes "+ ponto" e "- ponto".
+  Arraste pra cima/baixo E pros lados; faca variacoes proximas ou
+  distantes na fala.
+- Mesa profissional (Fase A): PAN, EQ 3-bandas, SOLO e FADE por faixa,
+  "Mixar (MP3)" e "Exportar WAV".
+
+ONDE ESTA O ACE-Step (motor de musica): e externo e pesado (aquele
+ACE-Step-1.5 que voce enviou). Rode o servidor dele separado; ai o
+"Invocar" do ORFEU usa ele. Veja o ROADMAP.txt.
