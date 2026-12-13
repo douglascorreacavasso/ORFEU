@@ -24,6 +24,7 @@ Os atalhos são junções do Windows: abrem a mesma pasta, sem cópia. O program
 - **Relatórios:** `C:\Users\Douglas\Downloads\RELATORIOS_SAIDA_CLAUDE_douglas.cavasso` (pastas com a data e o nome do projeto).
 
 ### Histórico (mais novo em cima)
+- 13/12 (terceira rodada): fallback incremental, exclusão de cantores e cancelamento cooperativo; 20 testes unitários locais aprovados. Integração desktop pendente.
 - 13/12 (segunda rodada): acrescentada validação de arranjos e de cantor efetivo, com oito testes unitários locais aprovados; integração desktop pendente.
 - 13/12: preparado módulo auxiliar de galeria, fallback de voz e sinal de encerramento em `integracao/orfeu_ajustes.py`; integração e homologação desktop pendentes (fontes ausentes no GitHub). Ver `documentos/AJUSTES_20261213.md`.
 - 22/11: caminhos das fichas do executor atualizados para `E:\PROJETOS\...` depois da reorganização do E: de 21/11.

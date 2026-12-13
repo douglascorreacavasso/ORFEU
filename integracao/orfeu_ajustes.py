@@ -1,5 +1,6 @@
 """Ajustes isolados do ORFEU; integrar ao aplicativo original antes de publicar."""
 from dataclasses import dataclass
+from itertools import chain
 from threading import Event
 from typing import Callable, Iterable, TypeVar
 
@@ -34,21 +35,36 @@ class ModeloVozAusente(Exception):
     """O adaptador do motor deve emitir somente quando o modelo estiver ausente."""
 
 
+class GeracaoCancelada(Exception):
+    """Cancelamento cooperativo, sem confundir com modelo ausente."""
+
+
 def gerar_com_voz_alternativa(solicitada: Voz, catalogo: Iterable[Voz],
                               disponivel: Callable[[Voz], bool],
-                              gerar: Callable[[Voz], T]) -> tuple[T, Voz]:
-    """Retorna áudio e voz efetiva; não mascara erros de síntese ou GPU."""
-    vistos = set()
-    for voz in (solicitada, *catalogo):
+                              gerar: Callable[[Voz], T], *,
+                              excluir_ids: Iterable[str] = (),
+                              cancelar: Event = None) -> tuple[T, Voz]:
+    """Retorna áudio e voz efetiva; percorre alternativas somente se necessário."""
+    vistos = set(excluir_ids)
+
+    def verificar_cancelamento():
+        if cancelar is not None and cancelar.is_set():
+            raise GeracaoCancelada('Geração cancelada')
+
+    verificar_cancelamento()
+    for voz in chain((solicitada,), catalogo):
+        verificar_cancelamento()
         if (voz.id in vistos or voz.idioma != solicitada.idioma
                 or voz.finalidade != solicitada.finalidade):
             continue
         vistos.add(voz.id)
         try:
             if disponivel(voz):
+                verificar_cancelamento()
                 return gerar(voz), voz
         except ModeloVozAusente:
             continue
+    verificar_cancelamento()
     raise ModeloVozAusente('Nenhuma voz compatível disponível para ' + solicitada.id)
 
 
