@@ -1,2 +1,21 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# --- normalização de fim de linha (adicionado pelo Spark, 13/12/2026) ---
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.zip binary
+*.rar binary
+*.7z binary
+*.pdf binary
+*.exe binary
+*.dll binary
+*.onnx binary
+*.docx binary
+*.xlsx binary
+# --- fim do bloco ---
