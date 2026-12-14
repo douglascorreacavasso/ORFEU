@@ -206,7 +206,7 @@ def main():
                 assert events.get("metodo")=="poli",events
                 page.wait_for_function("document.querySelectorAll('.rn-note').length>0")
                 assert page.locator(".rn-note").count()>=3
-                assert "Acordes estimados" in page.locator("#rn-title").inner_text(),page.locator("#rn-title").inner_text()
+                assert "acordes estimados" in page.locator("#rn-title").inner_text().casefold(),page.locator("#rn-title").inner_text()
                 pitch=int(page.locator("#rn-pitch").input_value())
                 page.locator("#rn-quantize").click()
                 page.locator("#rn-undo").click()
