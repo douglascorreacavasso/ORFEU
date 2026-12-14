@@ -225,6 +225,31 @@ def destino_referencia(ref,duration,source_seconds):
     if mode=="intervalo":return intervalo({"inicio":ref.get("de"),"fim":ref.get("ate")},duration)
     raise ValueError("Destino inválido.")
 
+def preparar_guia(guide,notes,source_duration,target_duration,encaixe="repetir",ganho_db=0,sr=44100):
+    import numpy as np
+    if not math.isfinite(target_duration) or not 0<target_duration<=600:raise ValueError("Duração de destino inválida.")
+    if not math.isfinite(ganho_db) or not -30<=ganho_db<=6:raise ValueError("Ganho da guia inválido.")
+    count=round(target_duration*sr)
+    if encaixe=="repetir":
+        if not len(guide):raise ValueError("Guia vazia.")
+        result=np.tile(guide,(math.ceil(count/len(guide)),1))[:count].copy()
+    elif encaixe=="uma":
+        result=np.zeros((count,2),np.float32)
+        n=min(len(guide),count);result[:n]=guide[:n]
+        if n and n<count:
+            fade=min(round(.012*sr),n)
+            if fade:result[n-fade:n]*=np.linspace(1,0,fade,dtype=np.float32)[:,None]
+    elif encaixe=="adaptar":
+        if not notes:raise ValueError("Guia antiga sem notas editáveis: abra o Piano Roll e salve uma nova versão.")
+        notes=validar_notas(notes,source_duration)
+        ratio=target_duration/source_duration
+        if not .125<=ratio<=8:raise ValueError("Adaptação deve ficar entre 1/8 e 8 vezes a duração original; use repetição para intervalos maiores.")
+        # Re-synthesize with scaled note times rather than resampling PCM:
+        # the MIDI pitches remain unchanged.
+        result=sintetizar_notas([(a*ratio,b*ratio,n,v,ch) for a,b,n,v,ch in notes],target_duration,sr)
+    else:raise ValueError("Encaixe inválido.")
+    return result*10**(ganho_db/20)
+
 def camada_guia(original,guide,a,b,sr=44100):
     import numpy as np
     lo,hi=_bounds(original,a,b,sr)
@@ -462,8 +487,11 @@ def registrar(app, resolver, out, ffmpeg, separar, repaint, biblioteca, transcre
         if mode not in ("inicio","final","toda","intervalo"):raise ValueError("Destino inválido.")
         a,b=float(ref.get("de",0)),float(ref.get("ate",0))
         if not all(math.isfinite(x) and 0<=x<=600 for x in (a,b)) or (mode=="intervalo" and b<=a):raise ValueError("Intervalo de destino inválido.")
+        encaixe=ref.get("encaixe","repetir");ganho_db=float(ref.get("ganho_db",0))
+        if encaixe not in ("repetir","uma","adaptar") or not math.isfinite(ganho_db) or not -30<=ganho_db<=6:raise ValueError("Encaixe ou ganho inválido.")
+        if meta["modo"]!="notas" and (encaixe!="repetir" or ganho_db!=0):raise ValueError("Encaixe e ganho se aplicam somente a notas fixas.")
         prefix="/gerados/editor_referencias/"
-        return {"id":ident,"destino":mode,"de":a,"ate":b,"nome":str(ref.get("nome") or "Referência")[:200],
+        return {"id":ident,"destino":mode,"de":a,"ate":b,"encaixe":encaixe,"ganho_db":ganho_db,"nome":str(ref.get("nome") or "Referência")[:200],
                 "sourceUrl":meta.get("sourceUrl",ref.get("sourceUrl","")),"trackUrl":meta.get("trackUrl",ref.get("trackUrl","")),
                 "url":prefix+meta["audio"],"guia":prefix+meta["guia"] if meta.get("guia") else None,
                 "midi":prefix+ident+".mid" if meta.get("guia") else None,
@@ -476,6 +504,10 @@ def registrar(app, resolver, out, ffmpeg, separar, repaint, biblioteca, transcre
             length=float(length)
             if not math.isfinite(length) or not 0<length<=600:raise ValueError("Duração de destino inválida.")
             bounds=[destino_referencia(x,length,x["duracao"]) for x in plans]
+            whole=[x for x in plans if x["modo"]=="notas" and x["destino"]=="toda"]
+            if len(whole)>1 and any(x["encaixe"]!="repetir" for x in whole):raise ValueError("Sequência de várias guias na música inteira exige encaixe Repetir.")
+            for x,(a,b) in zip(plans,bounds):
+                if x["encaixe"]=="adaptar" and not .125<=(b-a)/x["duracao"]<=8:raise ValueError("Adaptação fora do limite de 1/8 a 8 vezes a duração do recorte.")
             for i,x in enumerate(plans):
                 a,b=bounds[i]
                 for k,y in enumerate(plans[:i]):
@@ -574,13 +606,29 @@ def registrar(app, resolver, out, ffmpeg, separar, repaint, biblioteca, transcre
             midi=refdir/(new+".mid");created.append(midi);escrever_midi(str(midi),notes,120,"Guia ORFEU editada")
             updated={**meta,"guia":guide,"notas":len(notes),"eventos_notas":notes,"origem_guia":ident}
             metadata=refdir/(new+".json");created.append(metadata);atomic_json(metadata,updated)
-            return jsonify(plan_item({"id":new,"destino":d.get("destino","inicio"),"de":d.get("de",0),"ate":d.get("ate",0),"nome":d.get("nome","Referência editada")}))
+            return jsonify(plan_item({"id":new,"destino":d.get("destino","inicio"),"de":d.get("de",0),"ate":d.get("ate",0),"encaixe":d.get("encaixe","repetir"),"ganho_db":d.get("ganho_db",0),"nome":d.get("nome","Referência editada")}))
         except (ValueError,TypeError,KeyError,FileNotFoundError) as e:
             for path in created:path.unlink(missing_ok=True)
             return jsonify(erro=str(e)),400
         except Exception as e:
             for path in created:path.unlink(missing_ok=True)
             return jsonify(erro=str(e)[:500]),500
+
+    @app.post("/api/editor_musical/preescuta_referencia", endpoint="editor_musical_preescuta_referencia")
+    def preescuta_referencia():
+        d=request.get_json(silent=True) or {}
+        try:
+            ref=plan_item(d);meta=ref_meta(ref["id"])
+            if ref["modo"]!="notas":raise ValueError("Pré-escuta de encaixe disponível apenas para notas fixas.")
+            duration=float(d.get("duracao"))
+            if not math.isfinite(duration) or not .1<=duration<=60:raise ValueError("Pré-escuta entre 0,1 e 60 segundos.")
+            ff=ffmpeg();sr=44100
+            data=preparar_guia(_pcm(ff,refdir/meta["guia"],sr),meta.get("eventos_notas"),meta["duracao"],duration,ref["encaixe"],ref["ganho_db"],sr)
+            name="encaixe_"+uuid.uuid4().hex+".wav"
+            _write_pcm(ff,refdir/name,data,sr)
+            return jsonify(url="/gerados/editor_referencias/"+name,duracao=duration)
+        except (ValueError,TypeError,KeyError,FileNotFoundError) as e:return jsonify(erro=str(e)),400
+        except Exception as e:return jsonify(erro=str(e)[:500]),500
 
     @app.post("/api/editor_musical/contexto_referencias", endpoint="editor_musical_contexto_referencias")
     def contexto_referencias():
@@ -637,17 +685,20 @@ def registrar(app, resolver, out, ffmpeg, separar, repaint, biblioteca, transcre
                 path=Path(out)/("ref_tmp_"+uuid.uuid4().hex+".wav");temporary.append(path)
                 colar_regiao(ff,current,candidate,path,a,b,sr);current=str(path)
             mix=_pcm(ff,current,sr) if current!=src else original
-            fixed=[(m,a,b) for m,a,b in plans if m["modo"]=="notas"]
-            whole=[(m,a,b) for (m,a,b),ref in zip(plans,validated) if m["modo"]=="notas" and ref["destino"]=="toda"]
-            others=[(m,a,b) for m,a,b in fixed if (m,a,b) not in whole]
+            fixed=[(m,a,b,ref) for (m,a,b),ref in zip(plans,validated) if m["modo"]=="notas"]
+            whole=[(m,a,b,ref) for m,a,b,ref in fixed if ref["destino"]=="toda"]
+            others=[(m,a,b,ref) for m,a,b,ref in fixed if ref["destino"]!="toda"]
+            def fitted(m,a,b,ref):
+                return preparar_guia(_pcm(ff,refdir/m["guia"],sr),m.get("eventos_notas"),m["duracao"],b-a,ref["encaixe"],ref["ganho_db"],sr)
             # Whole-song motifs form a sequence rather than competing simultaneous melodies.
             if whole:
                 import numpy as np
-                guide=np.concatenate([_pcm(ff,refdir/m["guia"],sr) for m,_,_ in whole],axis=0)
+                if len(whole)==1:guide=fitted(*whole[0])
+                else:guide=np.concatenate([_pcm(ff,refdir/m["guia"],sr)*10**(ref["ganho_db"]/20) for m,_,_,ref in whole],axis=0)
                 mix=camada_guia(mix,guide,0,length,sr)
-            for i,(m,a,b) in enumerate(others):
-                if whole or any(a<bb and aa<b for _,aa,bb in others[:i]):raise ValueError("Destinos de notas fixas sobrepostos. Escolha regiões separadas ou sequência de toda a música.")
-                mix=camada_guia(mix,_pcm(ff,refdir/m["guia"],sr),a,b,sr)
+            for i,(m,a,b,ref) in enumerate(others):
+                if whole or any(a<bb and aa<b for _,aa,bb,_ in others[:i]):raise ValueError("Destinos de notas fixas sobrepostos. Escolha regiões separadas ou sequência de toda a música.")
+                mix=camada_guia(mix,fitted(m,a,b,ref),a,b,sr)
             name="musica_referencias_"+uuid.uuid4().hex+".wav";path=Path(out)/name
             _write_pcm(ff,path,mix,sr);url="/gerados/"+name
             biblioteca("Música com referências dirigidas",url,tags=["musica","referencias"],tipo="musica")

@@ -165,7 +165,12 @@ def main():
                 page.locator("#ref-start").fill("8");page.locator("#ref-end").fill("10")
                 page.locator("#ref-dest").select_option("final")
                 page.locator("#ref-mode").select_option("notas")
-                page.locator("#ref-add").click()
+                with page.expect_response(lambda r:r.url.endswith("/api/editor_musical/referencia") and r.request.method=="POST") as captured:
+                    page.locator("#ref-add").click()
+                poly=captured.value.json()
+                assert poly.get("metodo")=="poli",poly
+                poly_id=poly["id"]
+                assert poly["pista"]=="piano" and poly["notas"]>=3,poly
                 page.wait_for_function("document.querySelectorAll('.ref-plan').length===2")
                 page.screenshot(path=str(dest/"20_referencias_dirigidas_1920x1080.png"))
                 page.locator("#modal .modal-f button").first.click()
@@ -178,10 +183,15 @@ def main():
                 page.locator(".ref-plan").first.get_by_text("Editar destino").click()
                 page.locator("#ref-edit-dest").select_option("intervalo")
                 page.locator("#ref-edit-de").fill("3");page.locator("#ref-edit-ate").fill("5")
+                page.locator("#ref-fit").select_option("adaptar")
+                page.locator("#ref-fit-gain").fill("-6")
+                page.locator("#ref-fit-preview").click()
+                page.wait_for_function("document.querySelector('#ref-edit-status').textContent.includes('Prévia pronta')")
+                page.screenshot(path=str(dest/"25_encaixe_guia_1920x1080.png"))
                 page.locator("#ref-edit-save").click()
                 page.wait_for_function("!document.querySelector('#overlay').classList.contains('show')")
                 changed=page.evaluate("window.ORFReferences.plans()")
-                assert changed[0]["id"]==refs[0]["id"] and changed[0]["de"]==3
+                assert changed[0]["id"]==refs[0]["id"] and changed[0]["de"]==3 and changed[0]["encaixe"]=="adaptar" and changed[0]["ganho_db"]==-6
                 page.locator(".ref-plan").first.get_by_title("Descer na sequência").click()
                 page.evaluate("window.ORFReferences.flush()")
                 refs=page.evaluate("window.ORFReferences.plans()")
@@ -189,10 +199,14 @@ def main():
                 page.evaluate("async ()=>await window.ORFReferences.validate(16)")
                 page.evaluate("document.querySelector('#stage').scrollTop=0")
                 page.screenshot(path=str(dest/"22_referencias_recuperadas_1920x1080.png"))
-                page.locator(".ref-plan").first.get_by_text("Editar melodia").click()
+                poly_index=next(i for i,ref in enumerate(refs) if ref["id"]==poly_id)
+                with page.expect_response(lambda r:r.url.endswith("/api/editor_musical/notas_referencia")) as opened:
+                    page.locator(".ref-plan").nth(poly_index).get_by_text("Editar melodia").click()
+                events=opened.value.json()
+                assert events.get("metodo")=="poli",events
                 page.wait_for_function("document.querySelectorAll('.rn-note').length>0")
                 assert page.locator(".rn-note").count()>=3
-                assert "Acordes estimados" in page.locator("#rn-title").inner_text()
+                assert "Acordes estimados" in page.locator("#rn-title").inner_text(),page.locator("#rn-title").inner_text()
                 pitch=int(page.locator("#rn-pitch").input_value())
                 page.locator("#rn-quantize").click()
                 page.locator("#rn-undo").click()
@@ -206,7 +220,8 @@ def main():
                 page.locator("#rn-save").click()
                 page.wait_for_function("!document.querySelector('#overlay').classList.contains('show')")
                 newrefs=page.evaluate("window.ORFReferences.plans()")
-                assert newrefs[0]["id"]!=refs[0]["id"] and newrefs[1]["id"]==refs[1]["id"]
+                assert newrefs[poly_index]["id"]!=refs[poly_index]["id"] and newrefs[1-poly_index]["id"]==refs[1-poly_index]["id"]
+                assert newrefs[1-poly_index]["encaixe"]=="adaptar"
                 refs=newrefs
                 context=page.evaluate("async (refs)=>await API.post('/api/editor_musical/contexto_referencias',{referencias:refs})",refs)
                 assert context["url"] and context["duracao"]>4

@@ -243,4 +243,24 @@ class EditorTest(unittest.TestCase):
         from editor_musical import validar_notas
         self.assertEqual(len(validar_notas([[0,1,60,100,0],[0,1,64,100,0]],2)),2)
         with self.assertRaises(ValueError):validar_notas([[0,1,60,100,0],[.5,1.5,60,100,0]],2)
+    def test_encaixe_de_guia_preserva_altura_e_limites(self):
+        import numpy as np
+        from editor_musical import preparar_guia
+        sr=8000;notes=[[0,.5,69,100,0],[.5,1,72,100,0]]
+        guide=sintetizar_notas(notes,1,sr)
+        one=preparar_guia(guide,notes,1,2,"uma",0,sr)
+        self.assertTrue(np.all(one[sr:]==0))
+        loop=preparar_guia(guide,notes,1,2,"repetir",0,sr)
+        np.testing.assert_array_equal(loop[:sr],loop[sr:])
+        fit=preparar_guia(guide,notes,1,2,"adaptar",-6,sr)
+        self.assertEqual(len(fit),2*sr)
+        x=fit[800:7200,0]
+        self.assertAlmostEqual(np.argmax(np.abs(np.fft.rfft(x)))*sr/len(x),440,delta=3)
+        y=fit[8800:15200,0]
+        self.assertAlmostEqual(np.argmax(np.abs(np.fft.rfft(y)))*sr/len(y),523.25,delta=3)
+        original=np.zeros((4*sr,2),np.float32)
+        final=camada_guia(original,fit,1,3,sr)
+        self.assertTrue(np.array_equal(final[:sr],original[:sr]))
+        self.assertTrue(np.array_equal(final[3*sr:],original[3*sr:]))
+        with self.assertRaises(ValueError):preparar_guia(guide,notes,1,10,"adaptar",0,sr)
 if __name__=="__main__":unittest.main()

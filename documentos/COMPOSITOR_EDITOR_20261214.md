@@ -38,3 +38,6 @@ Editor piano roll de notas extraídas, com seleção, edição de altura MIDI, i
 
 ## Acordes e ajustes rítmicos
 Método opcional de transcrição polifônica experimental (FFT, picos interpolados, supressão heurística de harmônicos, até seis notas por janela). Mantido pYIN como padrão para voz/solo. Seleção explícita no importador; metadata identifica método. Piano roll: quantização de inícios e durações pela grade manual BPM/subdivisão, desfazer até 40 operações e rejeição de sobreposição na mesma altura. Notas simultâneas de alturas distintas são válidas. Testes com duas tríades sintéticas e silêncio, MIDI e interface com pista de piano sintética. Não é transcrição polifônica neural validada em gravações reais.
+
+## Encaixe dirigido de guias
+No destino de notas fixas é possível repetir a frase, tocar uma vez e completar com silêncio, ou adaptar a duração reescalando os tempos dos eventos MIDI e sintetizando novamente sem mudar as alturas. Ganho de -30 a +6 dB, pré-escuta local de até 60s, persistência no plano e preservação ao editar notas. Sequências de várias guias em toda a música exigem repetição. Adaptação de 1/8 a 8x; guias legadas precisam ser salvas pelo piano roll antes de adaptar. Testes espectrais de 440 e 523 Hz, silêncio, preservação externa e validação visual por ID/metadata da referência polifônica.
