@@ -355,6 +355,29 @@ def registrar(app, resolver, out, ffmpeg, separar, repaint, biblioteca, transcre
         except (ValueError,TypeError,KeyError) as e:return jsonify(erro=str(e)),400
         except Exception as e:return jsonify(erro=str(e)[:500]),500
 
+    @app.post("/api/editor_musical/contexto_referencias", endpoint="editor_musical_contexto_referencias")
+    def contexto_referencias():
+        d=request.get_json(silent=True) or {}
+        try:
+            import numpy as np
+            ff=ffmpeg();sr=44100;parts=[]
+            refs=d.get("referencias")
+            if not isinstance(refs,list) or not 1<=len(refs)<=12:raise ValueError("Referências inválidas.")
+            for ref in refs:
+                ident=ref.get("id","")
+                if not re.fullmatch(r"[0-9a-f]{32}",ident):raise ValueError("ID inválido.")
+                meta=json.loads((refdir/(ident+".json")).read_text(encoding="utf-8"))
+                # Melody-only context deliberately uses the extracted guide, not the recording.
+                name=meta["guia"] if meta["tipo"]=="melodia" else meta["audio"]
+                parts.extend([_pcm(ff,refdir/name,sr),np.zeros((sr//4,2),np.float32)])
+            mix=np.concatenate(parts[:-1],axis=0)
+            # Don't quietly omit a selected fragment. Require manageable reference length.
+            if len(mix)>sr*120:raise ValueError("Contexto acima de 120 s: reduza os recortes ou desative a inspiração global.")
+            name="contexto_"+uuid.uuid4().hex+".wav";_write_pcm(ff,refdir/name,mix,sr)
+            return jsonify(url="/gerados/editor_referencias/"+name,duracao=len(mix)/sr)
+        except (ValueError,TypeError,KeyError,FileNotFoundError) as e:return jsonify(erro=str(e)),400
+        except Exception as e:return jsonify(erro=str(e)[:500]),500
+
     @app.post("/api/editor_musical/aplicar_referencias", endpoint="editor_musical_aplicar_referencias")
     def aplicar_referencias():
         d=request.get_json(silent=True) or {};temporary=[]
@@ -388,9 +411,17 @@ def registrar(app, resolver, out, ffmpeg, separar, repaint, biblioteca, transcre
                 path=Path(out)/("ref_tmp_"+uuid.uuid4().hex+".wav");temporary.append(path)
                 colar_regiao(ff,current,candidate,path,a,b,sr);current=str(path)
             mix=_pcm(ff,current,sr) if current!=src else original
-            for meta,a,b in plans:
-                if meta["modo"]=="notas":
-                    mix=camada_guia(mix,_pcm(ff,refdir/meta["guia"],sr),a,b,sr)
+            fixed=[(m,a,b) for m,a,b in plans if m["modo"]=="notas"]
+            whole=[(m,a,b) for m,a,b in fixed if a==0 and abs(b-length)<.001]
+            others=[(m,a,b) for m,a,b in fixed if (m,a,b) not in whole]
+            # Whole-song motifs form a sequence rather than competing simultaneous melodies.
+            if whole:
+                import numpy as np
+                guide=np.concatenate([_pcm(ff,refdir/m["guia"],sr) for m,_,_ in whole],axis=0)
+                mix=camada_guia(mix,guide,0,length,sr)
+            for i,(m,a,b) in enumerate(others):
+                if whole or any(a<bb and aa<b for _,aa,bb in others[:i]):raise ValueError("Destinos de notas fixas sobrepostos. Escolha regiões separadas ou sequência de toda a música.")
+                mix=camada_guia(mix,_pcm(ff,refdir/m["guia"],sr),a,b,sr)
             name="musica_referencias_"+uuid.uuid4().hex+".wav";path=Path(out)/name
             _write_pcm(ff,path,mix,sr);url="/gerados/"+name
             biblioteca("Música com referências dirigidas",url,tags=["musica","referencias"],tipo="musica")

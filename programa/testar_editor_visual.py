@@ -121,6 +121,7 @@ def main():
                 page.locator(".oe-marker[data-mark='1']").click()
                 page.locator("#oe-status").evaluate("(e)=>e.textContent='TESTE REAL: três efeitos locais em tons sintéticos; sem geração neural.'")
                 page.evaluate("document.querySelector('#stage').scrollTop=0")
+                assert page.locator("#oe-mark-final").bounding_box()["y"]<500
                 page.screenshot(path=str(dest/"19_multimarcacoes_1920x1080.png"))
                 # Actual reference selection and crop, rhythm mode needs no external model.
                 page.locator("#oe-back").click()
@@ -145,6 +146,8 @@ def main():
                 page.locator("#modal .modal-f button").first.click()
                 refs=page.evaluate("window.ORFReferences.plans()")
                 assert len(refs)==2
+                context=page.evaluate("async (refs)=>await API.post('/api/editor_musical/contexto_referencias',{referencias:refs})",refs)
+                assert context["url"] and context["duracao"]>4
                 result=page.evaluate("async (refs)=>await API.post('/api/editor_musical/aplicar_referencias',{url:'/gerados/mix.wav',referencias:refs})",refs)
                 assert result["aplicadas"]==2 and list(base.glob("musica_referencias_*.wav"))
 

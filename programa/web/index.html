@@ -315,10 +315,10 @@ html[data-tema="suave"] .oe-inspector{background:var(--panel2)}
 #oe-mark-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;max-height:160px;overflow:auto}
 .oe-mark-card{display:flex;align-items:center;gap:4px;flex-wrap:wrap;padding:6px;border:1px solid var(--line2);border-left:3px solid var(--mark);border-radius:6px;background:var(--bg2)}
 .oe-mark-card.current{border-color:var(--mark)}.oe-mark-card .lbl{width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.oe-mark-card .btn{font-size:10px;padding:4px}.oe-mark-card .tag{font-size:10px}
-#oe-mark-final{width:100%}#oe-mark-audio{max-width:100%}
+#oe-mark-final{width:auto}#oe-mark-audio{max-width:100%}
 @media(max-width:1000px){#oe-mark-list{grid-template-columns:1fr}}
 .ref-plan{display:flex;align-items:center;flex-wrap:wrap;gap:5px;padding:7px;border:1px solid var(--line2);border-radius:7px;background:var(--bg2);font-size:11px}.ref-plan>div{width:100%}#ref-dest-range[hidden]{display:none!important}
-.ref-source-mark{position:absolute;top:1px;bottom:1px;background:#c79bff32;border:1px solid #c79bff;color:#fff;border-radius:5px;font-size:11px;text-align:left;z-index:2;cursor:pointer;overflow:hidden;padding:2px;min-width:14px}</style>
+.ref-source-mark{position:absolute;top:1px;bottom:1px;background:#c79bff32;border:1px solid #c79bff;color:#fff;border-radius:5px;font-size:11px;text-align:left;z-index:2;cursor:pointer;overflow:hidden;padding:2px;min-width:14px}#modal:has(#ref-wave-wrap){width:min(920px,94vw);max-width:min(920px,94vw)}#modal:has(#ref-wave-wrap) .modal-b{max-height:76vh}#ref-wave{height:130px!important}</style>
 </head>
 <body>
 <!-- barra superior -->
@@ -592,7 +592,7 @@ SCREENS.compositor={ icon:'🎵', nome:'Criar',
         <div class="wrap" style="gap:8px">
           <button class="btn sm" id="cmp-add-audio" title="uma música ou trecho seu como referência de estilo (o motor segue o clima e os instrumentos)">＋ Áudio de referência</button>
           <input type="file" id="cmp-ref-file" accept="audio/*,video/*" style="display:none">
-          <span class="lbl" id="cmp-ref-nome"></span><button class="btn sm" id="cmp-ref-more">Editar / marcar outros trechos</button><button class="btn sm" id="cmp-ref-library">Da biblioteca</button></div><div id="cmp-ref-plans" class="stack">
+          <span class="lbl" id="cmp-ref-nome"></span><button class="btn sm" id="cmp-ref-more">Editar / marcar outros trechos</button><button class="btn sm" id="cmp-ref-library">Da biblioteca</button></div><label class="lbl" id="cmp-ref-context-wrap" hidden><input type="checkbox" id="cmp-ref-context" checked> Usar os recortes também como inspiração para o restante (sem fixar notas fora dos destinos)</label><div id="cmp-ref-plans" class="stack">
         </div>
         <div id="cmp-simples" class="stack hidden">
           <textarea class="field" id="cmp-desc" style="min-height:110px" placeholder="Descreva a música: tema, clima, estilo, voz... (ex.: um samba alegre sobre a praia no domingo, voz feminina)"></textarea>
@@ -1609,6 +1609,7 @@ async function gerarMusica(){
       ousadia:Number($('#cmp-estr')?.value??50), fidelidade_estilo:Number($('#cmp-infl')?.value??50),
       referencia:''};
     const referencias=window.ORFReferences.plans();
+    if(referencias.length&&$('#cmp-ref-context')?.checked){box.textContent='Preparando contexto dos recortes…';const context=await API.post('/api/editor_musical/contexto_referencias',{referencias});pedido.referencia=context.url;}
     box.innerHTML=`<div class="lbl" style="padding:10px">🎵 Criando ${nv} versão(ões) com capa... (a 1ª do dia carrega o motor, ~2 min)</div>`;
     let r={};
     try{ r=await API.post('/api/musica',pedido); }
