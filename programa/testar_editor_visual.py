@@ -33,8 +33,8 @@ def main():
         def bib():return jsonify(sons=[{"nome":"Faixa de teste · tons sintéticos","url":"/gerados/mix.wav","tipo":"musica","tags":["Synthwave","Piano"]}])
         def resolve(u):
             if not isinstance(u,str) or not u.startswith("/gerados/"):return ""
-            p=base/u.split("/")[-1]
-            return str(p) if p.is_file() else ""
+            p=(base/u[len("/gerados/"):]).resolve()
+            return str(p) if p.is_file() and p.is_relative_to(base) else ""
         def repaint(data):
             assert data["inicio"]<data["fim"] and data["versoes"]==2 and "mais suave" in data["estilo"]
             return jsonify(erro="ACE-Step não instalado neste teste."),503
@@ -60,7 +60,7 @@ def main():
                 assert page.locator("#cmp-style").input_value()=="Synthwave, Voz feminina"
                 page.locator("#cmp-letra").fill("[Verso]\nA luz da manhã\nO céu vai brilhar\n\n[Refrão]\nEu sigo a canção")
                 page.locator("#cmp-historico [data-open-editor]").click()
-                page.wait_for_function("document.querySelectorAll('#oe-tracks canvas').length===7")
+                page.wait_for_function("document.querySelectorAll('#oe-tracks canvas').length===7 && !document.querySelector('#oe-project-save').disabled")
                 assert page.locator("#oe-apply").is_disabled()
                 page.locator("#oe-tracks .orf-lyric").nth(1).click()
                 assert page.locator("#oe-context").inner_text()=="Voz"
@@ -114,6 +114,25 @@ def main():
                 mark("piano",6,6.8,"eq_high")
                 assert page.locator("#oe-mark-total").inner_text()=="3/3 aprovadas"
                 assert page.locator(".oe-marker").count()==3
+                page.locator(".oe-marker[data-mark='2']").click()
+                page.locator("#oe-mark-together").click()
+                page.wait_for_function("document.querySelector('#oe-status').textContent.includes('Escuta conjunta · 2 ajustes')")
+                assert list((base/"editor_patches").glob("conjunto_*.wav"))
+                page.locator("#oe-stop").click()
+                page.evaluate("window.ORFEditor.flush()")
+                page.reload()
+                page.evaluate("window.irPara('compositor')")
+                page.locator("#cmp-historico [data-open-editor]").click()
+                page.wait_for_function("document.querySelector('#oe-mark-total').textContent==='3/3 aprovadas' && !document.querySelector('#oe-mark-final').disabled")
+                assert page.locator(".oe-marker").count()==3
+                page.locator(".oe-marker[data-mark='3']").click()
+                page.locator("#oe-prompt").fill("Teste de alteração posterior")
+                assert page.locator("#oe-mark-final").is_disabled()
+                assert page.locator("#oe-mark-total").inner_text()=="2/3 aprovadas"
+                page.locator("#oe-prompt").fill("")
+                page.locator("#oe-mark-preview").click()
+                page.wait_for_function("!document.querySelector('#oe-mark-approve').disabled")
+                page.locator("#oe-mark-approve").click()
                 page.locator("#oe-mark-final").click()
                 page.wait_for_function("document.querySelector('#oe-status').textContent.includes('Montagem pronta')")
                 assert list(base.glob("montagem_*.wav"))
@@ -123,6 +142,7 @@ def main():
                 page.evaluate("document.querySelector('#stage').scrollTop=0")
                 assert page.locator("#oe-mark-final").bounding_box()["y"]<500
                 page.screenshot(path=str(dest/"19_multimarcacoes_1920x1080.png"))
+                page.screenshot(path=str(dest/"21_projeto_recuperado_1920x1080.png"))
                 # Actual reference selection and crop, rhythm mode needs no external model.
                 page.locator("#oe-back").click()
                 page.evaluate("window.ORFReferences.open({url:'/gerados/mix.wav',nome:'Referência de teste'})")
