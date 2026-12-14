@@ -53,7 +53,7 @@ def registrar(app, resolver, out, ffmpeg, separar, repaint, biblioteca):
         if not lock.acquire(False):return jsonify(erro="Outra análise musical está em execução."),409
         try:
             st=os.stat(src);key=(src,st.st_size,st.st_mtime_ns)
-            if key in cache and all(resolver(f["url"]) for f in cache[key]["faixas"]):
+            if key in cache and not cache[key].get("aviso") and all(resolver(f["url"]) for f in cache[key]["faixas"]):
                 return jsonify(cache[key])
             result=separar(d["url"])
             if not result.get("faixas"):
@@ -72,9 +72,8 @@ def registrar(app, resolver, out, ffmpeg, separar, repaint, biblioteca):
                 except Exception as e:notice="Falha no reconhecimento vocal: "+str(e)[:300]
             else:notice="Sem faixa vocal separada."
             result={"faixas":tracks,"letra":lyrics,"aviso":notice}
-            if not notice:
-                if len(cache)>=8:cache.pop(next(iter(cache)))
-                cache[key]=result
+            if len(cache)>=8:cache.pop(next(iter(cache)))
+            cache[key]=result
             return jsonify(result)
         except Exception as e:return jsonify(erro=str(e)[:500]),500
         finally:lock.release()
@@ -97,7 +96,7 @@ def registrar(app, resolver, out, ffmpeg, separar, repaint, biblioteca):
             src=fonte(d);ff=ffmpeg();a,b=intervalo(d,duracao(ff,src))
             selected=d.get("faixa");stems=[]
             if selected:
-                matches=[v for v in cache.values() if any(f["url"]==selected for f in v["faixas"])]
+                matches=[v for k,v in cache.items() if k[0]==src and any(f["url"]==selected for f in v["faixas"])]
                 if not matches:raise ValueError("Reanalise as pistas antes de editá-las.")
                 expected={f["url"] for f in matches[-1]["faixas"]}
                 if set(d.get("faixas") or [])!=expected:raise ValueError("Conjunto de pistas inválido.")

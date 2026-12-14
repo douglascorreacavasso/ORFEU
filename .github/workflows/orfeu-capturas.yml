@@ -39,6 +39,7 @@ jobs:
           done
           curl -fsS http://127.0.0.1:7860/api/treino/status
           python capturar_telas.py http://127.0.0.1:7860 prints_reais
+          python testar_editor_visual.py
       - name: Guardar PNGs e log
         uses: actions/upload-artifact@v4
         if: always()

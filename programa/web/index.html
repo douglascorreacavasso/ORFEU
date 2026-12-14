@@ -309,7 +309,7 @@ html[data-tema="neon"] .field{background:#08192acc;border-color:#345b82}
 
 <script>
 /* 01/12: tema salvo (padrao suave) aplicado antes de tudo */
-(function(){ var t='neon', g='0'; try{ t=localStorage.getItem('orfeu_tema')||'neon'; g=localStorage.getItem('orfeu_grande')||'0'; }catch(e){}
+(function(){ var t='neon', g='0'; try{ if(!localStorage.getItem('orfeu_tron_restaurado')){localStorage.setItem('orfeu_tema','neon');localStorage.setItem('orfeu_tron_restaurado','1')} t=localStorage.getItem('orfeu_tema')||'neon'; g=localStorage.getItem('orfeu_grande')||'0'; }catch(e){}
   document.documentElement.setAttribute('data-tema',t); document.documentElement.setAttribute('data-grande',g); })();
 </script>
 <script src="/web/bancada_codigo.js"></script>

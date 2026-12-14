@@ -1,0 +1,82 @@
+"""Teste visual com pistas PCM sintéticas e legendas fixas. Não executa IA."""
+import math, struct, wave, tempfile, threading
+from pathlib import Path
+from flask import Flask, send_from_directory, jsonify, request
+from playwright.sync_api import sync_playwright
+from werkzeug.serving import make_server
+import imageio_ffmpeg
+from editor_musical import registrar
+
+def main():
+    with tempfile.TemporaryDirectory() as d:
+        base=Path(d); sr=8000; dur=16
+        names=["vocals","drums","bass","guitar","piano","other"]; arr=[]
+        for k,n in enumerate(names):
+            data=[int(2700*(.2+.8*math.sin(math.pi*i/sr*(k+1)/4)**2)*math.sin(2*math.pi*[310,75,110,440,660,880][k]*i/sr)) for i in range(sr*dur)]
+            arr.append(data)
+            with wave.open(str(base/(n+".wav")),"wb") as f:
+                f.setparams((1,2,sr,0,"NONE","not compressed")); f.writeframes(struct.pack("<"+"h"*len(data),*data))
+        mix=[sum(v) for v in zip(*arr)]
+        with wave.open(str(base/"mix.wav"),"wb") as f:
+            f.setparams((1,2,sr,0,"NONE","not compressed"));f.writeframes(struct.pack("<"+"h"*len(mix),*mix))
+        app=Flask(__name__,static_folder=None); web=Path(__file__).resolve().parent/"web"
+        @app.get("/")
+        def index():return send_from_directory(web,"index.html")
+        @app.get("/web/<path:p>")
+        def assets(p):return send_from_directory(web,p)
+        @app.get("/gerados/<path:p>")
+        def audio(p):return send_from_directory(base,p)
+        @app.get("/api/biblioteca")
+        def bib():return jsonify(sons=[{"nome":"Faixa de teste · tons sintéticos","url":"/gerados/mix.wav","tipo":"musica","tags":["Synthwave","Piano"]}])
+        def resolve(u):
+            if not isinstance(u,str) or not u.startswith("/gerados/"):return ""
+            p=base/u.split("/")[-1]
+            return str(p) if p.is_file() else ""
+        def repaint(data):
+            assert data["inicio"]<data["fim"] and data["versoes"]==2 and "mais suave" in data["estilo"]
+            return jsonify(erro="ACE-Step não instalado neste teste."),503
+        registrar(app,resolve,base,imageio_ffmpeg.get_ffmpeg_exe,lambda u:{"faixas":[]},repaint,lambda *a,**k:None)
+        # Explicit test-only response for analysis; no model or real lyrics are claimed.
+        @app.post("/fixture/analisar")
+        def fixture():return jsonify(faixas=[{"nome":n,"url":"/gerados/"+n+".wav"} for n in names],letra=[{"start":1,"end":4,"text":"[Teste] A luz da manhã"},{"start":5,"end":8,"text":"[Teste] O céu vai brilhar"},{"start":9,"end":13,"text":"[Teste] Eu sigo a canção"}],aviso="Tons sintéticos e legendas de referência; sem inferência IA.")
+        server=make_server("127.0.0.1",0,app,threaded=True)
+        threading.Thread(target=server.serve_forever,daemon=True).start()
+        try:
+            dest=Path("prints_reais");dest.mkdir(exist_ok=True)
+            with sync_playwright() as pw:
+                browser=pw.chromium.launch()
+                page=browser.new_page(viewport={"width":1600,"height":1000})
+                page.add_init_script("localStorage.setItem('orfeu_tour_off','1')")
+                page.route("**/api/editor_musical/analisar",lambda route:route.fulfill(response=route.fetch(url=route.request.url.replace("/api/editor_musical/analisar","/fixture/analisar"))))
+                page.goto("http://127.0.0.1:"+str(server.server_port))
+                page.evaluate("window.irPara('compositor')")
+                page.locator("#cmp-style").fill("Synthwave")
+                page.locator("#cmp-styles-list button").filter(has_text="+ Piano").click()
+                page.locator("#cmp-styles-list button").filter(has_text="+ Voz feminina").click()
+                assert page.locator("#cmp-style").input_value()=="Synthwave, Piano, Voz feminina"
+                page.locator("#cmp-styles-list button").filter(has_text="+ Piano").click()
+                assert page.locator("#cmp-style").input_value()=="Synthwave, Voz feminina"
+                page.locator("#cmp-letra").fill("[Verso]\nA luz da manhã\nO céu vai brilhar\n\n[Refrão]\nEu sigo a canção")
+                page.locator("#cmp-historico [data-open-editor]").click()
+                page.wait_for_function("document.querySelectorAll('#oe-tracks canvas').length===7")
+                page.locator("#oe-start").fill("5");page.locator("#oe-start").dispatch_event("change")
+                page.locator("#oe-end").fill("8");page.locator("#oe-end").dispatch_event("change")
+                page.locator("#oe-use-lyrics").click()
+                assert "O céu vai brilhar" in page.locator("#oe-lyrics").input_value()
+                page.locator("#oe-prompt").fill("Deixe a bateria mais suave, mantendo a melodia.")
+                page.locator("#oe-gain-apply").click()
+                page.wait_for_function("document.querySelector('#oe-status').textContent.includes('Versões prontas')")
+                assert list(base.glob("edicao_*.wav"))
+                page.locator("#oe-apply").click()
+                page.wait_for_function("document.querySelector('#oe-status').textContent.includes('ACE-Step não instalado')")
+                page.locator("#oe-tracks .orf-lyric").nth(1).click()
+                page.locator("#oe-status").evaluate("(e)=>e.textContent='DEMONSTRAÇÃO DE TESTE: tons sintéticos e legendas de referência; sem inferência IA.'")
+                page.evaluate("document.querySelector('#stage').scrollTop=0")
+                page.wait_for_timeout(300)
+                page.screenshot(path=str(dest/"16_editor_musical_teste.png"))
+                page.add_style_tag(content="html,body{height:auto!important;overflow:visible!important} .stage{overflow:visible!important;flex:none!important} .screen.active{max-height:none!important}")
+                page.screenshot(path=str(dest/"16_editor_musical_teste_completo.png"),full_page=True)
+                browser.close()
+                print("OK editor: estilos acumulativos, 7 ondas PCM, seleção, letra de referência, ganho FFmpeg e contrato repaint.")
+        finally:server.shutdown()
+if __name__=="__main__":main()

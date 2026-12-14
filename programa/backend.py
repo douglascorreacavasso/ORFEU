@@ -1592,7 +1592,7 @@ def extrair_url():
         import demucs.separate  # noqa
     except Exception:
         return jsonify({"erro": "Demucs nao instalado. Rode o INSTALAR."}), 503
-    saida = os.path.join(OUT_DIR, "stems_" + str(int(time.time())))
+    saida = tempfile.mkdtemp(prefix="stems_", dir=OUT_DIR)
     os.makedirs(saida, exist_ok=True)
     disp = ["-d", "cuda"] if MV.tem_cuda() else ["-d", "cpu"]
     modelo = "htdemucs" if d.get("camadas") == 4 else "htdemucs_6s"
