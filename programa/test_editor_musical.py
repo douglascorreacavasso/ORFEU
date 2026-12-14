@@ -5,7 +5,7 @@ import struct
 import unittest
 from pathlib import Path
 import imageio_ffmpeg
-from editor_musical import intervalo, ganho, duracao, colar_regiao, efeito_regiao, substituir_pista, _pcm
+from editor_musical import intervalo, ganho, duracao, colar_regiao, efeito_regiao, substituir_pista, _pcm, montar_deltas, sintetizar_notas, camada_guia, destino_referencia, cadeia_efeitos
 
 def tone(path, freq=220, seconds=3):
     with wave.open(str(path),"wb") as w:
@@ -69,4 +69,33 @@ class EditorTest(unittest.TestCase):
             a,s,n,b=[_pcm(ff,x,16000) for x in (src,stem,new,dst)]
             self.assertTrue(np.array_equal(a[:16000],b[:16000]));self.assertTrue(np.array_equal(a[32000:],b[32000:]))
             np.testing.assert_allclose(b[16500:31500],a[16500:31500]+n[16500:31500]-s[16500:31500],atol=1e-7)
+    def test_montagem_multiplas_pistas(self):
+        import numpy as np
+        x=np.zeros((100,2),dtype=np.float32)
+        a={"lo":5,"hi":20,"alvo":"vocals","delta":np.ones((15,2),np.float32)*.1}
+        b={"lo":15,"hi":25,"alvo":"drums","delta":np.ones((10,2),np.float32)*.2}
+        c={"lo":50,"hi":52,"alvo":"piano","delta":np.ones((2,2),np.float32)*.3}
+        y=montar_deltas(x,[a,b,c])
+        np.testing.assert_allclose(y[15:20],.3);np.testing.assert_array_equal(y[25:50],x[25:50])
+        np.testing.assert_array_equal(y[52:],x[52:])
+        with self.assertRaises(ValueError):montar_deltas(x,[a,{**b,"alvo":"vocals"}])
+        with self.assertRaises(ValueError):montar_deltas(x,[a,{**b,"alvo":"mix"}])
+    def test_guia_notas_destino(self):
+        import numpy as np
+        sr=8000
+        guide=sintetizar_notas([(0,.5,69,127,0),(.5,1,72,127,0)],1,sr)
+        x=np.zeros((4*sr,2),dtype=np.float32)
+        self.assertEqual(destino_referencia({"destino":"final"},4,1),(3,4))
+        y=camada_guia(x,guide,1,3,sr)
+        self.assertTrue(np.array_equal(x[:sr],y[:sr]))
+        self.assertTrue(np.array_equal(x[3*sr:],y[3*sr:]))
+        self.assertTrue(np.array_equal(y[sr+200:2*sr-200],y[2*sr+200:3*sr-200]))
+        spectrum=np.abs(np.fft.rfft(guide[400:3600,0]));freq=np.argmax(spectrum)*sr/3200
+        self.assertAlmostEqual(freq,440,delta=3)
+    def test_cadeia_multiplos_efeitos(self):
+        import numpy as np
+        x=np.ones((8000,2),np.float32)*.1
+        ff=imageio_ffmpeg.get_ffmpeg_exe()
+        y=cadeia_efeitos(ff,x,[{"op":"gain","valor":-6},{"op":"gain","valor":-6}],8000)
+        np.testing.assert_allclose(y,x*10**(-12/20),atol=1e-6)
 if __name__=="__main__":unittest.main()

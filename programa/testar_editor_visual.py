@@ -26,6 +26,9 @@ def main():
         def assets(p):return send_from_directory(web,p)
         @app.get("/gerados/<path:p>")
         def audio(p):return send_from_directory(base,p)
+        @app.get("/api/picos")
+        def peaks():
+            return jsonify(duracao=dur,picos=[max(abs(x) for x in mix[i:i+400])/10000 for i in range(0,len(mix),400)])
         @app.get("/api/biblioteca")
         def bib():return jsonify(sons=[{"nome":"Faixa de teste · tons sintéticos","url":"/gerados/mix.wav","tipo":"musica","tags":["Synthwave","Piano"]}])
         def resolve(u):
@@ -86,8 +89,8 @@ def main():
                 page.wait_for_timeout(300)
                 assert page.locator("#oe-gain-apply").is_visible()
                 page.screenshot(path=str(dest/"16_editor_musical_teste.png"))
-                assert page.locator('#oe-gain-apply').bounding_box()['y']+page.locator('#oe-gain-apply').bounding_box()['height'] <= 1000
-                assert page.locator('#oe-apply').bounding_box()['y']+page.locator('#oe-apply').bounding_box()['height'] <= 1000
+                assert page.locator('#oe-mark-preview').bounding_box()['y']+page.locator('#oe-mark-preview').bounding_box()['height'] <= 1000
+                assert page.locator('#oe-chain-add').bounding_box()['y']+page.locator('#oe-chain-add').bounding_box()['height'] <= 1000
                 page.screenshot(path=str(dest/"17_editor_contextual_voz_1920x1080.png"))
                 page.locator(".orf-row[data-track=drums] .orf-label b").click()
                 assert page.locator("#oe-context").inner_text()=="Bateria"
@@ -95,6 +98,47 @@ def main():
                 page.locator("[data-effect=compress]").click()
                 page.locator("#oe-prompt").fill("Bateria mais suave, mantenha o ritmo.")
                 page.screenshot(path=str(dest/"18_editor_contextual_bateria_1920x1080.png"))
+                # Three independent edits, including overlapping time on different stems.
+                def mark(track,a,b,effect):
+                    page.locator("#oe-mark-new").click()
+                    page.locator(".orf-row[data-track="+track+"] .orf-label b").last.click()
+                    page.locator("#oe-start").fill(str(a));page.locator("#oe-start").dispatch_event("change")
+                    page.locator("#oe-end").fill(str(b));page.locator("#oe-end").dispatch_event("change")
+                    page.locator("[data-effect="+effect+"]").click()
+                    page.locator("#oe-chain-add").click()
+                    page.locator("#oe-mark-preview").click()
+                    page.wait_for_function("!document.querySelector('#oe-mark-approve').disabled")
+                    page.locator("#oe-mark-approve").click()
+                mark("vocals",1,4,"deesser")
+                mark("drums",5,8,"compress")
+                mark("piano",6,6.8,"eq_high")
+                assert page.locator("#oe-mark-total").inner_text()=="3/3 aprovadas"
+                assert page.locator(".oe-marker").count()==3
+                page.locator("#oe-mark-final").click()
+                page.wait_for_function("document.querySelector('#oe-status').textContent.includes('Montagem pronta')")
+                assert list(base.glob("montagem_*.wav"))
+                page.locator("#oe-stop").click()
+                page.locator(".oe-marker[data-mark='1']").click()
+                page.locator("#oe-status").evaluate("(e)=>e.textContent='TESTE REAL: três efeitos locais em tons sintéticos; sem geração neural.'")
+                page.evaluate("document.querySelector('#stage').scrollTop=0")
+                page.screenshot(path=str(dest/"19_multimarcacoes_1920x1080.png"))
+                # Actual reference selection and crop, rhythm mode needs no external model.
+                page.locator("#oe-back").click()
+                page.evaluate("window.ORFReferences.open({url:'/gerados/mix.wav',nome:'Referência de teste'})")
+                # The visual fixture supplies a real peak response below.
+                page.wait_for_function("!document.querySelector('#ref-add').disabled")
+                page.locator("#ref-type").select_option("ritmo")
+                page.locator("#ref-start").fill("2");page.locator("#ref-end").fill("4")
+                page.locator("#ref-add").click()
+                page.wait_for_function("document.querySelectorAll('.ref-plan').length===1")
+                page.locator("#ref-start").fill("8");page.locator("#ref-end").fill("10")
+                page.locator("#ref-dest").select_option("final")
+                page.locator("#ref-add").click()
+                page.wait_for_function("document.querySelectorAll('.ref-plan').length===2")
+                page.screenshot(path=str(dest/"20_referencias_dirigidas_1920x1080.png"))
+                page.locator("#modal .modal-f button").first.click()
+                assert len(page.evaluate("window.ORFReferences.plans()"))==2
+
                 page.add_style_tag(content="html,body{height:auto!important;overflow:visible!important} .stage{overflow:visible!important;flex:none!important} .screen.active{max-height:none!important}")
                 page.screenshot(path=str(dest/"16_editor_musical_teste_completo.png"),full_page=True)
                 browser.close()

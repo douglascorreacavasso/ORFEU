@@ -317,6 +317,7 @@ html[data-tema="suave"] .oe-inspector{background:var(--panel2)}
 .oe-mark-card.current{border-color:var(--mark)}.oe-mark-card .lbl{width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.oe-mark-card .btn{font-size:10px;padding:4px}.oe-mark-card .tag{font-size:10px}
 #oe-mark-final{width:100%}#oe-mark-audio{max-width:100%}
 @media(max-width:1000px){#oe-mark-list{grid-template-columns:1fr}}
+.ref-plan{display:flex;align-items:center;flex-wrap:wrap;gap:5px;padding:7px;border:1px solid var(--line2);border-radius:7px;background:var(--bg2);font-size:11px}.ref-plan>div{width:100%}#ref-dest-range[hidden]{display:none!important}
 </style>
 </head>
 <body>
@@ -591,7 +592,7 @@ SCREENS.compositor={ icon:'🎵', nome:'Criar',
         <div class="wrap" style="gap:8px">
           <button class="btn sm" id="cmp-add-audio" title="uma música ou trecho seu como referência de estilo (o motor segue o clima e os instrumentos)">＋ Áudio de referência</button>
           <input type="file" id="cmp-ref-file" accept="audio/*,video/*" style="display:none">
-          <span class="lbl" id="cmp-ref-nome"></span>
+          <span class="lbl" id="cmp-ref-nome"></span><button class="btn sm" id="cmp-ref-more">Editar / marcar outros trechos</button><button class="btn sm" id="cmp-ref-library">Da biblioteca</button></div><div id="cmp-ref-plans" class="stack">
         </div>
         <div id="cmp-simples" class="stack hidden">
           <textarea class="field" id="cmp-desc" style="min-height:110px" placeholder="Descreva a música: tema, clima, estilo, voz... (ex.: um samba alegre sobre a praia no domingo, voz feminina)"></textarea>
@@ -655,11 +656,11 @@ SCREENS.compositor={ icon:'🎵', nome:'Criar',
    $$('#cmp-tipo [data-chip]').forEach(c=>c.onclick=()=>{ if(/Fala/.test(c.textContent)){ document.querySelector('[data-scr="voz"]')?.click(); toast('Fala e anúncios ficam na tela Voz (painel 📣)','ok'); } });
    $$('#cmp-modo [data-chip]').forEach(c=>c.onclick=()=>{ $$('#cmp-modo [data-chip]').forEach(x=>x.classList.remove('active')); c.classList.add('active');
      const av=/Avan/.test(c.textContent); $('#cmp-avancado').classList.toggle('hidden',!av); $('#cmp-simples').classList.toggle('hidden',av); });
-   const rf=$('#cmp-ref-file'); $('#cmp-add-audio').onclick=()=>{ if(window.__cmpRef){ window.__cmpRef=''; $('#cmp-ref-nome').textContent=''; $('#cmp-add-audio').textContent='＋ Áudio de referência'; return; } rf.click(); };
-   rf.onchange=async()=>{ const f=rf.files[0]; if(!f) return; $('#cmp-ref-nome').textContent='⏳ enviando '+f.name+'...';
-     try{ const fd=new FormData(); fd.append('arquivo',f); const j=await (await fetch('/api/subir',{method:'POST',body:fd})).json();
-       if(j.url){ window.__cmpRef=j.url; $('#cmp-ref-nome').textContent='🎧 referência: '+(j.nome||f.name); $('#cmp-add-audio').textContent='✕ Tirar referência'; } else $('#cmp-ref-nome').textContent=j.erro||'não deu'; }
-     catch(e){ $('#cmp-ref-nome').textContent='erro: '+e.message; } };
+   const rf=$('#cmp-ref-file');$('#cmp-add-audio').onclick=()=>rf.click();
+   $('#cmp-ref-more').onclick=()=>window.ORFReferences.reopen()||toast('Importe uma música primeiro','err');
+   $('#cmp-ref-library').onclick=async()=>{try{const r=await API.get('/api/biblioteca'),items=(r.sons||[]).filter(x=>x.url&&x.tipo!=='video');modal('<div class="modal-h">Escolher referência da biblioteca <span class="x" onclick="fecharModal()">×</span></div><div class="modal-b stack" id="ref-pick"></div>');for(const item of items){const b=document.createElement('button');b.className='btn';b.textContent=item.nome||item.url;b.onclick=()=>window.ORFReferences.open(item);$('#ref-pick').append(b)}}catch(e){toast(e.message,'err')}};
+   rf.onchange=async()=>{const f=rf.files[0];if(!f)return;$('#cmp-ref-nome').textContent='Importando '+f.name;try{const fd=new FormData();fd.append('arquivo',f);const r=await fetch('/api/subir',{method:'POST',body:fd}),j=await r.json();if(!r.ok||!j.url)throw Error(j.erro||'Importação falhou');window.ORFReferences.open(j)}catch(e){toast(e.message,'err')}finally{rf.value=''}};
+   window.ORFReferences.render();
    try{ window.__cmpGrade=localStorage.getItem('orfeu_cmp_grade')==='1'; }catch(_){}
    const bm=$('#cmp-grade'); if(bm){ const rot=()=>{ bm.textContent=window.__cmpGrade?'☰ Lista':'▦ Grade de versões'; }; rot();
      bm.onclick=()=>{ window.__cmpGrade=!window.__cmpGrade; try{ localStorage.setItem('orfeu_cmp_grade',window.__cmpGrade?'1':'0'); }catch(_){} rot(); carregarHistoricoCriacoes(); }; }
@@ -1606,13 +1607,15 @@ async function gerarMusica(){
       duracao:v('cmp-dur')?v('cmp-dur')+'s':'', bpm:v('cmp-bpm')||undefined, tom:v('cmp-tom'), idioma:v('cmp-idioma'),
       instrumental:!!$('#cmp-instr')?.checked, pensar:!!$('#cmp-pensar')?.checked, negativo:v('cmp-neg'),
       ousadia:Number($('#cmp-estr')?.value??50), fidelidade_estilo:Number($('#cmp-infl')?.value??50),
-      referencia:window.__cmpRef||''};
+      referencia:''};
+    const referencias=window.ORFReferences.plans();
     box.innerHTML=`<div class="lbl" style="padding:10px">🎵 Criando ${nv} versão(ões) com capa... (a 1ª do dia carrega o motor, ~2 min)</div>`;
     let r={};
     try{ r=await API.post('/api/musica',pedido); }
     catch(e){ r={erro:e.message}; }
     box.innerHTML='';
-    const urls=(r.urls&&r.urls.length)?r.urls:(r.url?[r.url]:[]);
+    let urls=(r.urls&&r.urls.length)?r.urls:(r.url?[r.url]:[]);
+    if(urls.length&&referencias.length){const finals=[];for(const u of urls){box.textContent='Aplicando '+referencias.length+' referências dirigidas…';try{const applied=await API.post('/api/editor_musical/aplicar_referencias',{url:u,referencias,estilo,letra});if(!applied.url)throw Error('Sem áudio final');finals.push(applied.url)}catch(e){toast('Referências não aplicadas: '+e.message+' · base mantida na Biblioteca','err')}}urls=finals;box.innerHTML='';if(!urls.length)r.erro='Nenhuma versão com referências concluída. As bases permanecem na Biblioteca.'}
     if(!urls.length){
       box.appendChild(el(`<div class="lbl" style="color:var(--red);padding:10px">${r.erro||'O motor não devolveu áudio.'}</div>`));
     }
@@ -1626,6 +1629,7 @@ async function gerarMusica(){
   finally{ btn.disabled=false; btn.textContent='🎵 Criar'; }
 }
 async function gerarMusicaLocal(btn){
+  if(window.ORFReferences.plans().length){toast('Referências dirigidas exigem o modo Criar (ACE-Step).','err');return;}
   const letra=$('#cmp-letra').value.trim();
   const estilo=($('#cmp-style')?.value||'').trim();
   const prompt=[estilo, letra].filter(Boolean).join(', ');
@@ -2292,7 +2296,7 @@ function irPara(id){
 }
 window.irPara=irPara;
 function abrirEditorAudio(item){if(!item?.url){toast('Selecione um áudio','err');return;}irPara('compositor');window.ORFEditor.open({url:item.url,titulo:item.titulo||item.nome||'Áudio',estilo:item.estilo||'',letra:item.letra||''},true);}
-function referenciaCompositor(item){irPara('compositor');document.querySelector('#cmp-layout')?.classList.remove('editing');document.querySelector('#cmp-editor').hidden=true;window.ORFEditor.stop();window.__cmpRef=item.url;$('#cmp-ref-nome').textContent='🎧 referência: '+(item.nome||item.titulo||'áudio');$('#cmp-add-audio').textContent='✕ Tirar referência';}
+function referenciaCompositor(item){irPara('compositor');document.querySelector('#cmp-layout')?.classList.remove('editing');document.querySelector('#cmp-editor').hidden=true;window.ORFEditor.stop();window.ORFReferences.open(item);}
 
 function montarNav(){
   $('#nav').innerHTML=ORDEM.map(id=>`<button class="navbtn" data-scr="${id}"><span class="ic">${SCREENS[id].icon}</span> ${SCREENS[id].nome}</button>`).join('');
