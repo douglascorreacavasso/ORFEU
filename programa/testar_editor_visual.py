@@ -164,8 +164,23 @@ def main():
                 page.wait_for_function("document.querySelectorAll('.ref-plan').length===2")
                 page.screenshot(path=str(dest/"20_referencias_dirigidas_1920x1080.png"))
                 page.locator("#modal .modal-f button").first.click()
+                page.evaluate("window.ORFReferences.flush()")
+                page.reload()
+                page.evaluate("window.irPara('compositor')")
+                page.wait_for_function("document.querySelectorAll('.ref-plan').length===2")
                 refs=page.evaluate("window.ORFReferences.plans()")
                 assert len(refs)==2
+                page.locator(".ref-plan").first.get_by_text("Editar destino").click()
+                page.locator("#ref-edit-dest").select_option("intervalo")
+                page.locator("#ref-edit-de").fill("3");page.locator("#ref-edit-ate").fill("5")
+                page.locator("#ref-edit-save").click()
+                page.wait_for_function("!document.querySelector('#overlay').classList.contains('show')")
+                changed=page.evaluate("window.ORFReferences.plans()")
+                assert changed[0]["id"]==refs[0]["id"] and changed[0]["de"]==3
+                refs=changed
+                page.evaluate("async ()=>await window.ORFReferences.validate(16)")
+                page.evaluate("document.querySelector('#stage').scrollTop=0")
+                page.screenshot(path=str(dest/"22_referencias_recuperadas_1920x1080.png"))
                 context=page.evaluate("async (refs)=>await API.post('/api/editor_musical/contexto_referencias',{referencias:refs})",refs)
                 assert context["url"] and context["duracao"]>4
                 result=page.evaluate("async (refs)=>await API.post('/api/editor_musical/aplicar_referencias',{url:'/gerados/mix.wav',referencias:refs})",refs)

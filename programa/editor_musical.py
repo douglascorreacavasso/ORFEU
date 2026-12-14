@@ -432,6 +432,63 @@ def registrar(app, resolver, out, ffmpeg, separar, repaint, biblioteca, transcre
             return jsonify(erro=str(e)[:500]),500
 
     refdir=Path(out)/"editor_referencias"
+    def ref_meta(ident):
+        if not isinstance(ident,str) or not re.fullmatch(r"[0-9a-f]{32}",ident):raise ValueError("ID de referência inválido.")
+        meta=json.loads((refdir/(ident+".json")).read_text(encoding="utf-8"))
+        if not (refdir/meta["audio"]).is_file():raise ValueError("Recorte não encontrado.")
+        if meta["tipo"]=="melodia" and (not meta.get("guia") or not (refdir/meta["guia"]).is_file() or not (refdir/(ident+".mid")).is_file()):raise ValueError("Guia melódica ausente.")
+        return meta
+    def plan_item(ref):
+        ident=ref.get("id");meta=ref_meta(ident)
+        mode=ref.get("destino")
+        if mode not in ("inicio","final","toda","intervalo"):raise ValueError("Destino inválido.")
+        a,b=float(ref.get("de",0)),float(ref.get("ate",0))
+        if not all(math.isfinite(x) and 0<=x<=600 for x in (a,b)) or (mode=="intervalo" and b<=a):raise ValueError("Intervalo de destino inválido.")
+        prefix="/gerados/editor_referencias/"
+        return {"id":ident,"destino":mode,"de":a,"ate":b,"nome":str(ref.get("nome") or "Referência")[:200],
+                "sourceUrl":meta.get("sourceUrl",ref.get("sourceUrl","")),"trackUrl":meta.get("trackUrl",ref.get("trackUrl","")),
+                "url":prefix+meta["audio"],"guia":prefix+meta["guia"] if meta.get("guia") else None,
+                "midi":prefix+ident+".mid" if meta.get("guia") else None,
+                **{k:meta[k] for k in ("tipo","modo","duracao","pista","inicio","fim","notas")}}
+    def validar_plano(refs,length=None):
+        if not isinstance(refs,list) or len(refs)>12:raise ValueError("Máximo de 12 referências.")
+        plans=[plan_item(ref) for ref in refs]
+        if length is not None:
+            length=float(length)
+            if not math.isfinite(length) or not 0<length<=600:raise ValueError("Duração de destino inválida.")
+            bounds=[destino_referencia(x,length,x["duracao"]) for x in plans]
+            for i,x in enumerate(plans):
+                a,b=bounds[i]
+                for k,y in enumerate(plans[:i]):
+                    c,e=bounds[k]
+                    if a<e and c<b and x["modo"]==y["modo"]:
+                        if x["modo"]=="notas" and x["destino"]==y["destino"]=="toda":continue
+                        raise ValueError(f"Referências R{k+1} e R{i+1} têm destinos sobrepostos. Ajuste o plano antes de gerar.")
+        return plans
+
+    @app.post("/api/editor_musical/plano_referencias", endpoint="editor_musical_plano_referencias")
+    def plano_referencias():
+        d=request.get_json(silent=True) or {};path=workspace/"referencias_ativas.json"
+        try:
+            action=d.get("acao")
+            if action=="validar":
+                plans=validar_plano(d.get("referencias"),d.get("duracao"))
+                return jsonify(ok=True,total=len(plans))
+            with state_lock:
+                if action=="salvar":
+                    plans=validar_plano(d.get("referencias"))
+                    record={"referencias":plans,"contexto":bool(d.get("contexto",True))}
+                    atomic_json(path,record);return jsonify(ok=True,**record)
+                if action!="abrir":raise ValueError("Ação inválida.")
+                if not path.is_file():return jsonify(referencias=[],contexto=True,avisos=[])
+                record=json.loads(path.read_text(encoding="utf-8"))
+                plans=[];warnings=[]
+                for ref in record.get("referencias",[]):
+                    try:plans.append(plan_item(ref))
+                    except (ValueError,OSError,KeyError,TypeError) as e:warnings.append(str(e))
+                return jsonify(referencias=plans,contexto=record.get("contexto",True),avisos=warnings)
+        except (ValueError,TypeError,KeyError,FileNotFoundError) as e:return jsonify(erro=str(e)),400
+        except Exception as e:return jsonify(erro=str(e)[:500]),500
     @app.post("/api/editor_musical/referencia", endpoint="editor_musical_referencia")
     def referencia():
         d=request.get_json(silent=True) or {}
@@ -457,7 +514,8 @@ def registrar(app, resolver, out, ffmpeg, separar, repaint, biblioteca, transcre
                 guide=ident+"_guia.wav";_write_pcm(ff,refdir/guide,sintetizar_notas(notes,b-a,sr),sr)
                 midi=ident+".mid";escrever_midi(str(refdir/midi),notes,120,"Guia ORFEU")
             meta={"tipo":tipo,"modo":modo,"duracao":b-a,"pista":label or "mix","inicio":a,"fim":b,"notas":len(notes),"audio":path.name,"guia":guide}
-            (refdir/(ident+".json")).write_text(json.dumps(meta),encoding="utf-8")
+            meta.update({"sourceUrl":d["url"],"trackUrl":d.get("faixa") or d["url"]})
+            atomic_json(refdir/(ident+".json"),meta)
             prefix="/gerados/editor_referencias/"
             return jsonify(id=ident,url=prefix+path.name,guia=prefix+guide if guide else None,midi=prefix+midi if midi else None,**{k:v for k,v in meta.items() if k not in ("audio","guia")})
         except (ValueError,TypeError,KeyError) as e:return jsonify(erro=str(e)),400
@@ -493,11 +551,10 @@ def registrar(app, resolver, out, ffmpeg, separar, repaint, biblioteca, transcre
             src=fonte(d);ff=ffmpeg();sr=44100;original=_pcm(ff,src,sr);length=len(original)/sr
             refs=d.get("referencias")
             if not isinstance(refs,list) or not 1<=len(refs)<=12:raise ValueError("Use de 1 a 12 referências.")
+            validated=validar_plano(refs,length)
             plans=[]
-            for ref in refs:
-                ident=ref.get("id","")
-                if not re.fullmatch(r"[0-9a-f]{32}",ident):raise ValueError("Referência inválida.")
-                meta=json.loads((refdir/(ident+".json")).read_text(encoding="utf-8"))
+            for ref in validated:
+                meta=ref_meta(ref["id"])
                 a,b=destino_referencia(ref,length,meta["duracao"])
                 plans.append((meta,a,b))
             # Two AI full-mix replacements must not silently overwrite one another.
@@ -520,7 +577,7 @@ def registrar(app, resolver, out, ffmpeg, separar, repaint, biblioteca, transcre
                 colar_regiao(ff,current,candidate,path,a,b,sr);current=str(path)
             mix=_pcm(ff,current,sr) if current!=src else original
             fixed=[(m,a,b) for m,a,b in plans if m["modo"]=="notas"]
-            whole=[(m,a,b) for m,a,b in fixed if a==0 and abs(b-length)<.001]
+            whole=[(m,a,b) for (m,a,b),ref in zip(plans,validated) if m["modo"]=="notas" and ref["destino"]=="toda"]
             others=[(m,a,b) for m,a,b in fixed if (m,a,b) not in whole]
             # Whole-song motifs form a sequence rather than competing simultaneous melodies.
             if whole:

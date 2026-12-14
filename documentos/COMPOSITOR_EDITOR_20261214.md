@@ -27,3 +27,6 @@ A composição pode usar todos os recortes escolhidos como contexto (melodia = g
 - Escuta conjunta mistura só deltas aprovados que interceptam o intervalo, sem chamada à IA. Conflitos (mesma pista ou mix) são sinalizados antes da montagem. Teste de interface recarrega a página, recupera 3 aprovações, invalida uma ao editar e aprova novamente. Não é homologação de inferência neural.
 
 Teste adicional de reinício completo do backend: novo aplicativo Flask recupera as pistas e aprovação a partir do disco, renderiza escuta conjunta de 0,5s, invalida uma prévia se o hash não corresponde à configuração e recusa sessão se o áudio foi substituído. Metadados dos patches são validados sem descompactar áudio durante cada autosave; montagem carrega e valida amostras.
+
+## Plano de referências persistente
+Rascunho ativo salvo atomicamente em `gerados/editor_projetos/referencias_ativas.json`. Recupera recortes/MIDI, ordem e inspiração global após reabrir. Edição de destino e reordenação reaproveitam o mesmo ID de recorte. Validação prévia verifica arquivos, duração explícita e conflitos entre referências de mesmo modo; validação novamente na duração real antes de repaint. Referências ausentes são sinalizadas. Não é banco de múltiplos projetos nomeados. Teste visual inclui recarregar a página, editar destino e aplicar guias sem nova extração.

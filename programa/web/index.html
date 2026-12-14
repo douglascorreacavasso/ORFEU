@@ -318,7 +318,7 @@ html[data-tema="suave"] .oe-inspector{background:var(--panel2)}
 #oe-mark-final{width:auto}#oe-mark-audio{max-width:100%}
 @media(max-width:1000px){#oe-mark-list{grid-template-columns:1fr}}
 .ref-plan{display:flex;align-items:center;flex-wrap:wrap;gap:5px;padding:7px;border:1px solid var(--line2);border-radius:7px;background:var(--bg2);font-size:11px}.ref-plan>div{width:100%}#ref-dest-range[hidden]{display:none!important}
-.ref-source-mark{position:absolute;top:1px;bottom:1px;background:#c79bff32;border:1px solid #c79bff;color:#fff;border-radius:5px;font-size:11px;text-align:left;z-index:2;cursor:pointer;overflow:hidden;padding:2px;min-width:14px}#modal:has(#ref-wave-wrap){width:min(920px,94vw);max-width:min(920px,94vw)}#modal:has(#ref-wave-wrap) .modal-b{max-height:76vh}#ref-wave{height:130px!important}</style>
+.ref-source-mark{position:absolute;top:1px;bottom:1px;background:#c79bff32;border:1px solid #c79bff;color:#fff;border-radius:5px;font-size:11px;text-align:left;z-index:2;cursor:pointer;overflow:hidden;padding:2px;min-width:14px}#modal:has(#ref-wave-wrap){width:min(920px,94vw);max-width:min(920px,94vw)}#modal:has(#ref-wave-wrap) .modal-b{max-height:76vh}#ref-wave{height:130px!important}#ref-edit-range[hidden]{display:none!important}</style>
 </head>
 <body>
 <!-- barra superior -->
@@ -592,7 +592,7 @@ SCREENS.compositor={ icon:'🎵', nome:'Criar',
         <div class="wrap" style="gap:8px">
           <button class="btn sm" id="cmp-add-audio" title="uma música ou trecho seu como referência de estilo (o motor segue o clima e os instrumentos)">＋ Áudio de referência</button>
           <input type="file" id="cmp-ref-file" accept="audio/*,video/*" style="display:none">
-          <span class="lbl" id="cmp-ref-nome"></span><button class="btn sm" id="cmp-ref-more">Editar / marcar outros trechos</button><button class="btn sm" id="cmp-ref-library">Da biblioteca</button></div><label class="lbl" id="cmp-ref-context-wrap" hidden><input type="checkbox" id="cmp-ref-context" checked> Usar os recortes também como inspiração para o restante (sem fixar notas fora dos destinos)</label><div id="cmp-ref-plans" class="stack">
+          <span class="lbl" id="cmp-ref-nome"></span><button class="btn sm" id="cmp-ref-more">Editar / marcar outros trechos</button><button class="btn sm" id="cmp-ref-library">Da biblioteca</button></div><label class="lbl" id="cmp-ref-context-wrap" hidden><input type="checkbox" id="cmp-ref-context" checked> Usar os recortes também como inspiração para o restante (sem fixar notas fora dos destinos)</label><div class="lbl" id="cmp-ref-save-state">Recuperando referências…</div><div id="cmp-ref-plans" class="stack">
         </div>
         <div id="cmp-simples" class="stack hidden">
           <textarea class="field" id="cmp-desc" style="min-height:110px" placeholder="Descreva a música: tema, clima, estilo, voz... (ex.: um samba alegre sobre a praia no domingo, voz feminina)"></textarea>
@@ -660,7 +660,7 @@ SCREENS.compositor={ icon:'🎵', nome:'Criar',
    $('#cmp-ref-more').onclick=()=>window.ORFReferences.reopen()||toast('Importe uma música primeiro','err');
    $('#cmp-ref-library').onclick=async()=>{try{const r=await API.get('/api/biblioteca'),items=(r.sons||[]).filter(x=>x.url&&x.tipo!=='video');modal('<div class="modal-h">Escolher referência da biblioteca <span class="x" onclick="fecharModal()">×</span></div><div class="modal-b stack" id="ref-pick"></div>');for(const item of items){const b=document.createElement('button');b.className='btn';b.textContent=item.nome||item.url;b.onclick=()=>window.ORFReferences.open(item);$('#ref-pick').append(b)}}catch(e){toast(e.message,'err')}};
    rf.onchange=async()=>{const f=rf.files[0];if(!f)return;$('#cmp-ref-nome').textContent='Importando '+f.name;try{const fd=new FormData();fd.append('arquivo',f);const r=await fetch('/api/subir',{method:'POST',body:fd}),j=await r.json();if(!r.ok||!j.url)throw Error(j.erro||'Importação falhou');window.ORFReferences.open(j)}catch(e){toast(e.message,'err')}finally{rf.value=''}};
-   window.ORFReferences.render();
+   window.ORFReferences.render();window.ORFReferences.restore();$('#cmp-ref-context').onchange=()=>window.ORFReferences.persist();
    try{ window.__cmpGrade=localStorage.getItem('orfeu_cmp_grade')==='1'; }catch(_){}
    const bm=$('#cmp-grade'); if(bm){ const rot=()=>{ bm.textContent=window.__cmpGrade?'☰ Lista':'▦ Grade de versões'; }; rot();
      bm.onclick=()=>{ window.__cmpGrade=!window.__cmpGrade; try{ localStorage.setItem('orfeu_cmp_grade',window.__cmpGrade?'1':'0'); }catch(_){} rot(); carregarHistoricoCriacoes(); }; }
@@ -1608,7 +1608,8 @@ async function gerarMusica(){
       instrumental:!!$('#cmp-instr')?.checked, pensar:!!$('#cmp-pensar')?.checked, negativo:v('cmp-neg'),
       ousadia:Number($('#cmp-estr')?.value??50), fidelidade_estilo:Number($('#cmp-infl')?.value??50),
       referencia:''};
-    const referencias=window.ORFReferences.plans();
+    const refsDuration=v('cmp-dur')?Number(v('cmp-dur')):null;
+    const referencias=await window.ORFReferences.validate(refsDuration);
     if(referencias.length&&$('#cmp-ref-context')?.checked){box.textContent='Preparando contexto dos recortes…';const context=await API.post('/api/editor_musical/contexto_referencias',{referencias});pedido.referencia=context.url;}
     box.innerHTML=`<div class="lbl" style="padding:10px">🎵 Criando ${nv} versão(ões) com capa... (a 1ª do dia carrega o motor, ~2 min)</div>`;
     let r={};
@@ -1630,6 +1631,7 @@ async function gerarMusica(){
   finally{ btn.disabled=false; btn.textContent='🎵 Criar'; }
 }
 async function gerarMusicaLocal(btn){
+  if(!await window.ORFReferences.restore()){toast('Não foi possível recuperar referências.','err');return;}
   if(window.ORFReferences.plans().length){toast('Referências dirigidas exigem o modo Criar (ACE-Step).','err');return;}
   const letra=$('#cmp-letra').value.trim();
   const estilo=($('#cmp-style')?.value||'').trim();
