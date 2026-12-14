@@ -50,3 +50,5 @@ flowchart TD
 - DJ e Beatbox usam as bancadas avançadas já existentes no ORFEU; sua execução de áudio ainda necessita homologação.
 - Capturas reais: abra o backend local (python backend.py, porta 7860), instale Playwright no ambiente e execute python capturar_telas.py http://127.0.0.1:7860. A ferramenta visita 15 telas/subtelas sem simular respostas do servidor. Captura apenas o estado atual, sem importar arquivos pessoais.
 - Testes unitários: python -m unittest test_treino_local (dentro de programa). Homologação desktop, áudio e GPU pendentes. Não há evidência de execução dos testes nesta alteração até rodá-los.
+
+- Integração: referências, clones e covers produzidos também entram na Biblioteca geral com tags de treinamento. O corpus local exporta as transcrições e frequências de palavras por idioma; reconhecimento incerto e erros continuam separados. A exportação não é um modelo treinado.

@@ -24,6 +24,7 @@ Os atalhos são junções do Windows: abrem a mesma pasta, sem cópia. O program
 - **Relatórios:** `C:\Users\Douglas\Downloads\RELATORIOS_SAIDA_CLAUDE_douglas.cavasso` (pastas com a data e o nome do projeto).
 
 ### Histórico (mais novo em cima)
+- 14/12: painel de treinamento com inventário, checkpoints, reconhecimento de idioma, amostra XTTS e cover opcional ACE-Step; atalhos de DJ/Beatbox preservam a bancada original; captura automática e exportação de corpus. Homologação de áudio/Windows pendente. Ver `documentos/FLUXO_BANCADAS_20261214.md`.
 - 14/12 (sexta rodada): gravação atômica de checkpoints da galeria e karaokê; 4 testes locais aprovados. Homologação Windows pendente.
 - 14/12 (quinta rodada): recuperação de áudios ausentes na galeria, validação de arquivos Piper e alternativa local na locução XTTS; 4 testes de recuperação aprovados. Homologação desktop pendente.
 - 13/12 (quarta rodada): fontes recuperados; ajustes diretos na galeria, voz Piper/XTTS, karaoke e consulta de motores sob demanda. Homologação Windows e áudio pendentes.

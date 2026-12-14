@@ -2202,7 +2202,7 @@ function irPara(id){
   $$('.screen').forEach(s=>s.classList.remove('active'));
   scr.classList.add('active');
   initAll(scr);
-  if(SCREENS[id].init && !scr.dataset.init){ scr.dataset.init=1; try{ SCREENS[id].init(); }catch(e){ console.error(e); } }
+  if(SCREENS[id].init && (!scr.dataset.init || id==='biblioteca')){ scr.dataset.init=1; try{ SCREENS[id].init(); }catch(e){ console.error(e); } }
   if(id==='voz'){
     const tab=scr.querySelector('[data-voztab="'+(navId==='clonagem'?'clonar':'texto')+'"]');
     if(tab)tab.click();

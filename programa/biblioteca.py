@@ -14,6 +14,18 @@ modelo neural se treinando - isso exigiria treino offline pesado. O que
 import os
 import json
 import time
+import threading
+import functools
+import tempfile
+
+_lock = threading.RLock()
+
+def _locked(fn):
+    @functools.wraps(fn)
+    def wrapped(*args, **kwargs):
+        with _lock:
+            return fn(*args, **kwargs)
+    return wrapped
 
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
 DADOS = os.path.join(APP_DIR, "dados_aprendizado")
@@ -30,10 +42,17 @@ def _load():
 
 
 def _save(d):
-    with open(BIB, "w", encoding="utf-8") as f:
-        json.dump(d, f, ensure_ascii=False, indent=2)
+    fd, tmp = tempfile.mkstemp(dir=DADOS, prefix=".bib-", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(d, f, ensure_ascii=False, indent=2)
+        os.replace(tmp, BIB)
+    finally:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
 
 
+@_locked
 def add_som(nome, url, tags=None, tipo="som"):
     d = _load()
     # evita duplicar mesma url
@@ -49,6 +68,7 @@ def add_som(nome, url, tags=None, tipo="som"):
     return som
 
 
+@_locked
 def etiquetar(url, tags):
     d = _load()
     for s in d["sons"]:
@@ -76,6 +96,7 @@ def tags_frequentes():
     return sorted(cont.items(), key=lambda x: -x[1])
 
 
+@_locked
 def apagar(url):
     d = _load()
     antes = len(d["sons"])
@@ -91,6 +112,7 @@ def apagar(url):
     return antes != len(d["sons"])
 
 
+@_locked
 def favoritar(url, fav=True):
     d = _load()
     for s in d["sons"]:
@@ -105,6 +127,7 @@ def favoritos():
     return [s for s in _load()["sons"] if s.get("favorito")]
 
 
+@_locked
 def set_dna(url, dna):
     d = _load()
     for s in d["sons"]:

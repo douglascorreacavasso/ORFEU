@@ -2620,8 +2620,21 @@ def _treino_cover(audio,letra,idioma):
         raise RuntimeError("ACE-Step não devolveu um arquivo.")
     return path
 
+def _treino_biblioteca(nome, registro):
+    # The old library renders file labels as HTML; strip markup from imported names.
+    import re
+    nome=re.sub(r'[<>&"\']', '', nome)[:120]
+    for key, rotulo, tipo in (("referencia","Referência","voz"),
+                              ("clone","Clone falado","voz"),
+                              ("cover","Cover","musica")):
+        f=registro.get(key)
+        if f and os.path.isfile(os.path.join(OUT_DIR,f)):
+            BIB.add_som(f"{rotulo}: {nome}", "/gerados/"+f,
+                        tags=["treinamento",registro.get("idioma","?"),key],tipo=tipo)
+
 registrar_treino(app, os.path.join(APP_DIR, "dados_aprendizado"), OUT_DIR,
-                 cover_fn=_treino_cover, prepare_cover=_treino_ligar_ace)
+                 cover_fn=_treino_cover, prepare_cover=_treino_ligar_ace,
+                 library_fn=_treino_biblioteca)
 
 if __name__ == "__main__":
     import webbrowser

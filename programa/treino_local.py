@@ -76,6 +76,8 @@ class Treino:
         self.cover = False
         self.cover_fn = None
         self.prepare_cover = None
+        self.library_fn = None
+        self.partial = {}
         self.model = None
         self.root = pasta_musicas()
         self.state = {"estado":"parado", "etapa":"", "atual":"", "total":0,
@@ -101,7 +103,7 @@ class Treino:
             rec = [r for r in self.records.values() if r.get("pasta")==self.root]
             langs = {}
             for r in rec:
-                if r.get("idioma") and r.get("estado")=="ok":
+                if r.get("idioma"):
                     langs[r["idioma"]] = langs.get(r["idioma"], 0) + 1
             return {**self.state, "pasta":self.root, "idiomas":langs,
                     "resultados": [{k:v for k,v in r.items() if k!="texto"} for r in rec[-100:]],
@@ -200,6 +202,7 @@ class Treino:
                         continue
                     with self.lock:
                         self.state["atual"]=p.name
+                    self.partial = {}
                     try:
                         record=self.processor(key,p,self.checkpoint)
                         if not all((self.output / record.get(k,"")).is_file() for k in ("referencia","clone")):
@@ -210,13 +213,19 @@ class Treino:
                     except Interrompido:
                         raise
                     except Exception as exc:
-                        record={"estado":"erro","erro":str(exc)[:500]}
+                        record={**self.partial,"estado":"erro","erro":str(exc)[:500]}
                     with self.lock:
                         self.records[key]={**record,"nome":p.name,"pasta":self.root}
                         self.persist(True)
                         self.state["processados"]+=1
                         self.state["sucessos" if record["estado"]=="ok" else "falhas"]+=1
                         self.state["percentual"]=round(100*self.state["processados"]/len(items),1)
+                    if self.library_fn and record.get("referencia"):
+                        try:
+                            self.library_fn(p.name, record)
+                        except Exception as exc:
+                            with self.lock:
+                                self.state["erro"]="Biblioteca: "+str(exc)
                 if not continuous:
                     terminal="concluido com falhas" if self.state["falhas"] else "concluido"
                     break
@@ -269,11 +278,13 @@ class Treino:
             if not segs:
                 raise RuntimeError("Não há fala/canto reconhecível na faixa vocal.")
             lang=info.language
+            text=" ".join(s.text.strip() for s in segs)
+            self.partial={"idioma":lang,"confianca":round(info.language_probability,3),
+                          "texto":text}
             if lang not in XTTS_LANG:
                 raise RuntimeError(f"Idioma detectado {lang}; XTTS não oferece clonagem neste idioma.")
             # A amostra corresponde a um trecho realmente reconhecido, não ao silêncio inicial.
             best=max(segs,key=lambda s:s.end-s.start)
-            text=" ".join(s.text.strip() for s in segs)
             snippet=best.text.strip()[:240]
             ref=tmp/"ref.wav"
             clone=tmp/"clone.wav"
@@ -296,6 +307,7 @@ class Treino:
             result={"idioma":lang,"confianca":round(info.language_probability,3),
                     "texto":text,"amostra_texto":snippet,"referencia":refname,
                     "clone":clonename,"tipo":"amostra falada XTTS"}
+            self.partial=dict(result)
             if self.cover:
                 stage("Recriando música com ACE-Step (cover, fidelidade não garantida)")
                 # Release the cached voice model before allocating the music model.
@@ -319,14 +331,34 @@ class Treino:
                 result["tipo"]="amostra falada XTTS + cover ACE-Step (não valida identidade vocal)"
             return result
 
-def registrar(app,data,output,cover_fn=None,prepare_cover=None):
+def registrar(app,data,output,cover_fn=None,prepare_cover=None,library_fn=None):
     from flask import request,jsonify
     treino=Treino(data,output)
     treino.cover_fn=cover_fn
     treino.prepare_cover=prepare_cover
+    treino.library_fn=library_fn
     @app.get("/api/treino/status")
     def treino_status():
         return jsonify(treino.status())
+    @app.get("/api/treino/conhecimento")
+    def treino_conhecimento():
+        # Local only: export is explicitly requested by the operator.
+        from collections import Counter
+        import re
+        with treino.lock:
+            registros=[r for r in treino.records.values()
+                       if r.get("pasta")==treino.root and r.get("texto")]
+            por_idioma={}
+            for r in registros:
+                counter=por_idioma.setdefault(r["idioma"],Counter())
+                counter.update(re.findall(r"[^\W\d_]+",r["texto"].casefold(),flags=re.UNICODE))
+            result={"tipo":"corpus local de reconhecimento; não treinamento neural",
+                    "idiomas":{k:dict(v.most_common(1000)) for k,v in por_idioma.items()},
+                    "transcricoes":[{k:r.get(k) for k in ("nome","idioma","confianca","texto")} for r in registros]}
+        resp=jsonify(result)
+        resp.headers["Content-Disposition"]='attachment; filename="orfeu_conhecimento.json"'
+        return resp
+
     @app.post("/api/treino/iniciar")
     def treino_iniciar():
         d=request.get_json(silent=True) or {}
