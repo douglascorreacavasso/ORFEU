@@ -354,7 +354,7 @@ class EditorTest(unittest.TestCase):
             r=c.post(root+"referencia",json={"url":"/gerados/source.wav","inicio":0,"fim":1,"tipo":"ritmo","modo":"notas"})
             self.assertEqual(r.status_code,200,r.json)
             ident=r.json["id"];old=c.post(root+"pulsos_referencia",json={"id":ident}).json["pulsos"]
-            edited=[[.1,100],[.6,80]]
+            edited=[[.1,100,"bumbo"],[.1,75,"chimbal"],[.6,80,"caixa"]]
             payload={"id":ident,"pulsos":edited,"destino":"toda","encaixe":"adaptar","ganho_db":-6,"timbre":"bumbo"}
             preview=c.post(root+"pulsos_referencia",json={**payload,"acao":"preescutar"})
             self.assertEqual(preview.status_code,200,preview.json)
@@ -362,6 +362,12 @@ class EditorTest(unittest.TestCase):
             self.assertEqual(saved.status_code,200,saved.json)
             self.assertNotEqual(saved.json["id"],ident)
             self.assertEqual(saved.json["timbre"],"bumbo")
+            self.assertEqual(saved.json["instrumentos_ritmo"],["bumbo","caixa","chimbal"])
+            midi=Path(resolve(saved.json["midi"])).read_bytes()
+            for key in (36,38,42):self.assertIn(bytes([0x99,key]),midi)
+            classified=c.post(root+"pulsos_referencia",json={"id":ident,"acao":"classificar"})
+            self.assertEqual(classified.status_code,200,classified.json)
+            self.assertTrue(all(len(e)==3 for e in classified.json["pulsos"]))
             self.assertEqual(c.post(root+"pulsos_referencia",json={"id":ident}).json["pulsos"],old)
             self.assertEqual(c.post(root+"pulsos_referencia",json={"id":saved.json["id"]}).json["pulsos"],edited)
             self.assertEqual(c.post(root+"pulsos_referencia",json={**payload,"acao":"salvar","pulsos":[[.1,100],[.11,90]]}).status_code,400)
@@ -391,4 +397,17 @@ class EditorTest(unittest.TestCase):
             for l,y in sounds.items():
                 if k!=l:self.assertFalse(np.array_equal(x,y))
         with self.assertRaises(ValueError):sintetizar_pulsos(pulses,1,sr,"invalido")
+    def test_kit_percussivo_simultaneo_e_classificacao(self):
+        import numpy as np
+        from midi_orfeu import sintetizar_pulsos,classificar_pulsos
+        sr=22050
+        events=[[.1,100,"bumbo"],[.1,75,"chimbal"],[.6,90,"caixa"]]
+        mixed=sintetizar_pulsos(events,1,sr)
+        expected=sum(sintetizar_pulsos([e],1,sr) for e in events)
+        np.testing.assert_array_equal(mixed,expected)
+        source=np.zeros(sr,np.float32)
+        for at,hz in ((.1,75),(.4,700),(.7,5500)):
+            x=np.arange(round(.085*sr))/sr
+            i=round(at*sr);source[i:i+len(x)]=.5*np.sin(2*np.pi*hz*x)*np.exp(-x/.025)
+        self.assertEqual([e[2] for e in classificar_pulsos(source,sr,[[.1,100],[.4,100],[.7,100]])],["bumbo","caixa","chimbal"])
 if __name__=="__main__":unittest.main()

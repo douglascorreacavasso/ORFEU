@@ -53,3 +53,6 @@ Edição não destrutiva de ataques (posição/intensidade, inclusão e exclusã
 
 ## Timbres de percussão sintetizados
 Editor rítmico permite selecionar clique neutro, bumbo, caixa ou chimbal para a guia inteira, com síntese determinística, exportação MIDI de percussão correspondente (37/36/38/42), persistência por versão e manutenção do timbre na adaptação temporal. Não são amostras da gravação original nem classificação automática de cada batida. Corrigida variável do payload de pré-escuta; teste visual agora verifica requisição HTTP, intensidade e timbre retornado. Teste de formas de onda verifica diferenças e determinismo.
+
+## Kit percussivo por evento
+Cada batida pode selecionar clique, bumbo, caixa ou chimbal, inclusive simultaneamente com outro instrumento. Eventos antigos de dois campos mantêm o timbre global; eventos de três campos explicitam o instrumento. Validação de intervalo mínimo de 45 ms por instrumento, MIDI de canal 10 com nota correspondente, renderização simultânea e adaptação temporal preservam cada instrumento. Classificação experimental por bandas espectrais sobre o recorte original, sem alterar a versão salva. Não é separação neural nem identificação garantida de batidas sobrepostas. Testes usam sinais sintéticos e verificam os eventos MIDI.

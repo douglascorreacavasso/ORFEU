@@ -1,3 +1,4 @@
+import math
 # -*- coding: utf-8 -*-
 """
 midi_orfeu.py - exportar MIDI de uma faixa (01/12/2026; lacuna "exportar MIDI" da doc técnica, seção 11).
@@ -173,28 +174,57 @@ def extrair_pulsos(y,sr):
 PERCUSSAO_MIDI={"click":37,"bumbo":36,"caixa":38,"chimbal":42}
 
 
+def classificar_pulsos(y,sr,pulsos):
+    """Heurística espectral por ataque; não separa bateria polifônica."""
+    y=np.asarray(y,dtype=np.float32).reshape(-1);result=[]
+    for event in pulsos:
+        at,vel=event[:2]
+        lo=max(0,round((at-.005)*sr));hi=min(len(y),round((at+.085)*sr))
+        frame=y[lo:hi]
+        kind="click"
+        if len(frame)>=32 and np.isfinite(frame).all():
+            spectrum=np.abs(np.fft.rfft(frame*np.hanning(len(frame)),n=max(2048,2**math.ceil(math.log2(len(frame))))))**2
+            freq=np.fft.rfftfreq((len(spectrum)-1)*2,1/sr)
+            total=float(spectrum[freq>=25].sum())
+            if total>1e-10:
+                low=float(spectrum[(freq>=25)&(freq<180)].sum())/total
+                high=float(spectrum[freq>=4000].sum())/total
+                mid=float(spectrum[(freq>=180)&(freq<4000)].sum())/total
+                if low>=.60:kind="bumbo"
+                elif high>=.45 and low<.20:kind="chimbal"
+                elif mid>=.55 and low<.35:kind="caixa"
+        result.append([at,vel,kind])
+    return result
+
+
 def sintetizar_pulsos(pulsos,duration,sr=44100,timbre="click"):
     """Deterministic synthetic percussion, no original samples."""
     if timbre not in PERCUSSAO_MIDI:raise ValueError("Timbre percussivo inválido.")
     out=np.zeros((round(duration*sr),2),np.float32)
-    lengths={"click":.045,"bumbo":.18,"caixa":.14,"chimbal":.07}
-    size=max(1,round(lengths[timbre]*sr));t=np.arange(size)/sr
-    noise=np.random.default_rng(2026).uniform(-1,1,size)
-    attack=np.minimum(t/.002,1.)
-    if timbre=="bumbo":
-        phase=2*np.pi*(48*t+70*.023*(1-np.exp(-t/.023)))
-        sample=np.sin(phase)*np.exp(-t/.055)
-    elif timbre=="caixa":
-        sample=(.82*noise+.18*np.sin(2*np.pi*185*t))*np.exp(-t/.034)
-    elif timbre=="chimbal":
-        bright=np.diff(noise,prepend=noise[0])*.5
-        sample=bright*np.exp(-t/.014)
-    else:
-        sample=(.68*noise+.32*np.sin(2*np.pi*1350*t))*np.exp(-t/.008)
-    sample=sample*attack*.28
-    # Bound tails when rendering at the end of a selected interval.
-    for at,vel in pulsos:
-        lo=max(0,round(at*sr));hi=min(len(out),lo+size)
+    default=timbre;samples={}
+    for timbre in PERCUSSAO_MIDI:
+        lengths={"click":.045,"bumbo":.18,"caixa":.14,"chimbal":.07}
+        size=max(1,round(lengths[timbre]*sr));t=np.arange(size)/sr
+        noise=np.random.default_rng(2026).uniform(-1,1,size)
+        attack=np.minimum(t/.002,1.)
+        if timbre=="bumbo":
+            phase=2*np.pi*(48*t+70*.023*(1-np.exp(-t/.023)))
+            sample=np.sin(phase)*np.exp(-t/.055)
+        elif timbre=="caixa":
+            sample=(.82*noise+.18*np.sin(2*np.pi*185*t))*np.exp(-t/.034)
+        elif timbre=="chimbal":
+            bright=np.diff(noise,prepend=noise[0])*.5
+            sample=bright*np.exp(-t/.014)
+        else:
+            sample=(.68*noise+.32*np.sin(2*np.pi*1350*t))*np.exp(-t/.008)
+        sample=sample*attack*.28
+        samples[timbre]=sample
+    # A 2-field legacy event uses the default instrument. An explicit 3-field
+    # event overrides it. Independent instruments may strike simultaneously.
+    for event in pulsos:
+        at,vel=event[:2];kind=event[2] if len(event)==3 else default
+        if kind not in samples:raise ValueError("Timbre de batida inválido.")
+        sample=samples[kind];lo=max(0,round(at*sr));hi=min(len(out),lo+len(sample))
         if hi>lo:out[lo:hi]+=(sample[:hi-lo]*(vel/127))[:,None]
     return out
 
