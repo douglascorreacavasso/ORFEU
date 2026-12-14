@@ -653,6 +653,51 @@ def registrar(app, resolver, out, ffmpeg, separar, repaint, biblioteca, transcre
         except (ValueError,TypeError,KeyError,FileNotFoundError) as e:return jsonify(erro=str(e)),400
         except Exception as e:return jsonify(erro=str(e)[:500]),500
 
+    def aplicar_guias_fixas(mix,plans,validated,ff,sr,length):
+        fixed=[(m,a,b,ref) for (m,a,b),ref in zip(plans,validated) if m["modo"]=="notas"]
+        whole=[(m,a,b,ref) for m,a,b,ref in fixed if ref["destino"]=="toda"]
+        others=[(m,a,b,ref) for m,a,b,ref in fixed if ref["destino"]!="toda"]
+        def fitted(m,a,b,ref):
+            return preparar_guia(_pcm(ff,refdir/m["guia"],sr),m.get("eventos_notas"),m["duracao"],b-a,ref["encaixe"],ref["ganho_db"],sr)
+        # Whole-song motifs form a sequence rather than competing simultaneous melodies.
+        if whole:
+            import numpy as np
+            if len(whole)==1:guide=fitted(*whole[0])
+            else:guide=np.concatenate([_pcm(ff,refdir/m["guia"],sr)*10**(ref["ganho_db"]/20) for m,_,_,ref in whole],axis=0)
+            mix=camada_guia(mix,guide,0,length,sr)
+        for i,(m,a,b,ref) in enumerate(others):
+            if whole or any(a<bb and aa<b for _,aa,bb,_ in others[:i]):raise ValueError("Destinos de notas fixas sobrepostos. Escolha regiões separadas ou sequência de toda a música.")
+            mix=camada_guia(mix,fitted(m,a,b,ref),a,b,sr)
+        return mix
+
+    @app.post("/api/editor_musical/arranjo_referencias", endpoint="editor_musical_arranjo_referencias")
+    def arranjo_referencias():
+        d=request.get_json(silent=True) or {}
+        try:
+            import numpy as np
+            length=float(d.get("duracao"))
+            if not math.isfinite(length) or not 1<=length<=120:raise ValueError("Prévia de arranjo: 1 a 120 segundos.")
+            refs=d.get("referencias")
+            if not isinstance(refs,list) or not refs:raise ValueError("Adicione referências primeiro.")
+            validated=validar_plano(refs,length);plans=[];regions=[]
+            for i,ref in enumerate(validated):
+                meta=ref_meta(ref["id"]);a,b=destino_referencia(ref,length,meta["duracao"])
+                plans.append((meta,a,b));regions.append({"ordem":i+1,"inicio":a,"fim":b,"modo":ref["modo"],"nome":ref["nome"],"tipo":ref["tipo"],"encaixe":ref["encaixe"]})
+            sr=44100;count=round(length*sr);base=np.zeros((count,2),np.float32)
+            # Optional real backing audio, never infer or regenerate a new track.
+            url=d.get("url")
+            if url:
+                audio=_pcm(ffmpeg(),fonte({"url":url}),sr)
+                n=min(len(audio),count);base[:n]=audio[:n]
+            mixed=aplicar_guias_fixas(base,plans,validated,ffmpeg(),sr,length)
+            fixed=sum(r["modo"]=="notas" for r in regions)
+            name="arranjo_"+uuid.uuid4().hex+".wav"
+            _write_pcm(ffmpeg(),refdir/name,mixed,sr)
+            return jsonify(url="/gerados/editor_referencias/"+name,duracao=length,regioes=regions,guias=fixed,
+                           pico=float(np.max(np.abs(mixed))),aviso="As referências IA aparecem no mapa, mas não são ouvidas nesta prévia; exigem geração.")
+        except (ValueError,TypeError,KeyError,FileNotFoundError) as e:return jsonify(erro=str(e)),400
+        except Exception as e:return jsonify(erro=str(e)[:500]),500
+
     @app.post("/api/editor_musical/aplicar_referencias", endpoint="editor_musical_aplicar_referencias")
     def aplicar_referencias():
         d=request.get_json(silent=True) or {};temporary=[]
@@ -685,20 +730,7 @@ def registrar(app, resolver, out, ffmpeg, separar, repaint, biblioteca, transcre
                 path=Path(out)/("ref_tmp_"+uuid.uuid4().hex+".wav");temporary.append(path)
                 colar_regiao(ff,current,candidate,path,a,b,sr);current=str(path)
             mix=_pcm(ff,current,sr) if current!=src else original
-            fixed=[(m,a,b,ref) for (m,a,b),ref in zip(plans,validated) if m["modo"]=="notas"]
-            whole=[(m,a,b,ref) for m,a,b,ref in fixed if ref["destino"]=="toda"]
-            others=[(m,a,b,ref) for m,a,b,ref in fixed if ref["destino"]!="toda"]
-            def fitted(m,a,b,ref):
-                return preparar_guia(_pcm(ff,refdir/m["guia"],sr),m.get("eventos_notas"),m["duracao"],b-a,ref["encaixe"],ref["ganho_db"],sr)
-            # Whole-song motifs form a sequence rather than competing simultaneous melodies.
-            if whole:
-                import numpy as np
-                if len(whole)==1:guide=fitted(*whole[0])
-                else:guide=np.concatenate([_pcm(ff,refdir/m["guia"],sr)*10**(ref["ganho_db"]/20) for m,_,_,ref in whole],axis=0)
-                mix=camada_guia(mix,guide,0,length,sr)
-            for i,(m,a,b,ref) in enumerate(others):
-                if whole or any(a<bb and aa<b for _,aa,bb,_ in others[:i]):raise ValueError("Destinos de notas fixas sobrepostos. Escolha regiões separadas ou sequência de toda a música.")
-                mix=camada_guia(mix,fitted(m,a,b,ref),a,b,sr)
+            mix=aplicar_guias_fixas(mix,plans,validated,ff,sr,length)
             name="musica_referencias_"+uuid.uuid4().hex+".wav";path=Path(out)/name
             _write_pcm(ff,path,mix,sr);url="/gerados/"+name
             biblioteca("Música com referências dirigidas",url,tags=["musica","referencias"],tipo="musica")

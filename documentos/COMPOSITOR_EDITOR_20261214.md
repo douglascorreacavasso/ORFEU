@@ -41,3 +41,6 @@ Método opcional de transcrição polifônica experimental (FFT, picos interpola
 
 ## Encaixe dirigido de guias
 No destino de notas fixas é possível repetir a frase, tocar uma vez e completar com silêncio, ou adaptar a duração reescalando os tempos dos eventos MIDI e sintetizando novamente sem mudar as alturas. Ganho de -30 a +6 dB, pré-escuta local de até 60s, persistência no plano e preservação ao editar notas. Sequências de várias guias em toda a música exigem repetição. Adaptação de 1/8 a 8x; guias legadas precisam ser salvas pelo piano roll antes de adaptar. Testes espectrais de 440 e 523 Hz, silêncio, preservação externa e validação visual por ID/metadata da referência polifônica.
+
+## Prévia global do arranjo de referências
+Mapa temporal de todos os destinos e pré-escuta das guias fixas em duração de teste de 1 a 120 segundos. Reutiliza a mesma função de renderização da montagem final, incluindo repetição, adaptação temporal e ganho. Referências IA apenas aparecem no mapa, não são renderizadas nesta prévia. Teste compara PCM da prévia com montagem sobre base silenciosa, checa intervalos e rejeição de destinos incompatíveis. Corrigida a asserção visual anterior para aceitar maiúsculas aplicadas pelo CSS; os metadados polifônicos já estavam corretos.

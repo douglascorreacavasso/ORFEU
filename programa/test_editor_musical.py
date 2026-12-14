@@ -263,4 +263,39 @@ class EditorTest(unittest.TestCase):
         self.assertTrue(np.array_equal(final[:sr],original[:sr]))
         self.assertTrue(np.array_equal(final[3*sr:],original[3*sr:]))
         with self.assertRaises(ValueError):preparar_guia(guide,notes,1,10,"adaptar",0,sr)
+    def test_arranjo_previa_igual_a_montagem_final_sem_ia(self):
+        import json
+        import numpy as np
+        from flask import Flask, jsonify
+        from editor_musical import registrar, _write_pcm
+        from midi_orfeu import escrever_midi
+        with tempfile.TemporaryDirectory() as d:
+            base=Path(d);rd=base/"editor_referencias";rd.mkdir()
+            ff=imageio_ffmpeg.get_ffmpeg_exe();sr=44100
+            _write_pcm(ff,base/"mix.wav",np.zeros((4*sr,2),np.float32),sr)
+            refs=[]
+            for i,n in enumerate((69,72)):
+                ident=str(i+1)*32;notes=[[0,1,n,100,0]]
+                guide=sintetizar_notas(notes,1,sr)
+                _write_pcm(ff,rd/(ident+".wav"),guide,sr);_write_pcm(ff,rd/(ident+"_guia.wav"),guide,sr)
+                escrever_midi(str(rd/(ident+".mid")),notes,120)
+                meta={"tipo":"melodia","modo":"notas","duracao":1,"pista":"piano","inicio":0,"fim":1,"notas":1,"audio":ident+".wav","guia":ident+"_guia.wav","eventos_notas":notes}
+                (rd/(ident+".json")).write_text(json.dumps(meta))
+                refs.append({"id":ident,"destino":"intervalo","de":i*2,"ate":i*2+1.5,"encaixe":"adaptar","ganho_db":-6})
+            def resolve(u):
+                p=base/u.removeprefix("/gerados/")
+                return str(p) if p.is_file() else ""
+            a=Flask(__name__)
+            registrar(a,resolve,base,lambda:ff,lambda _:{"faixas":[]},lambda _:jsonify(erro="Sem IA"),lambda *a,**k:None)
+            c=a.test_client();root="/api/editor_musical/"
+            pre=c.post(root+"arranjo_referencias",json={"referencias":refs,"duracao":4})
+            self.assertEqual(pre.status_code,200,pre.json)
+            self.assertEqual(pre.json["guias"],2)
+            self.assertEqual(pre.json["regioes"][1]["inicio"],2)
+            final=c.post(root+"aplicar_referencias",json={"referencias":refs,"url":"/gerados/mix.wav"})
+            self.assertEqual(final.status_code,200,final.json)
+            preview=_pcm(ff,resolve(pre.json["url"]),sr);rendered=_pcm(ff,resolve(final.json["url"]),sr)
+            np.testing.assert_array_equal(preview,rendered)
+            self.assertTrue(np.all(preview[round(1.5*sr):2*sr]==0))
+            self.assertEqual(c.post(root+"arranjo_referencias",json={"referencias":refs,"duracao":2}).status_code,400)
 if __name__=="__main__":unittest.main()

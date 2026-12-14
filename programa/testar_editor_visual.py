@@ -223,6 +223,12 @@ def main():
                 assert newrefs[poly_index]["id"]!=refs[poly_index]["id"] and newrefs[1-poly_index]["id"]==refs[1-poly_index]["id"]
                 assert newrefs[1-poly_index]["encaixe"]=="adaptar"
                 refs=newrefs
+                page.locator("#cmp-dur").fill("16")
+                page.locator("#cmp-ref-arrangement").click()
+                page.wait_for_function("document.querySelectorAll('.ref-arr-band').length===2")
+                assert page.locator("#ref-arr-audio").get_attribute("src")
+                page.screenshot(path=str(dest/"26_arranjo_referencias_1920x1080.png"))
+                page.locator("#modal .modal-f button").first.click()
                 context=page.evaluate("async (refs)=>await API.post('/api/editor_musical/contexto_referencias',{referencias:refs})",refs)
                 assert context["url"] and context["duracao"]>4
                 result=page.evaluate("async (refs)=>await API.post('/api/editor_musical/aplicar_referencias',{url:'/gerados/mix.wav',referencias:refs})",refs)
