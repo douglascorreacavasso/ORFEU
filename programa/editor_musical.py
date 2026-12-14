@@ -186,6 +186,35 @@ def montar_deltas(original,items):
     if not np.isfinite(out).all():raise ValueError("Mix inválido.")
     return out
 
+
+def sintetizar_notas(notas,duration,sr=44100):
+    import numpy as np
+    out=np.zeros((round(duration*sr),2),dtype=np.float32)
+    for a,b,n,vel,*_ in notas:
+        lo=max(0,round(a*sr));hi=min(len(out),round(b*sr))
+        if hi<=lo:continue
+        t=np.arange(hi-lo)/sr;f=440*2**((int(n)-69)/12)
+        env=np.minimum(1,t/.012)*np.minimum(1,(hi-lo-1-np.arange(hi-lo))/(.025*sr))
+        tone=(np.sin(2*np.pi*f*t)+.18*np.sin(4*np.pi*f*t))*env*.20*(vel/127)
+        out[lo:hi]+=tone[:,None]
+    return out
+
+def destino_referencia(ref,duration,source_seconds):
+    mode=ref.get("destino")
+    if mode=="toda":return 0.,duration
+    if mode=="inicio":return 0.,min(duration,source_seconds)
+    if mode=="final":return max(0.,duration-source_seconds),duration
+    if mode=="intervalo":return intervalo({"inicio":ref.get("de"),"fim":ref.get("ate")},duration)
+    raise ValueError("Destino inválido.")
+
+def camada_guia(original,guide,a,b,sr=44100):
+    import numpy as np
+    lo,hi=_bounds(original,a,b,sr)
+    if not len(guide):raise ValueError("Guia vazia.")
+    phrase=np.tile(guide,(math.ceil((hi-lo)/len(guide)),1))[:hi-lo]
+    out=original.copy();out[lo:hi]+=_fade_delta(phrase.copy(),sr)
+    return out
+
 def registrar(app, resolver, out, ffmpeg, separar, repaint, biblioteca, transcrever=None):
     from flask import request,jsonify
     lock=threading.Lock()
@@ -293,6 +322,83 @@ def registrar(app, resolver, out, ffmpeg, separar, repaint, biblioteca, transcre
         except Exception as e:
             if dst:dst.unlink(missing_ok=True)
             return jsonify(erro=str(e)[:500]),500
+
+    refdir=Path(out)/"editor_referencias"
+    @app.post("/api/editor_musical/referencia", endpoint="editor_musical_referencia")
+    def referencia():
+        d=request.get_json(silent=True) or {}
+        try:
+            import numpy as np
+            src=fonte(d);ff=ffmpeg();a,b=intervalo(d,duracao(ff,src))
+            if not .1<=b-a<=60:raise ValueError("Selecione 0,1 a 60 segundos por referência.")
+            label,stem=pista_validada(src,d.get("faixa"))
+            tipo=d.get("tipo");modo=d.get("modo","inspirar")
+            if tipo not in ("melodia","ritmo","instrumentos","clima") or modo not in ("inspirar","notas"):raise ValueError("Tipo inválido.")
+            if modo=="notas" and tipo!="melodia":raise ValueError("Notas fixas só para melodia.")
+            if tipo=="melodia" and label=="drums":raise ValueError("Bateria não é uma fonte melódica.")
+            sr=44100;clip=recortar(ff,stem or src,a,b,sr);ident=uuid.uuid4().hex
+            refdir.mkdir(parents=True,exist_ok=True)
+            path=refdir/(ident+".wav");_write_pcm(ff,path,clip,sr)
+            notes=[];guide=None;midi=None
+            if tipo=="melodia":
+                from midi_orfeu import notas_melodia,escrever_midi
+                # Existing monophonic pitch tracker; no new downloaded model.
+                mono=recortar(ff,stem or src,a,b,22050).mean(axis=1)
+                notes=notas_melodia(mono,22050,35. if label=="bass" else 65.,400. if label=="bass" else 1000.)
+                if not notes:raise ValueError("Nenhuma nota estável detectada; tente uma faixa melódica isolada.")
+                guide=ident+"_guia.wav";_write_pcm(ff,refdir/guide,sintetizar_notas(notes,b-a,sr),sr)
+                midi=ident+".mid";escrever_midi(str(refdir/midi),notes,120,"Guia ORFEU")
+            meta={"tipo":tipo,"modo":modo,"duracao":b-a,"pista":label or "mix","inicio":a,"fim":b,"notas":len(notes),"audio":path.name,"guia":guide}
+            (refdir/(ident+".json")).write_text(json.dumps(meta),encoding="utf-8")
+            prefix="/gerados/editor_referencias/"
+            return jsonify(id=ident,url=prefix+path.name,guia=prefix+guide if guide else None,midi=prefix+midi if midi else None,**{k:v for k,v in meta.items() if k not in ("audio","guia")})
+        except (ValueError,TypeError,KeyError) as e:return jsonify(erro=str(e)),400
+        except Exception as e:return jsonify(erro=str(e)[:500]),500
+
+    @app.post("/api/editor_musical/aplicar_referencias", endpoint="editor_musical_aplicar_referencias")
+    def aplicar_referencias():
+        d=request.get_json(silent=True) or {};temporary=[]
+        try:
+            src=fonte(d);ff=ffmpeg();sr=44100;original=_pcm(ff,src,sr);length=len(original)/sr
+            refs=d.get("referencias")
+            if not isinstance(refs,list) or not 1<=len(refs)<=12:raise ValueError("Use de 1 a 12 referências.")
+            plans=[]
+            for ref in refs:
+                ident=ref.get("id","")
+                if not re.fullmatch(r"[0-9a-f]{32}",ident):raise ValueError("Referência inválida.")
+                meta=json.loads((refdir/(ident+".json")).read_text(encoding="utf-8"))
+                a,b=destino_referencia(ref,length,meta["duracao"])
+                plans.append((meta,a,b))
+            # Two AI full-mix replacements must not silently overwrite one another.
+            ai=[{"lo":round(a*sr),"hi":round(b*sr),"alvo":"mix","delta":None} for m,a,b in plans if m["modo"]=="inspirar"]
+            for i,a in enumerate(ai):
+                for b in ai[i+1:]:
+                    if a["lo"]<b["hi"] and b["lo"]<a["hi"]:raise ValueError("Referências IA sobrepostas: use destinos distintos.")
+            current=src
+            # AI first, fixed-note layers afterwards, so repaint cannot erase them.
+            for meta,a,b in plans:
+                if meta["modo"]!="inspirar":continue
+                filename=meta["guia"] if meta["tipo"]=="melodia" else meta["audio"]
+                refurl="/gerados/editor_referencias/"+filename
+                prompt=str(d.get("estilo") or "")+", use only the reference "+meta["tipo"]+" in the selected destination, preserve the surrounding arrangement"
+                resp=app.make_response(repaint({"url":d["url"] if current==src else "/gerados/"+Path(current).name,"inicio":a,"fim":b,"estilo":prompt,"letra":str(d.get("letra") or ""),"versoes":1,"referencia":refurl,"preescuta":True}))
+                if resp.status_code>=400:return resp
+                result=resp.get_json() or {};candidate=resolver(result.get("url") or next(iter(result.get("urls") or []),""))
+                if not candidate:raise ValueError("Motor não retornou referência aplicada.")
+                path=Path(out)/("ref_tmp_"+uuid.uuid4().hex+".wav");temporary.append(path)
+                colar_regiao(ff,current,candidate,path,a,b,sr);current=str(path)
+            mix=_pcm(ff,current,sr) if current!=src else original
+            for meta,a,b in plans:
+                if meta["modo"]=="notas":
+                    mix=camada_guia(mix,_pcm(ff,refdir/meta["guia"],sr),a,b,sr)
+            name="musica_referencias_"+uuid.uuid4().hex+".wav";path=Path(out)/name
+            _write_pcm(ff,path,mix,sr);url="/gerados/"+name
+            biblioteca("Música com referências dirigidas",url,tags=["musica","referencias"],tipo="musica")
+            return jsonify(url=url,urls=[url],aplicadas=len(plans),aviso="Notas fixas são uma camada instrumental sintetizada; IA não garante melodia idêntica.")
+        except (ValueError,TypeError,KeyError,FileNotFoundError) as e:return jsonify(erro=str(e)),400
+        except Exception as e:return jsonify(erro=str(e)[:500]),500
+        finally:
+            for path in temporary:path.unlink(missing_ok=True)
 
     @app.post("/api/editor_musical/efeito", endpoint="editor_musical_efeito")
     def efeito():

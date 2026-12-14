@@ -310,6 +310,13 @@ html[data-tema="suave"] .oe-inspector{background:var(--panel2)}
 @media(max-width:1350px){.oe-workspace{grid-template-columns:minmax(0,1fr) 350px}.oe-inspector{grid-template-columns:1fr}.oe-inspector>.oe-section:last-child{border-left:0;padding-left:0}}
 @media(max-width:820px){.oe-workspace{grid-template-columns:1fr}}
 
+
+.oe-marker{position:absolute;top:1px;bottom:1px;z-index:3;background:color-mix(in srgb,var(--mark) 21%,transparent);border:1px solid var(--mark);border-radius:4px;color:#fff;font-size:11px;text-align:left;padding:2px 4px;min-width:12px;cursor:pointer;overflow:hidden;white-space:nowrap}
+#oe-mark-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;max-height:160px;overflow:auto}
+.oe-mark-card{display:flex;align-items:center;gap:4px;flex-wrap:wrap;padding:6px;border:1px solid var(--line2);border-left:3px solid var(--mark);border-radius:6px;background:var(--bg2)}
+.oe-mark-card.current{border-color:var(--mark)}.oe-mark-card .lbl{width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.oe-mark-card .btn{font-size:10px;padding:4px}.oe-mark-card .tag{font-size:10px}
+#oe-mark-final{width:100%}#oe-mark-audio{max-width:100%}
+@media(max-width:1000px){#oe-mark-list{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
