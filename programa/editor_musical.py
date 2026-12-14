@@ -143,6 +143,49 @@ def substituir_pista(ff,src,stem,candidate,dst,a,b,sr=44100):
     result=original.copy();result[lo:hi]+=_fade_delta((region-old[lo:hi]).copy(),sr)
     _write_pcm(ff,dst,result,sr)
 
+
+def recortar(ff,path,a,b,sr=44100):
+    import numpy as np
+    raw=subprocess.run([ff,"-nostdin","-v","error","-ss",str(a),"-i",str(path),"-t",str(b-a),"-vn","-ac","2","-ar",str(sr),"-f","f32le","pipe:1"],capture_output=True,check=True,timeout=120).stdout
+    x=np.frombuffer(raw,dtype="<f4").reshape(-1,2)
+    n=round(b*sr)-round(a*sr)
+    if len(x)<n-2:raise ValueError("Áudio não cobre o trecho.")
+    if len(x)<n:x=np.pad(x,((0,n-len(x)),(0,0)))
+    return x[:n].copy()
+
+def cadeia_efeitos(ff,region,ops,sr=44100):
+    import numpy as np
+    if not isinstance(ops,list) or len(ops)>12:raise ValueError("Use até 12 efeitos por marcação.")
+    changed=region.copy()
+    for item in ops:
+        op=item.get("op");value=item.get("valor",0)
+        if op=="normalize":
+            value=float(value)
+            if not math.isfinite(value) or not -18<=value<=-1:raise ValueError("Pico inválido.")
+            peak=float(np.max(np.abs(changed)))
+            if peak:changed*=10**(value/20)/peak
+        else:
+            af=_effect_filter(op,value,len(changed)/sr)
+            x=np.frombuffer(subprocess.run([ff,"-nostdin","-v","error","-f","f32le","-ar",str(sr),"-ac","2","-i","pipe:0","-af",af,"-f","f32le","pipe:1"],input=changed.astype("<f4").tobytes(),capture_output=True,check=True,timeout=120).stdout,dtype="<f4").reshape(-1,2)
+            if len(x)<len(changed):x=np.concatenate((x,changed[len(x):]),axis=0)
+            changed=x[:len(changed)].copy()
+    if not np.isfinite(changed).all():raise ValueError("Amostras inválidas.")
+    return changed
+
+def montar_deltas(original,items):
+    import numpy as np
+    for i,a in enumerate(items):
+        for b in items[i+1:]:
+            if a["lo"]<b["hi"] and b["lo"]<a["hi"] and (a["alvo"]==b["alvo"] or "mix" in (a["alvo"],b["alvo"])):
+                raise ValueError("Marcações sobrepostas na mesma pista ou no mix: una os ajustes em uma marcação.")
+    out=original.copy()
+    for item in items:
+        lo,hi=item["lo"],item["hi"];delta=item["delta"]
+        if not 0<=lo<hi<=len(out) or delta.shape!=out[lo:hi].shape:raise ValueError("Patch incompatível.")
+        out[lo:hi]+=delta
+    if not np.isfinite(out).all():raise ValueError("Mix inválido.")
+    return out
+
 def registrar(app, resolver, out, ffmpeg, separar, repaint, biblioteca, transcrever=None):
     from flask import request,jsonify
     lock=threading.Lock()
@@ -161,6 +204,95 @@ def registrar(app, resolver, out, ffmpeg, separar, repaint, biblioteca, transcre
         path=resolver(url)
         if not path or not os.path.isfile(path):raise ValueError("Pista não encontrada.")
         return match["nome"],path
+
+    import json
+    import re
+    patchdir=Path(out)/"editor_patches"
+    def fingerprint(src):
+        s=os.stat(src)
+        return [os.path.realpath(src),s.st_size,s.st_mtime_ns]
+
+    @app.post("/api/editor_musical/preescuta", endpoint="editor_musical_preescuta")
+    def preescuta():
+        d=request.get_json(silent=True) or {};sr=44100;temporary=[]
+        try:
+            import numpy as np
+            src=fonte(d);ff=ffmpeg();length=duracao(ff,src);a,b=intervalo(d,length)
+            if not .02<=b-a<=60:raise ValueError("Pré-escuta de 0,02 até 60 segundos.")
+            target,stem=pista_validada(src,d.get("faixa"));alvo=target or "mix"
+            if d.get("alvo",alvo)!=alvo:raise ValueError("Pista inválida; reanalise.")
+            source_id=fingerprint(src);original=recortar(ff,src,a,b,sr)
+            region=recortar(ff,stem or src,a,b,sr);changed=region.copy()
+            instr=str(d.get("instrucao") or "").strip();letra=str(d.get("letra") or "").strip();ops=d.get("efeitos") or []
+            if not instr and not letra and not ops:raise ValueError("Adicione instrução, letra ou efeito.")
+            if len(instr)>3000 or len(letra)>10000:raise ValueError("Texto muito longo.")
+            if instr or letra:
+                # Local crop with up to 4s context on either side. Never send full
+                # track as source unless it fits this short context window.
+                start=max(0,a-4);end=min(length,b+4)
+                crop="preview_src_"+uuid.uuid4().hex+".wav";cp=Path(out)/crop;temporary.append(cp)
+                _write_pcm(ff,cp,recortar(ff,src,start,end,sr),sr)
+                response=app.make_response(repaint({"url":"/gerados/"+crop,"inicio":a-start,"fim":b-start,"estilo":str(d.get("estilo") or "")+", preserve melody and tempo; change "+alvo+": "+instr,"letra":letra,"versoes":1,"preescuta":True}))
+                if response.status_code>=400:return response
+                result=response.get_json() or {};u=result.get("url") or next(iter(result.get("urls") or []),None)
+                if not u:raise ValueError("Motor não retornou pré-escuta.")
+                candidate=resolver(u)
+                if stem:
+                    separated=separar(u)
+                    track=next((f for f in separated.get("faixas",[]) if f["nome"]==target),None)
+                    if not track:raise ValueError("Não foi possível separar a pista gerada.")
+                    candidate=resolver(track["url"])
+                if not candidate:raise ValueError("Pré-escuta ausente.")
+                clen=duracao(ff,candidate)
+                if abs(clen-(end-start))<=.15:
+                    changed=recortar(ff,candidate,a-start,b-start,sr)
+                elif abs(clen-(b-a))<=.15:
+                    changed=recortar(ff,candidate,0,b-a,sr)
+                else:raise ValueError("Motor retornou duração incompatível; ajuste não aplicado.")
+            changed=cadeia_efeitos(ff,changed,ops,sr)
+            delta=_fade_delta((changed-region).copy(),sr)
+            if not np.isfinite(delta).all():raise ValueError("Patch inválido.")
+            if fingerprint(src)!=source_id:raise ValueError("Fonte alterada durante a pré-escuta.")
+            patchdir.mkdir(parents=True,exist_ok=True)
+            ident=uuid.uuid4().hex
+            meta={"fonte":source_id,"alvo":alvo,"lo":round(a*sr),"hi":round(b*sr)}
+            np.savez_compressed(patchdir/(ident+".npz"),delta=delta,meta=json.dumps(meta))
+            _write_pcm(ff,patchdir/(ident+".wav"),original+delta,sr)
+            _write_pcm(ff,patchdir/(ident+"_antes.wav"),original,sr)
+            return jsonify(id=ident,url="/gerados/editor_patches/"+ident+".wav",antes="/gerados/editor_patches/"+ident+"_antes.wav",duracao=b-a,aviso="Separação de instrumentos é aproximada." if stem else "")
+        except (ValueError,TypeError,KeyError) as e:return jsonify(erro=str(e)),400
+        except Exception as e:return jsonify(erro=str(e)[:500]),500
+        finally:
+            for f in temporary:f.unlink(missing_ok=True)
+
+    @app.post("/api/editor_musical/montar", endpoint="editor_musical_montar")
+    def montar():
+        d=request.get_json(silent=True) or {};dst=None
+        try:
+            import numpy as np
+            src=fonte(d);ff=ffmpeg();ids=d.get("patches")
+            if not isinstance(ids,list) or not 1<=len(ids)<=100 or len(set(ids))!=len(ids):raise ValueError("Lista de prévias aprovadas inválida.")
+            source_id=fingerprint(src);items=[]
+            for ident in ids:
+                if not isinstance(ident,str) or not re.fullmatch(r"[0-9a-f]{32}",ident):raise ValueError("ID inválido.")
+                path=patchdir/(ident+".npz")
+                if not path.is_file():raise ValueError("Prévia não encontrada.")
+                with np.load(path,allow_pickle=False) as z:
+                    m=json.loads(str(z["meta"]))
+                    if m["fonte"]!=source_id:raise ValueError("Prévia pertence a outra versão da música.")
+                    m["delta"]=z["delta"];items.append(m)
+            result=montar_deltas(_pcm(ff,src,44100),items)
+            if fingerprint(src)!=source_id:raise ValueError("Fonte alterada.")
+            name="montagem_"+uuid.uuid4().hex+".wav";dst=Path(out)/name
+            _write_pcm(ff,dst,result,44100);url="/gerados/"+name
+            biblioteca("Montagem de "+str(len(ids))+" ajustes",url,tags=["musica","edicao","montagem"],tipo="musica")
+            return jsonify(url=url,urls=[url],aplicados=len(ids),pico=float(np.max(np.abs(result))))
+        except (ValueError,TypeError,KeyError) as e:
+            if dst:dst.unlink(missing_ok=True)
+            return jsonify(erro=str(e)),400
+        except Exception as e:
+            if dst:dst.unlink(missing_ok=True)
+            return jsonify(erro=str(e)[:500]),500
 
     @app.post("/api/editor_musical/efeito", endpoint="editor_musical_efeito")
     def efeito():

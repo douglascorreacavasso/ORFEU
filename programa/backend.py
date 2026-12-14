@@ -770,6 +770,8 @@ def _ace_edicao(d, task_type):
     corpo = {"task_type": task_type, "src_audio_path": os.path.abspath(src),
              "prompt": estilo, "lyrics": (TAGS.traduzir_tags(letra) if TAGS else letra), "audio_format": "mp3",
              "batch_size": max(1, min(4, int(d.get("versoes", 1) or 1)))}
+    ref = _resolver_local(d.get("referencia",""))
+    if ref: corpo["reference_audio_path"] = ref
     if task_type == "repaint":
         ini = max(0.0, _num(d.get("inicio", 0), 0.0))
         fim = d.get("fim")
@@ -785,6 +787,8 @@ def _ace_edicao(d, task_type):
     except Exception as e:
         log("{} erro: {!r}".format(task_type, e))
         return jsonify({"erro": "O motor falhou: {}".format(e)}), 502
+    if d.get("preescuta"):
+        return jsonify({"url": dados.get("url"), "urls": dados.get("urls")})
     rot = "Trecho trocado" if task_type == "repaint" else "Recriada"
     for i, u in enumerate(dados.get("urls") or []):
         BIB.add_som("{}: {}".format(rot, (estilo[:24] or os.path.basename(src)))
