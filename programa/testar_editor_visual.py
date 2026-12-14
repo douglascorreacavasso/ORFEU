@@ -184,6 +184,19 @@ def main():
                 page.evaluate("async ()=>await window.ORFReferences.validate(16)")
                 page.evaluate("document.querySelector('#stage').scrollTop=0")
                 page.screenshot(path=str(dest/"22_referencias_recuperadas_1920x1080.png"))
+                page.locator(".ref-plan").first.get_by_text("Editar melodia").click()
+                page.wait_for_function("document.querySelectorAll('.rn-note').length>0")
+                pitch=int(page.locator("#rn-pitch").input_value())
+                page.locator("#rn-octup").click()
+                assert int(page.locator("#rn-pitch").input_value())==pitch+12
+                page.locator("#rn-preview").click()
+                page.wait_for_function("document.querySelector('#rn-status').textContent.includes('Pré-escuta pronta')")
+                page.screenshot(path=str(dest/"23_editor_melodia_1920x1080.png"))
+                page.locator("#rn-save").click()
+                page.wait_for_function("!document.querySelector('#overlay').classList.contains('show')")
+                newrefs=page.evaluate("window.ORFReferences.plans()")
+                assert newrefs[0]["id"]!=refs[0]["id"] and newrefs[1]["id"]==refs[1]["id"]
+                refs=newrefs
                 context=page.evaluate("async (refs)=>await API.post('/api/editor_musical/contexto_referencias',{referencias:refs})",refs)
                 assert context["url"] and context["duracao"]>4
                 result=page.evaluate("async (refs)=>await API.post('/api/editor_musical/aplicar_referencias',{url:'/gerados/mix.wav',referencias:refs})",refs)
