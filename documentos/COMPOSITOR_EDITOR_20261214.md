@@ -6,3 +6,7 @@ Editor abre a primeira geração automaticamente e oferece Editar em cada músic
 
 Teste visual separado com tons PCM sintéticos e legendas de referência, explicitamente identificado. Testa UI, campo multiestilo, seleção, ganho FFmpeg e contrato repaint (motor ausente, retorna erro). Não é teste de inferência neural.
 A auditoria detectou conflito de nomes de endpoints Flask, corrigido e aprovado. A colagem pós-repaint preserva, em PCM decodificado, todo o áudio fora da região, com crossfade dentro das bordas; rejeita retornos com duração incompatível. O editor passa à primeira posição da coluna de resultados, e a seleção numérica exige início < fim. Teste de igualdade PCM fora da região acrescentado.
+
+## Estação horizontal e ferramentas contextuais
+- Editor ocupa a largura da bancada, separado do formulário de criação. Inspector à direita, seleção por pista, letra atual e nova letra, instruções, sugestões específicas de instrumento, zoom, loop/escuta do intervalo e A/B. Capturas de teste 1920×1080.
+- 15 operações locais: ganho, mute, fades, filtros, EQ, compressor, denoise, de-esser, reverse, panorama, normalização e exportação. Efeitos aplicados como delta da pista estimada no mix original, preservando PCM fora da região; WAV float pode exceder 0 dBFS. Substituição IA por pista é experimental e depende de ACE-Step e Demucs; não garante ausência de vazamento. Original imutável.

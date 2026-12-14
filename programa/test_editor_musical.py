@@ -5,7 +5,7 @@ import struct
 import unittest
 from pathlib import Path
 import imageio_ffmpeg
-from editor_musical import intervalo, ganho, duracao, colar_regiao
+from editor_musical import intervalo, ganho, duracao, colar_regiao, efeito_regiao, substituir_pista, _pcm
 
 def tone(path, freq=220, seconds=3):
     with wave.open(str(path),"wb") as w:
@@ -42,4 +42,31 @@ class EditorTest(unittest.TestCase):
             self.assertTrue(np.array_equal(a[32000:],c[32000:]))
             self.assertTrue(np.array_equal(b[16500:31500],c[16500:31500]))
             self.assertEqual(len(a),len(c))
+    def test_efeitos_e_pista_preservam_fora_da_selecao(self):
+        import numpy as np
+        with tempfile.TemporaryDirectory() as d:
+            src=Path(d)/"mix.wav";stem=Path(d)/"stem.wav";dst=Path(d)/"out.wav"
+            tone(src,220);tone(stem,440)
+            ff=imageio_ffmpeg.get_ffmpeg_exe();a=_pcm(ff,src,16000);s=_pcm(ff,stem,16000)
+            for op,value in [("mute",0),("gain",-6),("fade_in",0),("fade_out",0),("reverse",0),("lowpass",1200),("highpass",200),("eq_low",3),("eq_high",-3),("compress",-22),("denoise",12),("deesser",0),("normalize",-3),("pan",.5)]:
+                with self.subTest(op=op):
+                    efeito_regiao(ff,src,dst,1,2,op,value,stem,sr=16000)
+                    b=_pcm(ff,dst,16000)
+                    self.assertEqual(len(b),len(a));self.assertTrue(np.array_equal(a[:16000],b[:16000]));self.assertTrue(np.array_equal(a[32000:],b[32000:]))
+                    self.assertTrue(np.isfinite(b).all())
+            efeito_regiao(ff,src,dst,1,2,"mute",0,stem,sr=16000)
+            b=_pcm(ff,dst,16000)
+            np.testing.assert_allclose(b[16500:31500],a[16500:31500]-s[16500:31500],atol=1e-7)
+            efeito_regiao(ff,src,dst,1,2,"export",0,stem,sr=16000)
+            self.assertEqual(len(_pcm(ff,dst,16000)),16000)
+            with self.assertRaises(ValueError):efeito_regiao(ff,src,dst,1,2,"gain",999,stem,sr=16000)
+    def test_substituir_pista_por_delta(self):
+        import numpy as np
+        with tempfile.TemporaryDirectory() as d:
+            src=Path(d)/"mix.wav";stem=Path(d)/"stem.wav";new=Path(d)/"new.wav";dst=Path(d)/"out.wav"
+            tone(src,220);tone(stem,440);tone(new,660)
+            ff=imageio_ffmpeg.get_ffmpeg_exe();substituir_pista(ff,src,stem,new,dst,1,2,sr=16000)
+            a,s,n,b=[_pcm(ff,x,16000) for x in (src,stem,new,dst)]
+            self.assertTrue(np.array_equal(a[:16000],b[:16000]));self.assertTrue(np.array_equal(a[32000:],b[32000:]))
+            np.testing.assert_allclose(b[16500:31500],a[16500:31500]+n[16500:31500]-s[16500:31500],atol=1e-7)
 if __name__=="__main__":unittest.main()

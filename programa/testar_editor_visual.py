@@ -35,19 +35,18 @@ def main():
         def repaint(data):
             assert data["inicio"]<data["fim"] and data["versoes"]==2 and "mais suave" in data["estilo"]
             return jsonify(erro="ACE-Step não instalado neste teste."),503
-        registrar(app,resolve,base,imageio_ffmpeg.get_ffmpeg_exe,lambda u:{"faixas":[]},repaint,lambda *a,**k:None)
-        # Explicit test-only response for analysis; no model or real lyrics are claimed.
-        @app.post("/fixture/analisar")
-        def fixture():return jsonify(faixas=[{"nome":n,"url":"/gerados/"+n+".wav"} for n in names],letra=[{"start":1,"end":4,"text":"[Teste] A luz da manhã"},{"start":5,"end":8,"text":"[Teste] O céu vai brilhar"},{"start":9,"end":13,"text":"[Teste] Eu sigo a canção"}],aviso="Tons sintéticos e legendas de referência; sem inferência IA.")
+        registrar(app,resolve,base,imageio_ffmpeg.get_ffmpeg_exe,
+                  lambda u:{"faixas":[{"nome":n,"url":"/gerados/"+n+".wav"} for n in names]},
+                  repaint,lambda *a,**k:None,
+                  transcrever=lambda _: [{"start":1,"end":4,"text":"[Teste] A luz da manhã"},{"start":5,"end":8,"text":"[Teste] O céu vai brilhar"},{"start":9,"end":13,"text":"[Teste] Eu sigo a canção"}])
         server=make_server("127.0.0.1",0,app,threaded=True)
         threading.Thread(target=server.serve_forever,daemon=True).start()
         try:
             dest=Path("prints_reais");dest.mkdir(exist_ok=True)
             with sync_playwright() as pw:
                 browser=pw.chromium.launch()
-                page=browser.new_page(viewport={"width":1600,"height":1000})
+                page=browser.new_page(viewport={"width":1920,"height":1080})
                 page.add_init_script("localStorage.setItem('orfeu_tour_off','1')")
-                page.route("**/api/editor_musical/analisar",lambda route:route.fulfill(response=route.fetch(url=route.request.url.replace("/api/editor_musical/analisar","/fixture/analisar"))))
                 page.goto("http://127.0.0.1:"+str(server.server_port))
                 page.evaluate("window.irPara('compositor')")
                 page.locator("#cmp-style").fill("Synthwave")
@@ -59,6 +58,11 @@ def main():
                 page.locator("#cmp-letra").fill("[Verso]\nA luz da manhã\nO céu vai brilhar\n\n[Refrão]\nEu sigo a canção")
                 page.locator("#cmp-historico [data-open-editor]").click()
                 page.wait_for_function("document.querySelectorAll('#oe-tracks canvas').length===7")
+                assert page.locator("#oe-apply").is_disabled()
+                page.locator("#oe-tracks .orf-lyric").nth(1).click()
+                assert page.locator("#oe-context").inner_text()=="Voz"
+                assert page.locator("#oe-lyrics").input_value()=="[Teste] O céu vai brilhar"
+                assert page.locator("[data-effect=deesser]").is_enabled()
                 page.locator("#oe-start").fill("5");page.locator("#oe-start").dispatch_event("change")
                 page.locator("#oe-end").fill("8");page.locator("#oe-end").dispatch_event("change")
                 page.locator("#oe-use-lyrics").click()
@@ -66,16 +70,27 @@ def main():
                 assert page.locator("#oe-end").input_value()=="8.00"
                 assert page.locator("#oe-lyrics").input_value()=="[Teste] O céu vai brilhar"
                 page.locator("#oe-prompt").fill("Deixe a bateria mais suave, mantendo a melodia.")
+                page.locator("[data-effect=gain]").click()
                 page.locator("#oe-gain-apply").click()
                 page.wait_for_function("document.querySelector('#oe-status').textContent.includes('Versões prontas')")
                 assert list(base.glob("edicao_*.wav"))
+                page.locator("#oe-lyrics").fill("O céu vai se iluminar")
                 page.locator("#oe-apply").click()
                 page.wait_for_function("document.querySelector('#oe-status').textContent.includes('ACE-Step não instalado')")
                 page.locator("#oe-tracks .orf-lyric").nth(1).click()
+                page.locator("#oe-lyrics").fill("O céu vai se iluminar")
+                page.locator("[data-effect=deesser]").click()
                 page.locator("#oe-status").evaluate("(e)=>e.textContent='DEMONSTRAÇÃO DE TESTE: tons sintéticos e legendas de referência; sem inferência IA.'")
                 page.evaluate("document.querySelector('#stage').scrollTop=0")
                 page.wait_for_timeout(300)
+                assert page.locator("#oe-gain-apply").is_visible()
                 page.screenshot(path=str(dest/"16_editor_musical_teste.png"))
+                page.screenshot(path=str(dest/"17_editor_contextual_voz_1920x1080.png"))
+                page.locator(".orf-row[data-track=drums] .orf-label b").click()
+                assert page.locator("#oe-context").inner_text()=="Bateria"
+                assert page.locator("[data-effect=compress]").is_enabled()
+                page.locator("[data-effect=compress]").click()
+                page.screenshot(path=str(dest/"18_editor_contextual_bateria_1920x1080.png"))
                 page.add_style_tag(content="html,body{height:auto!important;overflow:visible!important} .stage{overflow:visible!important;flex:none!important} .screen.active{max-height:none!important}")
                 page.screenshot(path=str(dest/"16_editor_musical_teste_completo.png"),full_page=True)
                 browser.close()

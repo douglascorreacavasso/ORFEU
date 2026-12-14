@@ -63,7 +63,87 @@ def colar_regiao(ff, src, candidate, dst, a, b, sr=44100):
     result=original.copy();result[lo:hi]=region
     subprocess.run([ff,"-nostdin","-y","-v","error","-f","f32le","-ar",str(sr),"-ac","2","-i","pipe:0","-c:a","pcm_f32le",str(dst)],input=result.astype("<f4").tobytes(),capture_output=True,check=True,timeout=180)
 
-def registrar(app, resolver, out, ffmpeg, separar, repaint, biblioteca):
+
+# Local effects use an allowlist, not arbitrary FFmpeg expressions.
+def _effect_filter(op, value, seconds):
+    bounds={"gain":(-30,12),"lowpass":(200,18000),"highpass":(30,3000),
+            "eq_low":(-12,12),"eq_high":(-12,12),"compress":(-45,-5),
+            "denoise":(3,24),"pan":(-1,1),"normalize":(-18,-1)}
+    if op in bounds:
+        value=float(value);lo,hi=bounds[op]
+        if not math.isfinite(value) or not lo<=value<=hi:raise ValueError("Parâmetro do efeito inválido.")
+    filters={"gain":lambda:f"volume={value}dB","mute":lambda:"volume=0",
+             "fade_in":lambda:f"afade=t=in:st=0:d={seconds}",
+             "fade_out":lambda:f"afade=t=out:st=0:d={seconds}",
+             "lowpass":lambda:f"lowpass=f={value}","highpass":lambda:f"highpass=f={value}",
+             "eq_low":lambda:f"bass=g={value}:f=120","eq_high":lambda:f"treble=g={value}:f=4000",
+             "compress":lambda:f"acompressor=threshold={10**(value/20)}:ratio=4:attack=10:release=150",
+             "denoise":lambda:f"afftdn=nr={value}","deesser":lambda:"deesser=i=0.5:m=0.5:f=0.5",
+             "reverse":lambda:"areverse",
+             "pan":lambda:f"pan=stereo|c0={min(1,1-value)}*c0|c1={min(1,1+value)}*c1"}
+    if op not in filters:raise ValueError("Efeito desconhecido.")
+    return filters[op]()
+
+def _pcm(ff,path,sr):
+    import numpy as np
+    buf=subprocess.run([ff,"-nostdin","-v","error","-i",str(path),"-vn","-ac","2","-ar",str(sr),"-f","f32le","pipe:1"],capture_output=True,check=True,timeout=180).stdout
+    return np.frombuffer(buf,dtype="<f4").reshape(-1,2)
+
+def _write_pcm(ff,dst,data,sr):
+    subprocess.run([ff,"-nostdin","-y","-v","error","-f","f32le","-ar",str(sr),"-ac","2","-i","pipe:0","-c:a","pcm_f32le",str(dst)],input=data.astype("<f4").tobytes(),capture_output=True,check=True,timeout=180)
+
+def _bounds(original,a,b,sr):
+    lo=max(0,round(a*sr));hi=min(len(original),round(b*sr))
+    if hi<=lo:raise ValueError("Seleção vazia.")
+    return lo,hi
+
+def _fade_delta(delta,sr):
+    import numpy as np
+    n=min(round(.012*sr),len(delta)//2)
+    if n:
+        ramp=np.linspace(0,1,n,dtype=np.float32)[:,None]
+        delta[:n]*=ramp;delta[-n:]*=ramp[::-1]
+    return delta
+
+def efeito_regiao(ff,src,dst,a,b,op,value,stem=None,sr=44100):
+    import numpy as np
+    original=_pcm(ff,src,sr);lo,hi=_bounds(original,a,b,sr)
+    target=_pcm(ff,stem,sr) if stem else original
+    if len(target)<hi:raise ValueError("Pista não cobre a seleção.")
+    region=target[lo:hi].copy()
+    if op=="export":
+        _write_pcm(ff,dst,region,sr);return
+    if op=="normalize":
+        value=float(value)
+        if not math.isfinite(value) or not -18<=value<=-1:raise ValueError("Pico inválido.")
+        peak=float(np.max(np.abs(region)));changed=region*(10**(value/20)/peak) if peak else region
+    else:
+        af=_effect_filter(op,value,len(region)/sr)
+        proc=subprocess.run([ff,"-nostdin","-v","error","-f","f32le","-ar",str(sr),"-ac","2","-i","pipe:0","-af",af,"-f","f32le","pipe:1"],input=region.astype("<f4").tobytes(),capture_output=True,check=True,timeout=180)
+        changed=np.frombuffer(proc.stdout,dtype="<f4").reshape(-1,2)
+        # Some filters buffer or truncate frames; preserve duration exactly.
+        if len(changed)<len(region):
+            changed=np.concatenate((changed,region[len(changed):]),axis=0)
+        changed=changed[:len(region)]
+    result=original.copy()
+    result[lo:hi]+=_fade_delta((changed-region).copy(),sr)
+    if not np.isfinite(result).all():raise ValueError("Efeito produziu amostras inválidas.")
+    _write_pcm(ff,dst,result,sr)
+
+def substituir_pista(ff,src,stem,candidate,dst,a,b,sr=44100):
+    # Preserve original mix and change only the estimated stem by its delta.
+    import numpy as np
+    original=_pcm(ff,src,sr);old=_pcm(ff,stem,sr);new=_pcm(ff,candidate,sr)
+    lo,hi=_bounds(original,a,b,sr);n=hi-lo;tolerance=round(.15*sr)
+    if len(old)<hi:raise ValueError("Pista original incompleta.")
+    if abs(len(new)-len(original))<=tolerance:region=new[lo:hi]
+    elif abs(len(new)-n)<=tolerance:region=new[:n]
+    else:raise ValueError("Pista regenerada com duração incompatível.")
+    if len(region)<n:region=np.concatenate((region,old[lo+len(region):hi]),axis=0)
+    result=original.copy();result[lo:hi]+=_fade_delta((region-old[lo:hi]).copy(),sr)
+    _write_pcm(ff,dst,result,sr)
+
+def registrar(app, resolver, out, ffmpeg, separar, repaint, biblioteca, transcrever=None):
     from flask import request,jsonify
     lock=threading.Lock()
     cache={}
@@ -73,6 +153,35 @@ def registrar(app, resolver, out, ffmpeg, separar, repaint, biblioteca):
         if not p or not os.path.isfile(p):
             raise ValueError("Áudio não encontrado.")
         return p
+    def pista_validada(src,url):
+        if not url:return None,None
+        st=os.stat(src);key=(src,st.st_size,st.st_mtime_ns)
+        match=next((f for f in cache.get(key,{}).get("faixas",[]) if f["url"]==url),None)
+        if not match:raise ValueError("Reanalise a música para selecionar uma pista válida.")
+        path=resolver(url)
+        if not path or not os.path.isfile(path):raise ValueError("Pista não encontrada.")
+        return match["nome"],path
+
+    @app.post("/api/editor_musical/efeito", endpoint="editor_musical_efeito")
+    def efeito():
+        d=request.get_json(silent=True) or {}
+        dst=None
+        try:
+            src=fonte(d);ff=ffmpeg();a,b=intervalo(d,duracao(ff,src))
+            label,stem=pista_validada(src,d.get("faixa"))
+            op=str(d.get("op") or "")
+            name=("trecho_" if op=="export" else "edicao_")+uuid.uuid4().hex+".wav";dst=Path(out)/name
+            efeito_regiao(ff,src,dst,a,b,op,d.get("valor",0),stem)
+            url="/gerados/"+name
+            biblioteca("Edição: "+op+" · "+(label or "mix"),url,tags=["edicao",op],tipo="camada" if op=="export" else "musica")
+            return jsonify(url=url,urls=[url],aviso="Saída em WAV float; picos acima de 0 dBFS podem exigir redução de ganho." if op in ("gain","eq_low","eq_high","normalize") else "")
+        except (ValueError,TypeError) as e:
+            if dst:dst.unlink(missing_ok=True)
+            return jsonify(erro=str(e)),400
+        except Exception as e:
+            if dst:dst.unlink(missing_ok=True)
+            return jsonify(erro=str(e)[:500]),500
+
     @app.post("/api/editor_musical/analisar", endpoint="editor_musical_analisar")
     def analisar():
         d=request.get_json(silent=True) or {}
@@ -91,12 +200,15 @@ def registrar(app, resolver, out, ffmpeg, separar, repaint, biblioteca):
             lyrics=[];notice=""
             if vocal:
                 try:
-                    from faster_whisper import WhisperModel
-                    if whisper[0] is None:whisper[0]=WhisperModel("small",device="cpu",compute_type="int8")
-                    segs,info=whisper[0].transcribe(vocal,beam_size=3,vad_filter=True,word_timestamps=True)
-                    for s in segs:
-                        if s.text.strip() and s.no_speech_prob<.6:
-                            lyrics.append({"start":float(s.start),"end":float(s.end),"text":s.text.strip()})
+                    if transcrever is not None:
+                        lyrics=transcrever(vocal)
+                    else:
+                        from faster_whisper import WhisperModel
+                        if whisper[0] is None:whisper[0]=WhisperModel("small",device="cpu",compute_type="int8")
+                        segs,info=whisper[0].transcribe(vocal,beam_size=3,vad_filter=True,word_timestamps=True)
+                        for s in segs:
+                            if s.text.strip() and s.no_speech_prob<.6:
+                                lyrics.append({"start":float(s.start),"end":float(s.end),"text":s.text.strip()})
                 except Exception as e:notice="Falha no reconhecimento vocal: "+str(e)[:300]
             else:notice="Sem faixa vocal separada."
             result={"faixas":tracks,"letra":lyrics,"aviso":notice}
@@ -113,7 +225,10 @@ def registrar(app, resolver, out, ffmpeg, separar, repaint, biblioteca):
             instr=str(d.get("instrucao") or "").strip();text=str(d.get("letra") or "").strip()
             if not instr and not text:raise ValueError("Informe uma instrução ou letra.")
             if len(instr)>3000 or len(text)>10000:raise ValueError("Instrução ou letra muito longa.")
-            prompt=", ".join(v for v in [str(d.get("estilo") or ""),instr] if v)
+            target,stem=pista_validada(src,d.get("faixa"))
+            alvo=str(d.get("alvo") or "mix")
+            hint="preserve original melody, tempo and arrangement; requested change in "+alvo
+            prompt=", ".join(v for v in [str(d.get("estilo") or ""),hint,instr] if v)
             resp=app.make_response(repaint({"url":d["url"],"inicio":a,"fim":b,"estilo":prompt,"letra":text,"versoes":2}))
             if resp.status_code>=400:return resp
             result=resp.get_json() or {}
@@ -124,14 +239,21 @@ def registrar(app, resolver, out, ffmpeg, separar, repaint, biblioteca):
                 if not p:continue
                 name="regiao_"+uuid.uuid4().hex+".wav";dst=Path(out)/name
                 try:
-                    colar_regiao(ffmpeg(),src,p,dst,a,b)
+                    if stem:
+                        separated=separar(u)
+                        item=next((f for f in separated.get("faixas",[]) if f["nome"]==target),None)
+                        if not item:raise ValueError("Não foi possível isolar a pista da versão IA.")
+                        candidate=resolver(item["url"])
+                        if not candidate:raise ValueError("Pista gerada ausente.")
+                        substituir_pista(ffmpeg(),src,stem,candidate,dst,a,b)
+                    else:colar_regiao(ffmpeg(),src,p,dst,a,b)
                     url="/gerados/"+name
                     biblioteca("Trecho recriado",url,tags=["musica","repaint","regiao"],tipo="musica")
                     final.append(url)
                 except Exception as exc:
                     dst.unlink(missing_ok=True);errors.append(str(exc)[:200])
             if not final:return jsonify(erro="Nenhuma versão compatível com a região. "+"; ".join(errors)),502
-            return jsonify(url=final[0],urls=final,aviso="; ".join(errors))
+            return jsonify(url=final[0],urls=final,aviso="; ".join((["Pista estimada por separação; pode haver vazamento de outros instrumentos."] if stem else [])+errors))
         except (ValueError,TypeError) as e:return jsonify(erro=str(e)),400
         except Exception as e:return jsonify(erro=str(e)[:500]),500
     @app.post("/api/editor_musical/ganho", endpoint="editor_musical_ganho")
