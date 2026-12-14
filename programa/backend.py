@@ -1020,8 +1020,9 @@ def subir():
     try:
         wav = MV.normalizar(bruto, log=print)
         ff = MV._ffmpeg()
-        subprocess.run([ff, "-y", "-i", wav, "-codec:a", "libmp3lame", "-q:a", "2", destino],
-                       capture_output=True)
+        subprocess.run([ff, "-nostdin", "-y", "-i", wav, "-codec:a", "libmp3lame", "-q:a", "2", destino],
+                       capture_output=True, check=True, timeout=300)
+        if not os.path.isfile(destino) or os.path.getsize(destino)<100:raise RuntimeError("Conversão não produziu áudio.")
     except Exception as e:
         return jsonify({"erro": "Nao consegui ler esse arquivo: {}".format(e)}), 400
     url = "/gerados/" + nome

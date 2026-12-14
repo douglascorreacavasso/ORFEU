@@ -286,13 +286,13 @@ html[data-tema="neon"] .field{background:#08192acc;border-color:#345b82}
 .oe-main,.oe-inspector{min-width:0;display:grid;gap:10px}
 .oe-inspector{padding:13px;border:1px solid var(--line2);border-radius:12px;background:linear-gradient(145deg,#142d47b0,#0a1a2b90)}
 html[data-tema="suave"] .oe-inspector{background:var(--panel2)}
-.oe-section{border-top:1px solid var(--line2);padding-top:10px;display:grid;gap:7px}
+.oe-section{border-top:1px solid var(--line2);padding-top:7px;display:grid;gap:5px}
 .oe-section h3{font-size:12px;color:var(--cyan);letter-spacing:.4px;text-transform:uppercase}
 .oe-selection{padding:8px 10px;border:1px solid var(--line2);border-radius:8px;background:var(--bg2)}
-.oe-inspector textarea{width:100%;min-height:66px;font-size:13px}
-.oe-inspector #oe-lyrics{min-height:70px}
-.oe-toolgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
-.oe-toolgrid .btn{white-space:normal;font-size:11px;padding:7px 4px;line-height:1.25;min-height:34px}
+.oe-inspector textarea{width:100%;min-height:54px;font-size:13px}
+.oe-inspector #oe-lyrics{min-height:52px}
+.oe-toolgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+.oe-toolgrid .btn{white-space:normal;font-size:11px;padding:5px 3px;line-height:1.2;min-height:31px}
 .oe-toolgrid .btn[aria-pressed="true"]{background:#1c5e9a80;border-color:var(--cyan);color:var(--ink)}
 .oe-toolgrid .btn:disabled{opacity:.42}
 .orf-row{grid-template-columns:150px minmax(260px,1fr);min-height:52px}
@@ -675,7 +675,7 @@ SCREENS.mixer={ icon:'🎚', nome:'Estúdio',
     <div class="panel"><div class="panel-t">🎵 Música</div>
       <div style="padding:13px" class="stack">
         <div class="row" style="gap:8px;flex-wrap:wrap"><select class="field" id="st-musica" style="min-width:260px;flex:1"></select>
-          <button class="btn pri sm" id="st-separar">🎚 Separar em faixas</button>
+          <button class="btn pri sm" id="st-separar">🎚 Separar em faixas</button><button class="btn sm" id="st-editor">✂ Editar intervalos / letra</button>
 </div>
         <div class="lbl" id="st-status">Escolha uma música da Biblioteca. A separação leva de 10 s a 1 min.</div></div></div>
     <div class="panel"><div class="panel-t">Faixas
@@ -706,6 +706,7 @@ SCREENS.mixer={ icon:'🎚', nome:'Estúdio',
    $('#st-play').onclick=()=>{ if(ctx.state==='suspended')ctx.resume(); if(tocando){ desloc+=ctx.currentTime-inicio; parar(); } else tocarDe(desloc); };
    $('#st-stop').onclick=()=>{ parar(); desloc=0; $('#st-pos').value=0; $('#st-tempo').textContent=fmt(0)+' / '+fmt(dur); };
    $('#st-pos').oninput=e=>{ const t=dur*e.target.value/1000; if(tocando) tocarDe(t); else { desloc=t; $('#st-tempo').textContent=fmt(t)+' / '+fmt(dur);} };
+   $('#st-editor').onclick=()=>{parar();const sel=$('#st-musica');abrirEditorAudio({url:sel.value,nome:sel.selectedOptions[0]?.textContent})};
    $('#st-separar').onclick=async()=>{ const url=$('#st-musica').value; if(!url){toast('Escolha uma música','err');return;}
      parar(); $('#st-separar').disabled=true; $('#st-status').textContent='⏳ Separando as faixas...';
      try{ const r=await API.post('/api/extrair_url',{url}); if(r.erro) throw new Error(r.erro);
@@ -747,7 +748,7 @@ SCREENS.lab={ icon:'🧪', nome:'Laboratório',
   <div class="stack">
     <div class="panel"><div class="panel-t">Áudio no laboratório
       <button class="btn sm" id="lab-play" style="margin-left:auto" disabled>▶ Tocar</button>
-      <button class="btn sm" id="lab-lib">📚 Da Biblioteca</button>
+      <button class="btn sm" id="lab-editor" disabled>✂ Editor de intervalos</button><button class="btn sm" id="lab-lib">📚 Da Biblioteca</button>
       <button class="btn sm" id="lab-importar">⬇ Importar</button></div>
       <div style="padding:13px">
         <input type="file" id="lab-file" accept="audio/*,video/*,.mp3,.wav,.m4a,.ogg,.flac,.mp4,.mov,.webm,.mkv" style="display:none">
@@ -756,9 +757,9 @@ SCREENS.lab={ icon:'🧪', nome:'Laboratório',
       </div></div>
     <div class="panel"><div class="panel-t">Efeitos rápidos <span class="lbl" style="margin-left:auto;font-weight:400">marque e clique ✨ Processar</span></div><div style="padding:13px"><div class="wrap" id="lab-fx"></div></div></div>
     <div class="g2">
-      <div class="panel"><div class="panel-t">EQ visual · 6 bandas</div><div style="padding:13px">${eqStage(6,130)}
+      <div class="panel"><div class="panel-t">EQ visual · 6 bandas (prévia didática)</div><div style="padding:13px">${eqStage(6,130)}
         <div class="gauto" style="margin-top:10px">${['80','220','1.2k','3.5k','6k','12k'].map(f=>`<div style="text-align:center"><div class="lbl">${f}Hz</div><div class="val" style="font-size:10px" data-eqband>0.0dB</div></div>`).join('')}</div></div></div>
-      <div class="panel"><div class="panel-t">Espectro & dinâmica <span class="row" style="margin-left:auto;gap:6px" id="lab-comp-on">${sw('Compressor ligado',false)}</span></div><div style="padding:13px">${spectrum(44)}
+      <div class="panel"><div class="panel-t">Espectro & dinâmica (prévia didática) <span class="row" style="margin-left:auto;gap:6px" id="lab-comp-on">${sw('Compressor ligado',false)}</span></div><div style="padding:13px">${spectrum(44)}
         <div class="lbl" id="lab-comp-txt" style="margin-top:6px">Compressor: limiar −24 dB · razão 4:1 · ataque 10 ms · soltura 150 ms</div>
         <div style="height:12px"></div>${hslider('Threshold',60)}<div style="height:8px"></div>${hslider('Ratio',40)}<div style="height:8px"></div>${hslider('Attack',30)}<div style="height:8px"></div>${hslider('Release',50)}
         <div class="g3" style="margin-top:12px">${['Makeup','Knee','Mix'].map(l=>`<div style="text-align:center">${knob(l,50,'%',40)}</div>`).join('')}</div></div></div>
@@ -774,7 +775,7 @@ SCREENS.lab={ icon:'🧪', nome:'Laboratório',
       </div></div>
     <div class="panel"><div class="panel-t">✂ Edição cirúrgica com IA (ACE-Step) <span class="lbl" style="margin-left:auto;font-weight:400">precisa do motor de música ligado</span></div>
       <div style="padding:13px" class="g2">
-        <div class="stack"><div class="lbl">TROCAR SÓ UM TRECHO — o resto da música fica idêntico</div>
+        <div class="stack"><div class="lbl">TROCAR SÓ UM TRECHO — para preservação PCM fora da região, use o Editor de intervalos</div>
           <div class="wrap"><input class="field" id="lab-rp-ini" type="number" min="0" step="0.5" value="10" style="max-width:90px" title="início em segundos"><span class="lbl">até</span><input class="field" id="lab-rp-fim" type="number" min="0" step="0.5" value="20" style="max-width:90px" title="fim em segundos"><span class="lbl">segundos</span></div>
           <input class="field" id="lab-rp-estilo" placeholder="O que entra no trecho (ex.: solo de saxofone, sem voz)">
           <textarea class="field" id="lab-rp-letra" rows="2" placeholder="Letra nova do trecho (opcional; vazio = instrumental)"></textarea>
@@ -808,7 +809,7 @@ SCREENS.lab={ icon:'🧪', nome:'Laboratório',
      }catch(e){ clearInterval(iv); falha(e); } },1200); }); }
 
    function carregou(url,nome){ labUrl=url; labNome=nome||'áudio';
-     $('#lab-play').disabled=false;
+     $('#lab-play').disabled=false;$('#lab-editor').disabled=false;
      const c=$('#lab-carregado'); c.classList.remove('hidden');
      c.innerHTML=`<div class="ins"><span class="dot"></span><span class="nm">${labNome} <span class="lbl">— carregado no laboratório</span></span></div>`;
      $('#lab-drop').classList.add('hidden');
@@ -837,6 +838,7 @@ SCREENS.lab={ icon:'🧪', nome:'Laboratório',
      }catch(e){ toast('Erro: '+e.message,'err'); }
    };
    // TOCAR o áudio carregado
+   $('#lab-editor').onclick=()=>abrirEditorAudio({url:labUrl,nome:labNome});
    $('#lab-play').onclick=()=>{ if(labUrl)tocar(labUrl,labNome); else toast('Importe um áudio primeiro','err'); };
 
    // EDIÇÃO CIRÚRGICA (10/11/2026): /api/musica_trecho (repaint) e /api/musica_cover
@@ -1092,33 +1094,22 @@ SCREENS.voz={ icon:'🎤', nome:'Voz',
 };
 
 /* ---------- 6 · VÍDEO (V2: duas trilhas real/espectro + clone boca + cores + formatos) ---------- */
-SCREENS.video={ icon:'🎬', nome:'Vídeo',
- render(){ return `
-  <div class="screen-head"><h1>Vídeo</h1><span class="subtitle">Videoclipe — pessoa cantando (clone) ou visual gerado</span></div>
-  <div class="stack">
-    <div class="wrap" id="vid-modo"><div class="chip active" data-chip>🔬 Pessoa cantando</div><div class="chip" data-chip>Visual (onda/espectro)</div></div>
-    <div class="g2">
-      <div class="panel"><div class="panel-t">Fonte</div><div style="padding:13px" id="vid-fonte">
-        <div class="addcard" data-add-ref style="min-height:80px">＋ vídeo da pessoa (o clone aprende a boca) 🔬</div></div></div>
-      <div class="panel"><div class="panel-t">Prévia</div><div style="padding:13px">
-        <div class="vidprev" data-vprev><div class="person">🧑‍🎤</div><div class="wv">${R(34,()=>`<i style="height:${rnd(10,80)}%"></i>`)}</div><div class="cap" id="vid-cap">boca sincronizada com a música 🔬</div></div></div></div>
-    </div>
-    <div class="panel"><div class="panel-t">Estilo do visual (quando "Visual")</div><div style="padding:13px">${chips(['Onda RGB','Waveform','Barras','Espectro','Imagem'])}</div></div>
-    <div class="panel"><div class="panel-t">Camadas</div><div style="padding:13px" class="stack">
-      ${['Vídeo/pessoa','Forma de onda','Legenda','Logo'].map(l=>`<div class="row" style="justify-content:space-between;gap:10px"><span style="font-size:12px;min-width:100px">${l}</span><input class="hslider" type="range" value="${rnd(50,100)}"><div class="sw on" data-sw></div></div>`).join('')}
-    </div></div>
-    <div class="panel"><div class="panel-t">Legenda</div><div style="padding:13px"><input class="field" id="vid-legenda" placeholder="ORFEU · sua legenda"></div></div>
-    <div class="panel"><div class="panel-t">Cor da onda · ${CORES.length} cores</div><div style="padding:13px">${colorWheel()}</div></div>
-    <div class="panel"><div class="panel-t">Formato</div><div style="padding:13px">${chips(FORMATOS)}</div></div>
-    <button class="btn pri" id="vid-gerar">🎬 Gerar clipe</button>
-  </div>`; },
- init(){
-   initChips($('#vid-modo'),(chip)=>{ const real=chip.textContent.includes('Pessoa'); $('#vid-cap').textContent=real?'boca sincronizada com a música 🔬':'visual gerado do áudio'; const p=$('[data-vprev] .person'); if(p)p.style.display=real?'flex':'none'; });
-   $('[data-add-ref]').onclick=()=>popupReferencia(()=>toast('Vídeo da pessoa carregado (motor de clone: a plugar 🔬)','ok'),true);
-   $$('.colorwheel .c').forEach(c=>c.onclick=()=>{ $$('.colorwheel .c').forEach(x=>x.classList.remove('sel')); c.classList.add('sel'); $$('[data-vprev] .wv i').forEach(i=>i.style.background=c.dataset.color); });
-   $('#vid-gerar').onclick=()=>gerarVideo();
- }
-};
+SCREENS.video={icon:'🎬',nome:'Vídeo',
+render(){return `<div class="screen-head"><h1>Vídeo</h1><span class="subtitle">Videoclipe e letra sincronizada · renderização local</span></div>
+<div class="g2"><div class="stack"><div class="panel"><div class="panel-t">1 · Áudio de origem</div><div class="stack" style="padding:14px"><select class="field" id="vid-source"><option value="">Escolha na Biblioteca</option></select><button class="btn" id="vid-import">＋ Importar áudio ou vídeo</button><input type="file" id="vid-file" accept="audio/*,video/*" hidden><div id="vid-source-info" class="lbl">Nenhuma fonte selecionada</div><audio id="vid-audio" controls style="width:100%"></audio><button class="btn sm" id="vid-edit">✂ Editor de áudio</button></div></div>
+<div class="panel"><div class="panel-t">2 · Visual e formato</div><div class="stack" style="padding:14px"><label>Estilo<select class="field" id="vid-style" style="width:100%"><option value="onda_rgb">Onda neon</option><option value="waveform">Forma de onda</option><option value="barras">Barras de espectro</option><option value="imagem">Capa estática</option><option value="imagem_onda">Capa + onda</option><option value="letra">Karaokê / letra</option></select></label><label>Formato<select class="field" id="vid-format" style="width:100%"><option>16:9</option><option>9:16</option><option>1:1</option></select></label><label>Cor<select class="field" id="vid-color" style="width:100%"><option value="azul_neon">Azul neon</option><option value="ciano">Ciano</option><option value="roxo">Roxo</option><option value="verde">Verde</option><option value="dourado">Dourado</option><option value="branco">Branco</option></select></label><label>Legenda<input class="field" id="vid-legenda" style="width:100%" placeholder="Título ou legenda"></label><label>Capa opcional (URL de arquivo gerado)<input class="field" id="vid-cover" style="width:100%" placeholder="/gerados/capa_...jpg"></label><label>Letra para karaokê<textarea class="field" id="vid-lyrics" style="width:100%" placeholder="Letra da música"></textarea></label><button class="btn pri" id="vid-gerar">🎬 Renderizar vídeo</button><div class="lbl" id="vid-status">Clone de boca: experimental, não disponível nesta bancada.</div></div></div></div>
+<div class="panel"><div class="panel-t">3 · Prévia do vídeo renderizado</div><div style="padding:14px" class="stack"><video id="vid-result" controls style="width:100%;background:#050b15;min-height:160px" hidden></video><div id="vid-empty" class="empty">O MP4 real aparece aqui após a renderização.</div><a id="vid-download" class="btn" download hidden>⬇ Baixar MP4</a></div></div></div>`;},
+async init(){const q=id=>document.getElementById(id);let source=null,items=[],timer=null;const status=t=>q('vid-status').textContent=t;
+function setSource(item){if(!item?.url)return;source=item;q('vid-source-info').textContent=item.nome||item.url;q('vid-audio').src=item.url;q('vid-lyrics').value=item.letra||'';q('vid-cover').value=item.capa||'';let opt=[...q('vid-source').options].find(o=>o.value===item.url);if(!opt){opt=document.createElement('option');opt.value=item.url;opt.textContent=item.nome||item.url;q('vid-source').append(opt)}q('vid-source').value=item.url;}
+window.ORFEU_VIDEO_SOURCE=setSource;
+q('vid-source').onchange=()=>{const item=items.find(i=>i.url===q('vid-source').value);if(item)setSource(item);else if(!q('vid-source').value){source=null;q('vid-audio').removeAttribute('src');q('vid-source-info').textContent='Nenhuma fonte selecionada'}};
+q('vid-edit').onclick=()=>abrirEditorAudio(source);
+q('vid-import').onclick=()=>q('vid-file').click();q('vid-file').onchange=async()=>{const f=q('vid-file').files[0];if(!f)return;const fd=new FormData();fd.append('arquivo',f);try{const resp=await fetch('/api/subir',{method:'POST',body:fd}),r=await resp.json();if(!resp.ok||!r.url)throw Error(r.erro||'Importação falhou');setSource(r);status('Fonte importada.')}catch(e){status(e.message)}};
+q('vid-gerar').onclick=async()=>{if(!source){status('Selecione um áudio.');return}const style=q('vid-style').value,cover=q('vid-cover').value.trim(),lyrics=q('vid-lyrics').value.trim();if(style==='letra'&&!lyrics){status('Informe a letra.');return}if(['imagem','imagem_onda'].includes(style)&&!cover){status('Informe a capa existente.');return}
+q('vid-gerar').disabled=true;status('Enviando ao renderizador…');
+try{const r=await API.post(style==='letra'?'/api/video_letra':'/api/video',{url:source.url,estilo:style,formato:q('vid-format').value,cor:q('vid-color').value,texto:q('vid-legenda').value,letra:lyrics,imagem:cover,capa:cover});if(!r.job)throw Error('Fila não devolveu identificador.');let polling=false;timer=setInterval(async()=>{if(polling)return;polling=true;try{const s=await API.get('/api/fila/status?id='+r.job);status(s.estado+' · '+(s.progresso||0)+'% · '+(s.mensagem||''));if(s.estado==='ok'||s.estado==='erro'||s.estado==='cancelado'){clearInterval(timer);q('vid-gerar').disabled=false;if(s.estado==='ok'&&s.resultado?.url){q('vid-result').src=s.resultado.url;q('vid-result').hidden=false;q('vid-empty').hidden=true;q('vid-download').href=s.resultado.url;q('vid-download').hidden=false;status('MP4 pronto.')}else status(s.erro||s.mensagem||'Renderização não concluída.')}}catch(e){clearInterval(timer);q('vid-gerar').disabled=false;status(e.message)}finally{polling=false}},1200)}catch(e){status(e.message);q('vid-gerar').disabled=false}};
+try{const r=await API.get('/api/biblioteca');items=(r.sons||[]).filter(i=>i.tipo!=='video');for(const item of items){if([...q('vid-source').options].some(o=>o.value===item.url))continue;const opt=document.createElement('option');opt.value=item.url;opt.textContent=item.nome||item.url;q('vid-source').append(opt)}}catch(e){status('Biblioteca indisponível: '+e.message)}
+}};
 
 /* ---------- 7 · BIBLIOTECA (V1: grade expande + play/pause + dados + base + baixar) ---------- */
 SCREENS.biblioteca={ icon:'📚', nome:'Biblioteca',
@@ -1433,6 +1424,7 @@ function popupReferencia(cb,soAmostra){
     okBtn.disabled=false;
   }
   // clicar abre o seletor do PC de verdade
+  window.ORFEU_CLONE_SOURCE=({url,nome})=>{if(!url)return;fonteUrl=url;trechosGuardados=[];faixasDetectadas=[];info.classList.remove('hidden');info.textContent='Fonte da Biblioteca: '+nome;separarFaixas(2)};
   drop.onclick=()=>fileInput.click();
   fileInput.onchange=()=>pegarArquivo(fileInput.files[0]);
   // arrastar-e-soltar dentro da área (previne o navegador abrir o arquivo)
@@ -1827,7 +1819,7 @@ async function montarPlano(){
   try{
     const r=await API.post('/api/brain',{pedido});
     const etapas=r.etapas||[];
-    box.innerHTML=etapas.length? etapas.map((e,i)=>`<div class="row" style="gap:8px;margin-bottom:6px"><span class="dot" style="width:7px;height:7px;border-radius:50%;background:var(--cyan)"></span><span style="font-size:12px">${i+1}. ${e.motor} → ${e.acao}</span></div>`).join('')+`<button class="btn pri sm" style="margin-top:8px" onclick="__ORFEU.toast('Plano enviado pra execução','ok')">▶ Executar plano</button>`
+    box.innerHTML=etapas.length? etapas.map((e,i)=>`<div class="row" style="gap:8px;margin-bottom:6px"><span class="dot" style="width:7px;height:7px;border-radius:50%;background:var(--cyan)"></span><span style="font-size:12px">${i+1}. ${e.motor} → ${e.acao}</span></div>`).join('')+`<div class="lbl" style="margin-top:8px">Plano sugerido; para executar, configure os passos no editor de nós desta bancada.</div>`
       : `<div class="lbl">${r.explicacao||'Sem plano'}</div>`;
     if(r.em_aberto&&r.em_aberto.length) box.appendChild(el(`<div class="lbl" style="margin-top:8px;color:var(--amber)">Assumi: ${r.em_aberto.join(' ')}</div>`));
   }catch(e){ box.innerHTML=`<div class="lbl" style="color:var(--red);text-align:center;padding:10px">${e.message}</div>`; }
@@ -1920,7 +1912,7 @@ function abrirDetalheLib(item){
         <button class="btn sm" id="lib-aprender" title="analisa tudo e mostra o que aprendeu pra você marcar 👍/👎">🧠 Aprender deste áudio</button>
         <button class="btn sm" id="lib-aprender-camadas" title="separa voz/bateria/baixo... e aprende de cada camada (Demucs, ~1 min)">🧩 Por camadas</button>
         <span class="spacer"></span>
-        <button class="btn sm" id="lib-base">📝 Usar de base</button>
+        <button class="btn sm" id="lib-edit">✂ Editar áudio</button><button class="btn sm" id="lib-clone">🧬 Clonar a partir deste áudio</button><button class="btn sm" id="lib-base">📝 Usar de base</button>
         <button class="btn sm" id="lib-video">🎬 Vídeo</button>
         <button class="btn pri sm" id="lib-baixar">⬇ Baixar</button>
       </div>
@@ -1943,8 +1935,10 @@ function abrirDetalheLib(item){
     barraDownload(bar,url,nome);
     bar.scrollIntoView({behavior:'smooth',block:'nearest'});
   };
-  $('#lib-base').onclick=()=>{ irPara('compositor'); toast('Abrindo compositor com este som de base'); };
-  $('#lib-video').onclick=()=>{ irPara('video'); toast('Abrindo gerador de vídeo'); };
+  $('#lib-edit').onclick=()=>abrirEditorAudio(item);
+  $('#lib-clone').onclick=()=>{irPara('clonagem');window.ORFEU_CLONE_SOURCE?.({url,nome});};
+  $('#lib-base').onclick=()=>referenciaCompositor(item);
+  $('#lib-video').onclick=()=>{irPara('video');window.ORFEU_VIDEO_SOURCE?.({url,nome,letra:item.letra||''})};
   $('#lib-dna').onclick=async()=>{ if(!url){toast('Sem arquivo');return;} toast('Calculando DNA...');
     try{ const r=await API.post('/api/dna_sonoro',{url}); mostrarDNA(r); }catch(e){ toast('Erro: '+e.message,'err'); } };
   async function rodarAprender(camadas){ if(!url){toast('Sem arquivo');return;}
@@ -2260,6 +2254,7 @@ Object.assign(SCREENS, window.ORFEU_EXTRAS || {});
 SCREENS.clonagem={icon:'🧬',nome:'Clonagem'};
 const ORDEM=['inicio','treino','compositor','voz','clonagem','dj','beatbox','mixer'].concat(window.BANCADA_CODIGO?['codigo']:[]).concat(['lab','video','biblioteca','motores','orquestrador']);
 function irPara(id){
+  if(id!=='compositor')window.ORFEditor?.stop();
   if(!SCREENS[id] && id!=='clonagem')return;
   const navId=id;
   const codMesa=window.BANCADA_CODIGO && ['dj','beatbox'].includes(id);
@@ -2289,6 +2284,8 @@ function irPara(id){
   window.telaAtualOrfeu=id; if(window.TOUR_ORFEU) window.TOUR_ORFEU.primeiraVez(id);   // 01/12: passo a passo em balões
 }
 window.irPara=irPara;
+function abrirEditorAudio(item){if(!item?.url){toast('Selecione um áudio','err');return;}irPara('compositor');window.ORFEditor.open({url:item.url,titulo:item.titulo||item.nome||'Áudio',estilo:item.estilo||'',letra:item.letra||''},true);}
+function referenciaCompositor(item){irPara('compositor');document.querySelector('#cmp-layout')?.classList.remove('editing');document.querySelector('#cmp-editor').hidden=true;window.ORFEditor.stop();window.__cmpRef=item.url;$('#cmp-ref-nome').textContent='🎧 referência: '+(item.nome||item.titulo||'áudio');$('#cmp-add-audio').textContent='✕ Tirar referência';}
 
 function montarNav(){
   $('#nav').innerHTML=ORDEM.map(id=>`<button class="navbtn" data-scr="${id}"><span class="ic">${SCREENS[id].icon}</span> ${SCREENS[id].nome}</button>`).join('');

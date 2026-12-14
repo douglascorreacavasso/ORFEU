@@ -85,6 +85,7 @@ def main():
                 page.wait_for_timeout(300)
                 assert page.locator("#oe-gain-apply").is_visible()
                 page.screenshot(path=str(dest/"16_editor_musical_teste.png"))
+                assert page.locator('#oe-gain-apply').bounding_box()['y']+page.locator('#oe-gain-apply').bounding_box()['height'] <= 1080
                 page.screenshot(path=str(dest/"17_editor_contextual_voz_1920x1080.png"))
                 page.locator(".orf-row[data-track=drums] .orf-label b").click()
                 assert page.locator("#oe-context").inner_text()=="Bateria"
