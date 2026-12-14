@@ -50,3 +50,6 @@ Extração local de ataques por energia e fluxo espectral, com espaçamento mín
 
 ## Ritmo editável e camada fixa
 Edição não destrutiva de ataques (posição/intensidade, inclusão e exclusão), pré-escuta e novo MIDI/WAV. Ritmo pode usar guia fixa, com repetição, execução única ou adaptação dos tempos dos ataques. Melodia e ritmo fixos podem ocupar o mesmo intervalo em camadas distintas; conflitos do mesmo tipo continuam bloqueados, exceto sequência de toda a música. Teste integrado compara prévia e montagem PCM de duas camadas. A guia de ritmo usa percussão sintética neutra, não o timbre da bateria original.
+
+## Timbres de percussão sintetizados
+Editor rítmico permite selecionar clique neutro, bumbo, caixa ou chimbal para a guia inteira, com síntese determinística, exportação MIDI de percussão correspondente (37/36/38/42), persistência por versão e manutenção do timbre na adaptação temporal. Não são amostras da gravação original nem classificação automática de cada batida. Corrigida variável do payload de pré-escuta; teste visual agora verifica requisição HTTP, intensidade e timbre retornado. Teste de formas de onda verifica diferenças e determinismo.

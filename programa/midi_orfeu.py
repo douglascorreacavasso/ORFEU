@@ -170,17 +170,32 @@ def extrair_pulsos(y,sr):
     return pulses
 
 
-def sintetizar_pulsos(pulsos,duration,sr=44100):
-    """Neutral deterministic percussion: no original samples or pitched melody."""
+PERCUSSAO_MIDI={"click":37,"bumbo":36,"caixa":38,"chimbal":42}
+
+
+def sintetizar_pulsos(pulsos,duration,sr=44100,timbre="click"):
+    """Deterministic synthetic percussion, no original samples."""
+    if timbre not in PERCUSSAO_MIDI:raise ValueError("Timbre percussivo inválido.")
     out=np.zeros((round(duration*sr),2),np.float32)
-    # Same short, broadband click for every onset; velocity is retained.
-    size=max(1,round(.045*sr));t=np.arange(size)/sr
+    lengths={"click":.045,"bumbo":.18,"caixa":.14,"chimbal":.07}
+    size=max(1,round(lengths[timbre]*sr));t=np.arange(size)/sr
     noise=np.random.default_rng(2026).uniform(-1,1,size)
     attack=np.minimum(t/.002,1.)
-    click=(.68*noise+.32*np.sin(2*np.pi*1350*t))*attack*np.exp(-t/.008)
+    if timbre=="bumbo":
+        phase=2*np.pi*(48*t+70*.023*(1-np.exp(-t/.023)))
+        sample=np.sin(phase)*np.exp(-t/.055)
+    elif timbre=="caixa":
+        sample=(.82*noise+.18*np.sin(2*np.pi*185*t))*np.exp(-t/.034)
+    elif timbre=="chimbal":
+        bright=np.diff(noise,prepend=noise[0])*.5
+        sample=bright*np.exp(-t/.014)
+    else:
+        sample=(.68*noise+.32*np.sin(2*np.pi*1350*t))*np.exp(-t/.008)
+    sample=sample*attack*.28
+    # Bound tails when rendering at the end of a selected interval.
     for at,vel in pulsos:
         lo=max(0,round(at*sr));hi=min(len(out),lo+size)
-        if hi>lo:out[lo:hi]+=(click[:hi-lo]*.28*(vel/127))[:,None]
+        if hi>lo:out[lo:hi]+=(sample[:hi-lo]*(vel/127))[:,None]
     return out
 
 

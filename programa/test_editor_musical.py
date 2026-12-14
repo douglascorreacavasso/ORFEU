@@ -355,12 +355,13 @@ class EditorTest(unittest.TestCase):
             self.assertEqual(r.status_code,200,r.json)
             ident=r.json["id"];old=c.post(root+"pulsos_referencia",json={"id":ident}).json["pulsos"]
             edited=[[.1,100],[.6,80]]
-            payload={"id":ident,"pulsos":edited,"destino":"toda","encaixe":"adaptar","ganho_db":-6}
+            payload={"id":ident,"pulsos":edited,"destino":"toda","encaixe":"adaptar","ganho_db":-6,"timbre":"bumbo"}
             preview=c.post(root+"pulsos_referencia",json={**payload,"acao":"preescutar"})
             self.assertEqual(preview.status_code,200,preview.json)
             saved=c.post(root+"pulsos_referencia",json={**payload,"acao":"salvar"})
             self.assertEqual(saved.status_code,200,saved.json)
             self.assertNotEqual(saved.json["id"],ident)
+            self.assertEqual(saved.json["timbre"],"bumbo")
             self.assertEqual(c.post(root+"pulsos_referencia",json={"id":ident}).json["pulsos"],old)
             self.assertEqual(c.post(root+"pulsos_referencia",json={"id":saved.json["id"]}).json["pulsos"],edited)
             self.assertEqual(c.post(root+"pulsos_referencia",json={**payload,"acao":"salvar","pulsos":[[.1,100],[.11,90]]}).status_code,400)
@@ -376,4 +377,18 @@ class EditorTest(unittest.TestCase):
             self.assertEqual(final.status_code,200,final.json)
             np.testing.assert_array_equal(_pcm(ff,resolve(arr.json["url"]),sr),_pcm(ff,resolve(final.json["url"]),sr))
             self.assertEqual(arr.json["guias"],2)
+    def test_timbres_percussivos_distintos_e_deterministicos(self):
+        import numpy as np
+        from midi_orfeu import sintetizar_pulsos,PERCUSSAO_MIDI
+        pulses=[(.1,100),(.5,75)];sr=22050
+        sounds={k:sintetizar_pulsos(pulses,1,sr,k) for k in PERCUSSAO_MIDI}
+        self.assertEqual(set(PERCUSSAO_MIDI.values()),{36,37,38,42})
+        for k,x in sounds.items():
+            self.assertEqual(x.shape,(sr,2));self.assertTrue(np.isfinite(x).all())
+            np.testing.assert_array_equal(x,sintetizar_pulsos(pulses,1,sr,k))
+            self.assertTrue(np.all(x[:round(.1*sr)]==0))
+        for k,x in sounds.items():
+            for l,y in sounds.items():
+                if k!=l:self.assertFalse(np.array_equal(x,y))
+        with self.assertRaises(ValueError):sintetizar_pulsos(pulses,1,sr,"invalido")
 if __name__=="__main__":unittest.main()
