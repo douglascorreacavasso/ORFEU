@@ -475,13 +475,25 @@ def registrar(app, resolver, out, ffmpeg, separar, repaint, biblioteca, transcre
             return jsonify(erro=str(e)[:500]),500
 
     refdir=Path(out)/"editor_referencias"
-    def guia_ritmica(ident,meta):
+    def validar_pulsos(pulses,duration):
+        if not isinstance(pulses,list) or not 1<=len(pulses)<=2000:raise ValueError("Use de 1 a 2000 batidas.")
+        clean=[]
+        for item in pulses:
+            if not isinstance(item,(list,tuple)) or len(item)!=2:raise ValueError("Batida inválida.")
+            a,v=item;a=float(a)
+            if not math.isfinite(a) or not 0<=a<duration or type(v)!=int or not 1<=v<=127:raise ValueError("Posição ou intensidade inválida.")
+            clean.append([a,v])
+        clean.sort()
+        if any(y[0]-x[0]<.045-1e-8 for x,y in zip(clean,clean[1:])):raise ValueError("Batidas devem ficar a pelo menos 45 ms umas das outras.")
+        return clean
+
+    def guia_ritmica(ident,meta,eventos=None):
         from midi_orfeu import extrair_pulsos,sintetizar_pulsos,escrever_midi
-        ff=ffmpeg();mono=_pcm(ff,refdir/meta["audio"],22050).mean(axis=1)
-        pulses=extrair_pulsos(mono,22050)
+        ff=ffmpeg()
+        pulses=extrair_pulsos(_pcm(ff,refdir/meta["audio"],22050).mean(axis=1),22050) if eventos is None else eventos
         if not pulses:raise ValueError("Nenhum ataque rítmico detectado. Selecione outro trecho ou a bateria isolada.")
         duration=meta["duracao"]
-        pulses=[(a,v) for a,v in pulses if a<duration]
+        pulses=validar_pulsos([(a,v) for a,v in pulses if a<duration],duration)
         if not pulses:raise ValueError("Nenhum ataque dentro do recorte.")
         guide=ident+"_ritmo.wav";midi=ident+".mid"
         _write_pcm(ff,refdir/guide,sintetizar_pulsos(pulses,duration,44100),44100)
@@ -522,8 +534,9 @@ def registrar(app, resolver, out, ffmpeg, separar, repaint, biblioteca, transcre
             length=float(length)
             if not math.isfinite(length) or not 0<length<=600:raise ValueError("Duração de destino inválida.")
             bounds=[destino_referencia(x,length,x["duracao"]) for x in plans]
-            whole=[x for x in plans if x["modo"]=="notas" and x["destino"]=="toda"]
-            if len(whole)>1 and any(x["encaixe"]!="repetir" for x in whole):raise ValueError("Sequência de várias guias na música inteira exige encaixe Repetir.")
+            for tipo in ("melodia","ritmo"):
+                whole=[x for x in plans if x["modo"]=="notas" and x["destino"]=="toda" and x["tipo"]==tipo]
+                if len(whole)>1 and any(x["encaixe"]!="repetir" for x in whole):raise ValueError("Sequência de várias guias do mesmo tipo na música inteira exige encaixe Repetir.")
             for x,(a,b) in zip(plans,bounds):
                 if x["encaixe"]=="adaptar" and not .125<=(b-a)/x["duracao"]<=8:raise ValueError("Adaptação fora do limite de 1/8 a 8 vezes a duração do recorte.")
             for i,x in enumerate(plans):
@@ -531,7 +544,7 @@ def registrar(app, resolver, out, ffmpeg, separar, repaint, biblioteca, transcre
                 for k,y in enumerate(plans[:i]):
                     c,e=bounds[k]
                     if a<e and c<b and x["modo"]==y["modo"]:
-                        if x["modo"]=="notas" and x["destino"]==y["destino"]=="toda":continue
+                        if x["modo"]=="notas" and (x["tipo"]!=y["tipo"] or x["destino"]==y["destino"]=="toda"):continue
                         raise ValueError(f"Referências R{k+1} e R{i+1} têm destinos sobrepostos. Ajuste o plano antes de gerar.")
         return plans
 
@@ -569,7 +582,7 @@ def registrar(app, resolver, out, ffmpeg, separar, repaint, biblioteca, transcre
             tipo=d.get("tipo");modo=d.get("modo","inspirar");metodo=d.get("metodo","mono")
             if metodo not in ("mono","poli"):raise ValueError("Método de extração inválido.")
             if tipo not in ("melodia","ritmo","instrumentos","clima") or modo not in ("inspirar","notas"):raise ValueError("Tipo inválido.")
-            if modo=="notas" and tipo!="melodia":raise ValueError("Notas fixas só para melodia.")
+            if modo=="notas" and tipo not in ("melodia","ritmo"):raise ValueError("Guia fixa só para melodia ou ritmo.")
             if tipo=="melodia" and label=="drums":raise ValueError("Bateria não é uma fonte melódica.")
             sr=44100;clip=recortar(ff,stem or src,a,b,sr);ident=uuid.uuid4().hex
             refdir.mkdir(parents=True,exist_ok=True)
@@ -634,6 +647,42 @@ def registrar(app, resolver, out, ffmpeg, separar, repaint, biblioteca, transcre
             for path in created:path.unlink(missing_ok=True)
             return jsonify(erro=str(e)[:500]),500
 
+    @app.post("/api/editor_musical/pulsos_referencia", endpoint="editor_musical_pulsos_referencia")
+    def pulsos_referencia():
+        d=request.get_json(silent=True) or {};created=[]
+        try:
+            from midi_orfeu import sintetizar_pulsos
+            ident=d.get("id");meta=ref_meta(ident)
+            if meta["tipo"]!="ritmo":raise ValueError("Referência sem ritmo.")
+            action=d.get("acao","abrir");duration=meta["duracao"]
+            if action=="abrir":return jsonify(pulsos=validar_pulsos(meta["eventos_pulsos"],duration),duracao=duration)
+            pulses=validar_pulsos(d.get("pulsos"),duration)
+            new=uuid.uuid4().hex;prefix="/gerados/editor_referencias/"
+            if action=="preescutar":
+                name=new+"_ritmo.wav";path=refdir/name;created.append(path)
+                _write_pcm(ffmpeg(),path,sintetizar_pulsos(pulses,duration,44100),44100)
+                return jsonify(url=prefix+name,pulsos=len(pulses))
+            if action!="salvar":raise ValueError("Ação inválida.")
+            created.extend([refdir/(new+"_ritmo.wav"),refdir/(new+".mid"),refdir/(new+".json")])
+            updated=guia_ritmica(new,{**meta,"origem_guia":ident},pulses)
+            atomic_json(refdir/(new+".json"),updated)
+            return jsonify(plan_item({**d,"id":new}))
+        except (ValueError,TypeError,KeyError,FileNotFoundError) as e:
+            for path in created:path.unlink(missing_ok=True)
+            return jsonify(erro=str(e)),400
+        except Exception as e:
+            for path in created:path.unlink(missing_ok=True)
+            return jsonify(erro=str(e)[:500]),500
+
+    def encaixar_referencia(meta,ref,duration,ff,sr):
+        guide=_pcm(ff,refdir/meta["guia"],sr)
+        if meta["tipo"]=="ritmo" and ref["encaixe"]=="adaptar":
+            from midi_orfeu import sintetizar_pulsos
+            ratio=duration/meta["duracao"]
+            if not .125<=ratio<=8:raise ValueError("Adaptação fora do limite de 1/8 a 8 vezes.")
+            return sintetizar_pulsos([(a*ratio,v) for a,v in meta["eventos_pulsos"]],duration,sr)*10**(ref["ganho_db"]/20)
+        return preparar_guia(guide,meta.get("eventos_notas"),meta["duracao"],duration,ref["encaixe"],ref["ganho_db"],sr)
+
     @app.post("/api/editor_musical/preescuta_referencia", endpoint="editor_musical_preescuta_referencia")
     def preescuta_referencia():
         d=request.get_json(silent=True) or {}
@@ -643,7 +692,7 @@ def registrar(app, resolver, out, ffmpeg, separar, repaint, biblioteca, transcre
             duration=float(d.get("duracao"))
             if not math.isfinite(duration) or not .1<=duration<=60:raise ValueError("Pré-escuta entre 0,1 e 60 segundos.")
             ff=ffmpeg();sr=44100
-            data=preparar_guia(_pcm(ff,refdir/meta["guia"],sr),meta.get("eventos_notas"),meta["duracao"],duration,ref["encaixe"],ref["ganho_db"],sr)
+            data=encaixar_referencia(meta,ref,duration,ff,sr)
             name="encaixe_"+uuid.uuid4().hex+".wav"
             _write_pcm(ff,refdir/name,data,sr)
             return jsonify(url="/gerados/editor_referencias/"+name,duracao=duration)
@@ -674,20 +723,20 @@ def registrar(app, resolver, out, ffmpeg, separar, repaint, biblioteca, transcre
         except Exception as e:return jsonify(erro=str(e)[:500]),500
 
     def aplicar_guias_fixas(mix,plans,validated,ff,sr,length):
+        import numpy as np
         fixed=[(m,a,b,ref) for (m,a,b),ref in zip(plans,validated) if m["modo"]=="notas"]
-        whole=[(m,a,b,ref) for m,a,b,ref in fixed if ref["destino"]=="toda"]
-        others=[(m,a,b,ref) for m,a,b,ref in fixed if ref["destino"]!="toda"]
-        def fitted(m,a,b,ref):
-            return preparar_guia(_pcm(ff,refdir/m["guia"],sr),m.get("eventos_notas"),m["duracao"],b-a,ref["encaixe"],ref["ganho_db"],sr)
-        # Whole-song motifs form a sequence rather than competing simultaneous melodies.
-        if whole:
-            import numpy as np
-            if len(whole)==1:guide=fitted(*whole[0])
-            else:guide=np.concatenate([_pcm(ff,refdir/m["guia"],sr)*10**(ref["ganho_db"]/20) for m,_,_,ref in whole],axis=0)
-            mix=camada_guia(mix,guide,0,length,sr)
-        for i,(m,a,b,ref) in enumerate(others):
-            if whole or any(a<bb and aa<b for _,aa,bb,_ in others[:i]):raise ValueError("Destinos de notas fixas sobrepostos. Escolha regiões separadas ou sequência de toda a música.")
-            mix=camada_guia(mix,fitted(m,a,b,ref),a,b,sr)
+        # Separate layers: a melody can coexist with a rhythmic guide.
+        for tipo in ("melodia","ritmo"):
+            group=[x for x in fixed if x[0]["tipo"]==tipo]
+            whole=[x for x in group if x[3]["destino"]=="toda"]
+            others=[x for x in group if x[3]["destino"]!="toda"]
+            if whole:
+                if len(whole)==1:
+                    m,a,b,ref=whole[0];guide=encaixar_referencia(m,ref,b-a,ff,sr)
+                else:guide=np.concatenate([_pcm(ff,refdir/m["guia"],sr)*10**(ref["ganho_db"]/20) for m,_,_,ref in whole],axis=0)
+                mix=camada_guia(mix,guide,0,length,sr)
+            for m,a,b,ref in others:
+                mix=camada_guia(mix,encaixar_referencia(m,ref,b-a,ff,sr),a,b,sr)
         return mix
 
     @app.post("/api/editor_musical/arranjo_referencias", endpoint="editor_musical_arranjo_referencias")
@@ -754,7 +803,7 @@ def registrar(app, resolver, out, ffmpeg, separar, repaint, biblioteca, transcre
             name="musica_referencias_"+uuid.uuid4().hex+".wav";path=Path(out)/name
             _write_pcm(ff,path,mix,sr);url="/gerados/"+name
             biblioteca("Música com referências dirigidas",url,tags=["musica","referencias"],tipo="musica")
-            return jsonify(url=url,urls=[url],aplicadas=len(plans),aviso="Notas fixas são uma camada instrumental sintetizada; IA não garante melodia idêntica.")
+            return jsonify(url=url,urls=[url],aplicadas=len(plans),aviso="Guias fixas são camadas sintetizadas de melodia ou ritmo; IA não garante reprodução idêntica.")
         except (ValueError,TypeError,KeyError,FileNotFoundError) as e:return jsonify(erro=str(e)),400
         except Exception as e:return jsonify(erro=str(e)[:500]),500
         finally:

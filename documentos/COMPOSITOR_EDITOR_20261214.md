@@ -47,3 +47,6 @@ Mapa temporal de todos os destinos e pré-escuta das guias fixas em duração de
 
 ## Referência de ritmo independente
 Extração local de ataques por energia e fluxo espectral, com espaçamento mínimo de 80 ms; síntese de cliques percussivos determinísticos de 45 ms, preservando posições e intensidade relativa. MIDI de percussão no canal 10. Contexto global e repaint usam a guia, não a gravação original. Referências antigas de ritmo são migradas a partir do recorte guardado; silêncio sem ataques é rejeitado. Não é detecção garantida de compassos/BPM, nem clonagem de timbre de bateria. Testes de três ataques sintéticos, silêncio e igualdade PCM do contexto com a guia.
+
+## Ritmo editável e camada fixa
+Edição não destrutiva de ataques (posição/intensidade, inclusão e exclusão), pré-escuta e novo MIDI/WAV. Ritmo pode usar guia fixa, com repetição, execução única ou adaptação dos tempos dos ataques. Melodia e ritmo fixos podem ocupar o mesmo intervalo em camadas distintas; conflitos do mesmo tipo continuam bloqueados, exceto sequência de toda a música. Teste integrado compara prévia e montagem PCM de duas camadas. A guia de ritmo usa percussão sintética neutra, não o timbre da bateria original.

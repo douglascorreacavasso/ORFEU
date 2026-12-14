@@ -335,4 +335,45 @@ class EditorTest(unittest.TestCase):
             guide=_pcm(ff,resolve(ref.json["guia"]),sr);rendered=_pcm(ff,resolve(context.json["url"]),sr)
             np.testing.assert_array_equal(guide,rendered)
             self.assertFalse(np.array_equal(guide,_pcm(ff,resolve(ref.json["url"]),sr)))
+    def test_editar_ritmo_fixo_e_sobrepor_melodia(self):
+        import json
+        import numpy as np
+        from flask import Flask,jsonify
+        from editor_musical import registrar,_write_pcm
+        from midi_orfeu import escrever_midi
+        with tempfile.TemporaryDirectory() as d:
+            base=Path(d);ff=imageio_ffmpeg.get_ffmpeg_exe();sr=44100
+            tone(base/"source.wav",440,seconds=2)
+            _write_pcm(ff,base/"mix.wav",np.zeros((2*sr,2),np.float32),sr)
+            def resolve(u):
+                p=base/u.removeprefix("/gerados/")
+                return str(p) if p.is_file() else ""
+            a=Flask(__name__)
+            registrar(a,resolve,base,lambda:ff,lambda _:{"faixas":[]},lambda _:jsonify(erro="Sem IA"),lambda *a,**k:None)
+            c=a.test_client();root="/api/editor_musical/"
+            r=c.post(root+"referencia",json={"url":"/gerados/source.wav","inicio":0,"fim":1,"tipo":"ritmo","modo":"notas"})
+            self.assertEqual(r.status_code,200,r.json)
+            ident=r.json["id"];old=c.post(root+"pulsos_referencia",json={"id":ident}).json["pulsos"]
+            edited=[[.1,100],[.6,80]]
+            payload={"id":ident,"pulsos":edited,"destino":"toda","encaixe":"adaptar","ganho_db":-6}
+            preview=c.post(root+"pulsos_referencia",json={**payload,"acao":"preescutar"})
+            self.assertEqual(preview.status_code,200,preview.json)
+            saved=c.post(root+"pulsos_referencia",json={**payload,"acao":"salvar"})
+            self.assertEqual(saved.status_code,200,saved.json)
+            self.assertNotEqual(saved.json["id"],ident)
+            self.assertEqual(c.post(root+"pulsos_referencia",json={"id":ident}).json["pulsos"],old)
+            self.assertEqual(c.post(root+"pulsos_referencia",json={"id":saved.json["id"]}).json["pulsos"],edited)
+            self.assertEqual(c.post(root+"pulsos_referencia",json={**payload,"acao":"salvar","pulsos":[[.1,100],[.11,90]]}).status_code,400)
+            rd=base/"editor_referencias";mid="b"*32;notes=[[0,1,69,100,0]]
+            guide=sintetizar_notas(notes,1,sr)
+            _write_pcm(ff,rd/(mid+".wav"),guide,sr);_write_pcm(ff,rd/(mid+"_guia.wav"),guide,sr)
+            escrever_midi(str(rd/(mid+".mid")),notes,120)
+            (rd/(mid+".json")).write_text(json.dumps({"tipo":"melodia","modo":"notas","duracao":1,"pista":"piano","inicio":0,"fim":1,"notas":1,"audio":mid+".wav","guia":mid+"_guia.wav","eventos_notas":notes}))
+            refs=[saved.json,{"id":mid,"destino":"toda"}]
+            arr=c.post(root+"arranjo_referencias",json={"referencias":refs,"duracao":2})
+            self.assertEqual(arr.status_code,200,arr.json)
+            final=c.post(root+"aplicar_referencias",json={"referencias":refs,"url":"/gerados/mix.wav"})
+            self.assertEqual(final.status_code,200,final.json)
+            np.testing.assert_array_equal(_pcm(ff,resolve(arr.json["url"]),sr),_pcm(ff,resolve(final.json["url"]),sr))
+            self.assertEqual(arr.json["guias"],2)
 if __name__=="__main__":unittest.main()
