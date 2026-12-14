@@ -245,7 +245,10 @@ def main():
                 page.locator(".ref-plan").last.get_by_text("Editar ritmo").click()
                 page.wait_for_function("document.querySelectorAll('.rh-hit').length>0")
                 page.locator("#rh-velocity").fill("75");page.locator("#rh-change").click()
-                page.locator("#rh-preview").click()
+                with page.expect_response(lambda r:r.url.endswith("/api/editor_musical/pulsos_referencia") and r.request.method=="POST") as rhythm_preview:
+                    page.locator("#rh-preview").click()
+                assert rhythm_preview.value.ok,rhythm_preview.value.text()
+                assert rhythm_preview.value.request.post_data_json["pulsos"][0][1]==75
                 page.wait_for_function("document.querySelector('#rh-status').textContent.includes('Pré-escuta pronta')")
                 page.screenshot(path=str(dest/"27_editor_ritmico_1920x1080.png"))
                 page.locator("#rh-save").click()
