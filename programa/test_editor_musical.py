@@ -153,4 +153,43 @@ class EditorTest(unittest.TestCase):
             # A different source fingerprint must not recover an old project.
             tone(src,330,seconds=4)
             self.assertEqual(c.post(root+"projeto",json={"url":url,"acao":"abrir"}).json["marcacoes"],[])
+    def test_plano_referencias_recuperado_e_validado_apos_restart(self):
+        from flask import Flask, jsonify
+        from editor_musical import registrar
+        with tempfile.TemporaryDirectory() as d:
+            base=Path(d);src=base/"mix.wav";tone(src,220,seconds=4)
+            def resolve(u):
+                if not isinstance(u,str) or not u.startswith("/gerados/"):return ""
+                p=(base/u[len("/gerados/"):]).resolve()
+                return str(p) if p.is_relative_to(base) and p.is_file() else ""
+            def app():
+                a=Flask(__name__)
+                registrar(a,resolve,base,imageio_ffmpeg.get_ffmpeg_exe,lambda _:{"faixas":[]},
+                          lambda _:jsonify(erro="Sem IA"),lambda *a,**k:None)
+                return a.test_client()
+            root="/api/editor_musical/";c=app()
+            def rec(a,b):
+                res=c.post(root+"referencia",json={"url":"/gerados/mix.wav","inicio":a,"fim":b,"tipo":"ritmo","modo":"inspirar"})
+                self.assertEqual(res.status_code,200,res.json)
+                return res.json
+            x,y=rec(0,1),rec(1,2)
+            refs=[{**x,"destino":"inicio"},{**y,"destino":"final"}]
+            def plan(action,**args):return c.post(root+"plano_referencias",json={"acao":action,**args})
+            self.assertEqual(plan("salvar",referencias=refs,contexto=False).status_code,200)
+            self.assertEqual(plan("validar",referencias=refs,duracao=4).status_code,200)
+            self.assertEqual(plan("validar",referencias=refs,duracao=1).status_code,400)
+            c=app()
+            restored=plan("abrir").json
+            self.assertFalse(restored["contexto"])
+            self.assertEqual([p["id"] for p in restored["referencias"]],[x["id"],y["id"]])
+            updated=[{**y,"destino":"intervalo","de":2,"ate":3},{**x,"destino":"inicio"}]
+            self.assertEqual(plan("salvar",referencias=updated,contexto=True).status_code,200)
+            self.assertEqual(plan("validar",referencias=updated,duracao=4).status_code,200)
+            self.assertEqual(plan("validar",referencias=updated,duracao=2).status_code,400)
+            self.assertEqual(plan("abrir").json["referencias"][0]["id"],y["id"])
+            (base/"editor_referencias"/(x["id"]+".wav")).unlink()
+            result=plan("abrir").json
+            self.assertEqual(len(result["referencias"]),1)
+            self.assertEqual(len(result["avisos"]),1)
+            self.assertEqual(plan("salvar",referencias=updated).status_code,400)
 if __name__=="__main__":unittest.main()

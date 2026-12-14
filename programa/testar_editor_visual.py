@@ -177,7 +177,10 @@ def main():
                 page.wait_for_function("!document.querySelector('#overlay').classList.contains('show')")
                 changed=page.evaluate("window.ORFReferences.plans()")
                 assert changed[0]["id"]==refs[0]["id"] and changed[0]["de"]==3
-                refs=changed
+                page.locator(".ref-plan").first.get_by_title("Descer na sequência").click()
+                page.evaluate("window.ORFReferences.flush()")
+                refs=page.evaluate("window.ORFReferences.plans()")
+                assert refs[1]["id"]==changed[0]["id"]
                 page.evaluate("async ()=>await window.ORFReferences.validate(16)")
                 page.evaluate("document.querySelector('#stage').scrollTop=0")
                 page.screenshot(path=str(dest/"22_referencias_recuperadas_1920x1080.png"))

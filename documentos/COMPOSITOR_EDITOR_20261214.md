@@ -30,3 +30,5 @@ Teste adicional de reinício completo do backend: novo aplicativo Flask recupera
 
 ## Plano de referências persistente
 Rascunho ativo salvo atomicamente em `gerados/editor_projetos/referencias_ativas.json`. Recupera recortes/MIDI, ordem e inspiração global após reabrir. Edição de destino e reordenação reaproveitam o mesmo ID de recorte. Validação prévia verifica arquivos, duração explícita e conflitos entre referências de mesmo modo; validação novamente na duração real antes de repaint. Referências ausentes são sinalizadas. Não é banco de múltiplos projetos nomeados. Teste visual inclui recarregar a página, editar destino e aplicar guias sem nova extração.
+
+Teste adicional com reinício do Flask: persistência e ordem de dois recortes, opção de contexto desligada, edição de destino sem reextração, conflito temporal, destino além da música e recuperação parcial quando um arquivo foi removido. A interface testa também a reordenação.
