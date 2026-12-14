@@ -72,6 +72,10 @@ class Treino:
         self.pause = threading.Event()
         self.worker = None
         self.processor = processor or self.processar
+        self.real_processor = processor is None
+        self.cover = False
+        self.cover_fn = None
+        self.prepare_cover = None
         self.model = None
         self.root = pasta_musicas()
         self.state = {"estado":"parado", "etapa":"", "atual":"", "total":0,
@@ -84,6 +88,10 @@ class Treino:
             self.state["estado"] = "interrompido" if obj.get("ativo") else "parado"
         except FileNotFoundError:
             pass
+        except (ValueError, OSError, TypeError, AttributeError) as exc:
+            # Do not overwrite a damaged checkpoint silently.
+            self.state.update(estado='erro', erro=f'Checkpoint ilegível: {exc}')
+            self.invalid_checkpoint = True
 
     def persist(self, active):
         salvar_atomic(self.path, {"pasta": self.root, "ativo":active, "registros":self.records})
@@ -99,10 +107,23 @@ class Treino:
                     "resultados": [{k:v for k,v in r.items() if k!="texto"} for r in rec[-100:]],
                     "total_historico":len(rec)}
 
-    def iniciar(self, folder, continuous, retry):
+    def iniciar(self, folder, continuous, retry, cover=False):
         with self.lock:
             if self.worker and self.worker.is_alive():
                 raise ValueError("Já há uma bateria em execução.")
+            if getattr(self, "invalid_checkpoint", False):
+                raise ValueError("Checkpoint ilegível. Faça backup de treino_local.json antes de reparar.")
+            if self.real_processor:
+                import importlib.util
+                missing=[m for m in ("demucs","faster_whisper","imageio_ffmpeg") if importlib.util.find_spec(m) is None]
+                if missing:
+                    raise ValueError("Instale os motores necessários: "+", ".join(missing))
+                import motor_voz as MV
+                if not MV.clonagem_disponivel():
+                    raise ValueError("Instale XTTS na bancada Motores IA antes da bateria.")
+            if cover and not self.cover_fn:
+                raise ValueError("Motor de cover não integrado.")
+            self.cover = bool(cover)
             p = Path(folder or self.root).expanduser().resolve()
             if not p.is_dir():
                 raise ValueError("Selecione uma pasta de músicas existente.")
@@ -153,12 +174,17 @@ class Treino:
             return False
         if r.get("estado")=="erro":
             return True
+        if self.cover and not (self.output / r.get('cover','')).is_file():
+            return False
         return r.get("estado")=="ok" and all(
             (self.output / r.get(k, "")).is_file() for k in ("referencia","clone"))
 
     def run(self, continuous):
         terminal="concluido"
         try:
+            if self.cover and self.prepare_cover:
+                self.checkpoint("Ligando motor de música ACE-Step")
+                self.prepare_cover(self.checkpoint)
             while True:
                 self.checkpoint("Inventário")
                 items=inventario(self.root, (self.output,self.data))
@@ -178,6 +204,8 @@ class Treino:
                         record=self.processor(key,p,self.checkpoint)
                         if not all((self.output / record.get(k,"")).is_file() for k in ("referencia","clone")):
                             raise RuntimeError("O motor não produziu os dois arquivos esperados.")
+                        if self.cover and not (self.output / record.get("cover","")).is_file():
+                            raise RuntimeError("ACE-Step não produziu a versão musical.")
                         record.update(estado="ok")
                     except Interrompido:
                         raise
@@ -265,13 +293,37 @@ class Treino:
                 partial=self.output/(name+".tmp")
                 shutil.copyfile(source,partial)
                 os.replace(partial,self.output/name)
-            return {"idioma":lang,"confianca":round(info.language_probability,3),
+            result={"idioma":lang,"confianca":round(info.language_probability,3),
                     "texto":text,"amostra_texto":snippet,"referencia":refname,
-                    "clone":clonename,"tipo":"amostra falada XTTS, não cover nem ajuste de pesos"}
+                    "clone":clonename,"tipo":"amostra falada XTTS"}
+            if self.cover:
+                stage("Recriando música com ACE-Step (cover, fidelidade não garantida)")
+                # Release the cached voice model before allocating the music model.
+                # The ACE server may still use GPU memory; capacity is not guaranteed.
+                MV._cache_xtts=None
+                import gc
+                gc.collect()
+                try:
+                    import torch
+                    if torch.cuda.is_available(): torch.cuda.empty_cache()
+                except ImportError:
+                    pass
+                cover_path=Path(self.cover_fn(str(wav),text,lang))
+                if not cover_path.is_file() or cover_path.stat().st_size<100:
+                    raise RuntimeError("Cover não produzido pelo ACE-Step.")
+                covername=f"treino_{key}_cover{cover_path.suffix}"
+                partial=self.output/(covername+".tmp")
+                shutil.copyfile(cover_path,partial)
+                os.replace(partial,self.output/covername)
+                result["cover"]=covername
+                result["tipo"]="amostra falada XTTS + cover ACE-Step (não valida identidade vocal)"
+            return result
 
-def registrar(app,data,output):
+def registrar(app,data,output,cover_fn=None,prepare_cover=None):
     from flask import request,jsonify
     treino=Treino(data,output)
+    treino.cover_fn=cover_fn
+    treino.prepare_cover=prepare_cover
     @app.get("/api/treino/status")
     def treino_status():
         return jsonify(treino.status())
@@ -281,7 +333,7 @@ def registrar(app,data,output):
         if d.get("autorizado") is not True:
             return jsonify(erro="Confirme autorização para usar e clonar as vozes."),400
         try:
-            treino.iniciar(d.get("pasta"), d.get("continuo") is True,d.get("repetir_falhas") is True)
+            treino.iniciar(d.get("pasta"), d.get("continuo") is True,d.get("repetir_falhas") is True,d.get("cover") is True)
             return jsonify(treino.status())
         except (ValueError,OSError,TypeError) as exc:
             return jsonify(erro=str(exc)),400

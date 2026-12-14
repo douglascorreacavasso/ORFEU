@@ -28,12 +28,16 @@ def main():
         for screen,tab,name in SCREENS:
             try:
                 page.evaluate("(id)=>window.irPara(id)",screen)
-                panel=page.locator("#scr-"+screen)
+                panel=page.locator("#scr-"+("codigo" if screen in ("dj","beatbox") else screen))
                 panel.wait_for(state="visible",timeout=10000)
                 if tab:
                     panel.locator('[data-voztab="'+tab+'"]').click()
                 page.wait_for_timeout(1000)
-                page.screenshot(path=str(dest/(name+".png")),full_page=True)
+                # Capture the actual viewport and an expanded view of the scrolling stage.
+                page.screenshot(path=str(dest/(name+".png")))
+                page.add_style_tag(content="html,body{height:auto!important;overflow:visible!important} .stage{overflow:visible!important;flex:none!important} .screen.active{max-height:none!important}")
+                page.screenshot(path=str(dest/(name+"_completa.png")),full_page=True)
+                page.evaluate("document.querySelectorAll('style').forEach(s=>{if(s.textContent.includes('.screen.active{max-height:none!important}'))s.remove()})")
                 print("OK",name)
             except Exception as exc:
                 failures.append(name)

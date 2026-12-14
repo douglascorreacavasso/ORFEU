@@ -235,6 +235,15 @@ html[data-tema="suave"] .spectrum i,html[data-tema="suave"] .meter i{transition:
 html[data-grande="1"]{font-size:16.5px}
 html[data-grande="1"] body{font-size:16.5px}
 html[data-grande="1"] .lbl,html[data-grande="1"] .navbtn{font-size:14.5px}
+/* Alias para a mesa de pads original; mantém o motor e o sequenciador. */
+#scr-codigo[data-mesa="beatbox"] [data-bloco="decks"],
+#scr-codigo[data-mesa="beatbox"] [data-bloco="xf"],
+#scr-codigo[data-mesa="beatbox"] [data-bloco="dica"],
+#scr-codigo[data-mesa="beatbox"] #dj-partes,
+#scr-codigo[data-mesa="beatbox"] .bc-abas,
+#scr-codigo[data-mesa="dj"] .bc-abas{display:none!important}
+#scr-codigo[data-mesa="beatbox"] [data-bloco="pads"],
+#scr-codigo[data-mesa="beatbox"] [data-bloco="seq"]{display:block!important}
 </style>
 </head>
 <body>
@@ -2177,11 +2186,16 @@ function initClonagem(scope){
 
 let telaAtual=null;
 Object.assign(SCREENS, window.ORFEU_EXTRAS || {});
-const ORDEM=['inicio','treino','compositor','voz','dj','beatbox','mixer'].concat(window.BANCADA_CODIGO?['codigo']:[]).concat(['lab','video','biblioteca','motores','orquestrador']);
+SCREENS.clonagem={icon:'🧬',nome:'Clonagem'};
+const ORDEM=['inicio','treino','compositor','voz','clonagem','dj','beatbox','mixer'].concat(window.BANCADA_CODIGO?['codigo']:[]).concat(['lab','video','biblioteca','motores','orquestrador']);
 function irPara(id){
-  if(!SCREENS[id])return;
-  telaAtual=id;
-  $$('.navbtn').forEach(b=>b.classList.toggle('active',b.dataset.scr===id));
+  if(!SCREENS[id] && id!=='clonagem')return;
+  const navId=id;
+  const codMesa=window.BANCADA_CODIGO && ['dj','beatbox'].includes(id);
+  if(codMesa) id='codigo';
+  if(id==='clonagem') id='voz';
+  telaAtual=navId;
+  $$('.navbtn').forEach(b=>b.classList.toggle('active',b.dataset.scr===navId));
   const stage=$('#stage');
   let scr=$('#scr-'+id);
   if(!scr){ scr=el(`<div class="screen" id="scr-${id}"></div>`); scr.innerHTML=SCREENS[id].render(); stage.appendChild(scr); }
@@ -2189,6 +2203,18 @@ function irPara(id){
   scr.classList.add('active');
   initAll(scr);
   if(SCREENS[id].init && !scr.dataset.init){ scr.dataset.init=1; try{ SCREENS[id].init(); }catch(e){ console.error(e); } }
+  if(id==='voz'){
+    const tab=scr.querySelector('[data-voztab="'+(navId==='clonagem'?'clonar':'texto')+'"]');
+    if(tab)tab.click();
+  }
+  if(id==='codigo'){
+    scr.dataset.mesa=navId;
+    const tab=scr.querySelector('[data-bcaba="'+(codMesa?'dj':'cod')+'"]');
+    if(tab)tab.click();
+    const title=scr.querySelector('h1');
+    if(title)title.textContent=navId==='dj'?'Mesa DJ':navId==='beatbox'?'Beatbox e sequenciador':'Bancada de música em código';
+    if(navId==='beatbox'){const bank=scr.querySelector('#dj-banco');if(bank)bank.value='boca';}
+  }
   window.telaAtualOrfeu=id; if(window.TOUR_ORFEU) window.TOUR_ORFEU.primeiraVez(id);   // 01/12: passo a passo em balões
 }
 window.irPara=irPara;

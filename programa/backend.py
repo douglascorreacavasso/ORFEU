@@ -2594,7 +2594,34 @@ except Exception as _e:
 
 # Bateria de escuta local (sem ajuste de pesos)
 from treino_local import registrar as registrar_treino
-registrar_treino(app, os.path.join(APP_DIR, "dados_aprendizado"), OUT_DIR)
+def _treino_ligar_ace(checkpoint):
+    if _ace_vivo():
+        return
+    with app.test_request_context("/api/ligar_musica", method="POST"):
+        resp=app.make_response(ligar_musica())
+        if resp.status_code >= 400:
+            raise RuntimeError((resp.get_json() or {}).get("erro","ACE-Step indisponível"))
+    for _ in range(180):
+        checkpoint("Aguardando ACE-Step ficar online")
+        if _ace_vivo():
+            return
+        time.sleep(2)
+    raise RuntimeError("ACE-Step não ficou online; verifique Motores IA.")
+
+def _treino_cover(audio,letra,idioma):
+    if not _ace_vivo():
+        raise RuntimeError("ACE-Step não está online.")
+    result=_ace_gerar({"task_type":"cover","src_audio_path":audio,
+        "prompt":"faithful musical cover, preserve the original rhythm and melody",
+        "lyrics":letra,"vocal_language":idioma,"audio_format":"mp3",
+        "batch_size":1,"audio_cover_strength":0.85},timeout=900)
+    path=_resolver_local(result.get("url"))
+    if not path:
+        raise RuntimeError("ACE-Step não devolveu um arquivo.")
+    return path
+
+registrar_treino(app, os.path.join(APP_DIR, "dados_aprendizado"), OUT_DIR,
+                 cover_fn=_treino_cover, prepare_cover=_treino_ligar_ace)
 
 if __name__ == "__main__":
     import webbrowser
