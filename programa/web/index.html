@@ -275,6 +275,7 @@ html[data-grande="1"] .lbl,html[data-grande="1"] .navbtn{font-size:14.5px}
 <script src="/web/bancada_codigo.js"></script>
 <script src="/web/fluxo_nos.js"></script>
 <script src="/web/tour_orfeu.js"></script>
+<script src="/web/bancadas_extras.js"></script>
 <script>
 /* =========================================================
    ORFEU FRONT-END v8 — camada de API + utilidades
@@ -2175,7 +2176,8 @@ function initClonagem(scope){
 
 
 let telaAtual=null;
-const ORDEM=['inicio','compositor','mixer'].concat(window.BANCADA_CODIGO?['codigo']:[]).concat(['lab','voz','video','biblioteca','motores','orquestrador']);
+Object.assign(SCREENS, window.ORFEU_EXTRAS || {});
+const ORDEM=['inicio','treino','compositor','voz','dj','beatbox','mixer'].concat(window.BANCADA_CODIGO?['codigo']:[]).concat(['lab','video','biblioteca','motores','orquestrador']);
 function irPara(id){
   if(!SCREENS[id])return;
   telaAtual=id;

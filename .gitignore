@@ -26,3 +26,9 @@ __pycache__/
 *.log
 setup_log.txt
 orfeu_log.txt
+
+# Treinamento local e capturas pessoais
+programa/dados_aprendizado/treino_local.json
+programa/dados_aprendizado/.treino-*.tmp
+programa/gerados/treino_*
+programa/prints_reais/

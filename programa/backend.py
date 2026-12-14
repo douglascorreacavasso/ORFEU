@@ -2592,6 +2592,10 @@ except Exception as _e:
     print("agenda nao ligou:", repr(_e))
 
 
+# Bateria de escuta local (sem ajuste de pesos)
+from treino_local import registrar as registrar_treino
+registrar_treino(app, os.path.join(APP_DIR, "dados_aprendizado"), OUT_DIR)
+
 if __name__ == "__main__":
     import webbrowser
     print("ORFEU rodando em http://127.0.0.1:7860")
