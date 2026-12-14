@@ -22,6 +22,7 @@ def main():
     with sync_playwright() as pw:
         browser=pw.chromium.launch()
         page=browser.new_page(viewport={"width":1600,"height":1000})
+        page.add_init_script("localStorage.setItem('orfeu_tour_off','1')")
         page.goto(url,wait_until="domcontentloaded")
         page.wait_for_function("typeof window.irPara === 'function'")
         failures=[]
