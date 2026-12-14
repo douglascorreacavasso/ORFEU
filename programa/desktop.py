@@ -144,7 +144,8 @@ def main():
     # 1) janela nativa
     try:
         abre_janela_nativa(url)
-        log("Janela nativa fechada normalmente.")
+        # O servidor local usa thread daemon; não verificar motores nem esperar
+        # diagnósticos ao sair da janela nativa.
         return
     except Exception as e:
         log("pywebview falhou: " + repr(e))

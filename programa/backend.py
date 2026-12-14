@@ -86,7 +86,7 @@ os.makedirs(OUT_DIR, exist_ok=True)
 os.makedirs(UP_DIR, exist_ok=True)
 
 
-threading.Thread(target=lambda: MOT.listar(), daemon=True).start()  # aquece a aba Motores
+# A aba Motores consulta MOT.listar() sob demanda; não inicia varredura global ao abrir.
 import orfeu_gep as GEP   # 15/11/2026: experiencia de uso gravada no grafo (contrato GEP V1)
 
 

@@ -48,7 +48,7 @@ def main():
         pend = []
         if it.get("original") and not it.get("karaoke_original"):
             pend.append(("original", os.path.join(os.path.dirname(f), it["original"]), it.get("idioma") or "pt"))
-        for k in ("ex1", "ex2", "ex3"):
+        for k in ("ex1", "ex2", "ex3", "ex4"):
             e = it.get(k, {})
             if e.get("arquivo") and not e.get("karaoke"):
                 idi = e.get("idioma") if k == "ex3" else it.get("idioma")

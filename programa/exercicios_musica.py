@@ -218,9 +218,18 @@ def pronta(it):
 def vozes_do_catalogo():
     out = []
     for f in sorted(glob.glob(os.path.join(CAT, "*", "ficha.json"))):
-        d = json.load(open(f, encoding="utf-8"))
-        d["ref"] = os.path.join(os.path.dirname(f), d["amostras"][0])
-        out.append(d)
+        try:
+            with open(f, encoding="utf-8") as fp:
+                d = json.load(fp)
+            if not d.get("nome") or not d.get("genero"):
+                continue
+            refs = (os.path.join(os.path.dirname(f), a) for a in d.get("amostras", []) if isinstance(a, str))
+            ref = next((a for a in refs if os.path.isfile(a) and os.path.getsize(a) > 0), None)
+            if ref:
+                d["ref"] = ref
+                out.append(d)
+        except (OSError, ValueError, TypeError, AttributeError) as ex:
+            log("Ficha de voz ignorada:", f, repr(ex)[:120])
     return out
 
 
@@ -395,8 +404,11 @@ def galeria():
 
         def bloco(chave, titulo, extra="", so_letra=None):
             e = it.get(chave)
-            if not e or not e.get("arquivo"):
-                motivo = (e or {}).get("pulado") or (e or {}).get("erro") or "sendo refeita pelo Orfeu (versão nova)"
+            arquivo = (e or {}).get("arquivo")
+            existe = arquivo and os.path.isfile(os.path.join(GAL, f"{n:03d}", arquivo))
+            if not existe:
+                motivo = ("Áudio ausente no disco; precisa ser regenerado" if arquivo else
+                          (e or {}).get("pulado") or (e or {}).get("erro") or "Aguardando geração pelo Orfeu")
                 return f'<div class="ex"><h4>{titulo}</h4>{extra}<p class="falta">{H.escape(str(motivo))}</p></div>'
             md = e.get("medida", {})
             tom = f' · tom da voz {md["dif_tom_semitons"]:+} semitons do original' if md.get("dif_tom_semitons") is not None else ""
@@ -519,6 +531,10 @@ def main(quantas=10):
                 break
         json.dump(lista, open(lista_arq, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     log(len(lista), "musicas;", len(vozes), "vozes no catalogo")
+    if not vozes:
+        log("Nenhuma referência vocal válida. Restaure o catálogo e execute novamente.")
+        galeria()
+        return
     pegar_trava()
     proc = None
     try:
@@ -651,7 +667,7 @@ def main(quantas=10):
             # 1) voz clonada do catalogo
             voz = vozes[(n - 1) % len(vozes)]
             it.setdefault("ex1", {})["voz"] = voz["nome"]
-            gerar("ex1", f"{voz['genero']} vocals, same song, same melody and exactly the same lyrics, {estilo_base}", letra_motor, ref=voz["ref"],
+            gerar("ex1", f"{voz['genero']} vocals, same song, same melody, same instruments, same arrangement, same rhythm and exactly the same lyrics, {estilo_base}", letra_motor, ref=voz["ref"],
                   forca=min(0.95, 0.55 + reforco.get("ex1", 0)), idioma=lang)
             # 5) 07/12 (doug): OUTRA voz, outros instrumentos e OUTRO RITMO, com a mesma letra
             outras = [v for v in vozes if v["nome"] != voz["nome"]] or vozes
@@ -779,4 +795,8 @@ def main(quantas=10):
 
 
 if __name__ == "__main__":
-    main(int(sys.argv[1]) if len(sys.argv) > 1 else 10)
+    if "--galeria" in sys.argv[1:]:
+        os.makedirs(GAL, exist_ok=True)
+        galeria()
+    else:
+        main(int(sys.argv[1]) if len(sys.argv) > 1 else 10)

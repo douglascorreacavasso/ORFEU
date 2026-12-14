@@ -83,6 +83,18 @@ def voz_instalada(chave):
     return os.path.exists(caminho_modelo(chave))
 
 
+def voz_piper_alternativa(chave):
+    """Escolhe voz instalada da mesma língua, sem baixar nem trocar de idioma."""
+    lingua = chave.split("-")[0].split("_")[0].lower()
+    candidatos = [v["chave"] for v in VOZES_PRONTAS]
+    candidatos += sorted(n[:-5] for n in os.listdir(VOZES_DIR) if n.endswith(".onnx"))
+    for alt in dict.fromkeys(candidatos):
+        if (alt != chave and alt.split("-")[0].split("_")[0].lower() == lingua
+                and voz_instalada(alt)):
+            return alt
+    return None
+
+
 def baixar_voz(chave, log=print):
     from pathlib import Path
     from piper import download_voices
@@ -96,6 +108,10 @@ def _carregar_piper(chave, log=print):
         return _cache_piper[chave]
     from piper import PiperVoice
     if not voz_instalada(chave):
+        alternativa = voz_piper_alternativa(chave)
+        if alternativa:
+            log("Modelo '{}' ausente; usando '{}'.".format(chave, alternativa))
+            return _carregar_piper(alternativa, log)
         baixar_voz(chave, log)
     usar_cuda = tem_cuda()
     try:
@@ -503,13 +519,10 @@ def gerar_dublagem(falas, destino, gap=0.5, ambiente="Nenhum", motor="xtts", log
             continue
         voz = f.get("voz") or ("Craig Gutsy" if usa_xtts else "pt_BR-faber-medium")
         if usa_xtts:
+            voz = escolher_speaker_xtts(tts, voz, log)
             def _seg(t, _voz=voz):
                 o = os.path.join(tmp, "_dubseg.wav")
-                try:
-                    tts.tts_to_file(text=t, speaker=_voz, language="pt", file_path=o)
-                except Exception:
-                    alt = (list(getattr(tts, "speakers", []) or []) or ["Ana Florence"])[0]
-                    tts.tts_to_file(text=t, speaker=alt, language="pt", file_path=o)
+                tts.tts_to_file(text=t, speaker=_voz, language="pt", file_path=o)
                 return o
         else:
             chave = voz if voz.startswith(("pt_", "en_")) else "pt_BR-faber-medium"
@@ -711,25 +724,26 @@ def _xtts_frase_a_frase(sintetiza_uma, t, log=print):
     return out
 
 
+def escolher_speaker_xtts(tts, speaker, log=print):
+    """Troca apenas speaker ausente; erros de síntese/GPU não são mascarados."""
+    disponiveis = list(getattr(tts, "speakers", []) or [])
+    if disponiveis and speaker not in disponiveis:
+        alt = disponiveis[0]
+        log("voz '{}' indisponivel, usando '{}'".format(speaker, alt))
+        return alt
+    return speaker
+
+
 def gerar_locucao_xtts(texto, destino, speaker=VOZ_XTTS_FEMININA, idioma="pt",
                        tom=0, energia=50, volume=100, ambiente="Nenhum", velocidade=50, log=print):
     """Locucao de ALTA QUALIDADE com XTTS usando uma voz EMBUTIDA (sem precisar
     de audio de referencia). Resolve a pronuncia ruim do Piper no portugues."""
     tts = _carregar_xtts(log)
-    escolhido = {"spk": speaker}
+    escolhido = escolher_speaker_xtts(tts, speaker, log)
     fator = _xtts_velocidade(velocidade)   # antes a velocidade era ignorada
 
     def _uma(frase, out):
-        try:
-            tts.tts_to_file(text=frase, speaker=escolhido["spk"], language=idioma, file_path=out, speed=fator)
-        except Exception:
-            # se o nome do speaker nao existir nessa versao, usa o 1o disponivel
-            alt = (list(getattr(tts, "speakers", []) or []) or [None])[0]
-            if not alt:
-                raise
-            log("voz '{}' indisponivel, usando '{}'".format(escolhido["spk"], alt))
-            escolhido["spk"] = alt
-            tts.tts_to_file(text=frase, speaker=alt, language=idioma, file_path=out, speed=fator)
+        tts.tts_to_file(text=frase, speaker=escolhido, language=idioma, file_path=out, speed=fator)
 
     def _seg(t):
         return _xtts_frase_a_frase(_uma, t, log)
