@@ -227,4 +227,20 @@ class EditorTest(unittest.TestCase):
             self.assertTrue((rd/(new+".mid")).is_file())
             self.assertEqual(c.post(root,json={"id":ident,"acao":"salvar","notas":[[0,3,69,100,0]]}).status_code,400)
             with self.assertRaises(ValueError):validar_notas([[0,1,128,100,0]],2)
+    def test_acordes_espectrais_e_silencio(self):
+        import numpy as np
+        from midi_orfeu import notas_polifonicas
+        sr=22050;t=np.arange(sr)/sr
+        chord=lambda ns:sum(.13*np.sin(2*np.pi*440*2**((n-69)/12)*t)+.025*np.sin(4*np.pi*440*2**((n-69)/12)*t) for n in ns)
+        y=np.concatenate((np.zeros(sr//2),chord([60,64,67]),chord([62,65,69]),np.zeros(sr//2)))
+        notes=notas_polifonicas(y,sr)
+        at=lambda when:{n for a,b,n,v,ch in notes if a<when<b}
+        self.assertEqual(at(1),{60,64,67},notes)
+        self.assertEqual(at(2),{62,65,69},notes)
+        self.assertFalse(at(.2));self.assertFalse(at(2.8))
+        self.assertEqual(notas_polifonicas(np.zeros(sr),sr),[])
+    def test_notas_simultaneas_e_colisao_midi(self):
+        from editor_musical import validar_notas
+        self.assertEqual(len(validar_notas([[0,1,60,100,0],[0,1,64,100,0]],2)),2)
+        with self.assertRaises(ValueError):validar_notas([[0,1,60,100,0],[.5,1.5,60,100,0]],2)
 if __name__=="__main__":unittest.main()

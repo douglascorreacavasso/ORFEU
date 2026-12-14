@@ -8,7 +8,7 @@ Feito por conta, sem modelo de fora:
   - faixa de bateria: cada batida (início de som) vira bumbo, caixa ou chimbal pelo "brilho" do som
     (centroide do espectro): grave = bumbo (36), médio = caixa (38), agudo = chimbal (42), no canal 10;
   - o arquivo .mid é escrito à mão (formato padrão SMF tipo 0), com o BPM medido da faixa.
-Polifonia (acordes) não é separada: em piano e guitarra sai a nota mais forte de cada instante.
+Exportação padrão usa pYIN monofônico; modo experimental de acordes usa picos espectrais com supressão heurística de harmônicos.
 """
 import struct
 
@@ -84,6 +84,59 @@ def notas_melodia(y, sr, fmin=50.0, fmax=1000.0):
         mx = max(x[3] for x in notas) or 1.0
         notas = [(a, b, c, int(np.clip(30 + 97 * (f / mx) ** 0.6, 1, 127)), 0) for a, b, c, f in notas]
     return notas
+
+
+def notas_polifonicas(y,sr,max_vozes=6):
+    """Estimativa espectral local, para acordes em instrumentos isolados.
+    Não separa fontes nem resolve todos os harmônicos de instrumentos reais."""
+    y=np.asarray(y,dtype=np.float32).reshape(-1)
+    if not len(y) or not np.isfinite(y).all() or sr<8000:return []
+    size=4096;hop=256;nfft=16384;win=np.hanning(size)
+    padded=np.pad(y,(size//2,size//2))
+    rms_floor=max(1e-5,float(np.sqrt(np.mean(y*y)))*.025)
+    frames=[];limit=min(6,max(1,int(max_vozes)))
+    for i in range(0,len(y),hop):
+        frame=padded[i:i+size];current={}
+        if np.sqrt(np.mean(frame*frame))>=rms_floor:
+            mag=np.abs(np.fft.rfft(frame*win,n=nfft))
+            peaks=np.flatnonzero((mag[1:-1]>mag[:-2])&(mag[1:-1]>=mag[2:]))+1
+            peaks=peaks[(peaks*sr/nfft>=55)&(peaks*sr/nfft<=2200)]
+            if len(peaks):
+                cutoff=max(float(mag[peaks].max())*.13,1e-6)
+                candidates=[]
+                for k in peaks:
+                    amp=float(mag[k])
+                    if amp<cutoff:continue
+                    a,b,c=np.log(np.maximum(mag[k-1:k+2],1e-12))
+                    den=a-2*b+c
+                    offset=float(np.clip(.5*(a-c)/den,-.5,.5)) if abs(den)>1e-12 else 0.
+                    f=(k+offset)*sr/nfft
+                    note=int(round(69+12*np.log2(f/440)))
+                    if 33<=note<=96:candidates.append((f,note,amp))
+                # Suppress weak integer harmonics only if a fundamental exists.
+                # Strong octaves remain candidates: ambiguity is inherent in spectra.
+                fundamentals=[]
+                for f,n,a in sorted(candidates):
+                    if any(2<=round(f/f0)<=5 and abs(f/f0-round(f/f0))<.035 and a<.68*a0 for f0,_,a0 in fundamentals):continue
+                    fundamentals.append((f,n,a))
+                for _,n,a in sorted(fundamentals,key=lambda x:-x[2])[:limit]:
+                    current[n]=max(a,current.get(n,0.))
+        frames.append(current)
+    notes=[];dt=hop/sr;duration=len(y)/sr
+    for pitch in sorted({n for f in frames for n in f}):
+        amplitudes=np.array([f.get(pitch,0.) for f in frames])
+        active=amplitudes>0
+        # Bridge single-frame dropouts but not distinct phrases.
+        if len(active)>2:active[1:-1]|=active[:-2]&active[2:]
+        starts=np.flatnonzero(active&~np.r_[False,active[:-1]])
+        ends=np.flatnonzero(active&~np.r_[active[1:],False])+1
+        for a,b in zip(starts,ends):
+            start=max(0.,(a-.5)*dt);end=min(duration,(b-.5)*dt)
+            if end-start<.085:continue
+            positive=amplitudes[a:b][amplitudes[a:b]>0]
+            if len(positive):notes.append((start,end,pitch,float(np.median(positive))))
+    peak=max((n[3] for n in notes),default=1.)
+    return sorted([(a,b,n,int(np.clip(35+92*(v/peak)**.6,1,127)),0) for a,b,n,v in notes],key=lambda x:(x[0],x[2]))
 
 
 def notas_bateria(y, sr):

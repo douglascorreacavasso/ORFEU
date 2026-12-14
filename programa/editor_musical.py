@@ -198,7 +198,12 @@ def validar_notas(notas,duration):
         if not all(math.isfinite(x) for x in (a,b)) or not 0<=a<b<=duration+.0001 or b-a<.015:raise ValueError("Tempo de nota inválido.")
         if type(n)!=int or type(v)!=int or not 0<=n<=127 or not 1<=v<=127 or ch!=0:raise ValueError("Altura ou intensidade inválida.")
         clean.append([a,min(b,duration),n,v,0])
-    return sorted(clean,key=lambda x:(x[0],x[2],x[1]))
+    clean.sort(key=lambda x:(x[0],x[2],x[1]))
+    ends={}
+    for a,b,n,v,ch in clean:
+        if a<ends.get(n,0)-1e-7:raise ValueError("Notas de mesma altura sobrepostas: ajuste seus intervalos.")
+        ends[n]=b
+    return clean
 
 def sintetizar_notas(notas,duration,sr=44100):
     import numpy as np
@@ -462,6 +467,7 @@ def registrar(app, resolver, out, ffmpeg, separar, repaint, biblioteca, transcre
                 "sourceUrl":meta.get("sourceUrl",ref.get("sourceUrl","")),"trackUrl":meta.get("trackUrl",ref.get("trackUrl","")),
                 "url":prefix+meta["audio"],"guia":prefix+meta["guia"] if meta.get("guia") else None,
                 "midi":prefix+ident+".mid" if meta.get("guia") else None,
+                "metodo":meta.get("metodo","mono") if meta["tipo"]=="melodia" else None,
                 **{k:meta[k] for k in ("tipo","modo","duracao","pista","inicio","fim","notas")}}
     def validar_plano(refs,length=None):
         if not isinstance(refs,list) or len(refs)>12:raise ValueError("Máximo de 12 referências.")
@@ -510,7 +516,8 @@ def registrar(app, resolver, out, ffmpeg, separar, repaint, biblioteca, transcre
             src=fonte(d);ff=ffmpeg();a,b=intervalo(d,duracao(ff,src))
             if not .1<=b-a<=60:raise ValueError("Selecione 0,1 a 60 segundos por referência.")
             label,stem=pista_validada(src,d.get("faixa"))
-            tipo=d.get("tipo");modo=d.get("modo","inspirar")
+            tipo=d.get("tipo");modo=d.get("modo","inspirar");metodo=d.get("metodo","mono")
+            if metodo not in ("mono","poli"):raise ValueError("Método de extração inválido.")
             if tipo not in ("melodia","ritmo","instrumentos","clima") or modo not in ("inspirar","notas"):raise ValueError("Tipo inválido.")
             if modo=="notas" and tipo!="melodia":raise ValueError("Notas fixas só para melodia.")
             if tipo=="melodia" and label=="drums":raise ValueError("Bateria não é uma fonte melódica.")
@@ -519,10 +526,10 @@ def registrar(app, resolver, out, ffmpeg, separar, repaint, biblioteca, transcre
             path=refdir/(ident+".wav");_write_pcm(ff,path,clip,sr)
             notes=[];guide=None;midi=None
             if tipo=="melodia":
-                from midi_orfeu import notas_melodia,escrever_midi
-                # Existing monophonic pitch tracker; no new downloaded model.
+                from midi_orfeu import notas_melodia,notas_polifonicas,escrever_midi
+                # Local DSP only; no new downloaded model.
                 mono=recortar(ff,stem or src,a,b,22050).mean(axis=1)
-                notes=notas_melodia(mono,22050,35. if label=="bass" else 65.,400. if label=="bass" else 1000.)
+                notes=notas_polifonicas(mono,22050) if metodo=="poli" else notas_melodia(mono,22050,35. if label=="bass" else 65.,400. if label=="bass" else 1000.)
                 notes=[list(n) for n in notes if n[0]<b-a and min(n[1],b-a)-n[0]>=.015]
                 for n in notes:n[1]=min(n[1],b-a)
                 if not notes:raise ValueError("Nenhuma nota estável detectada; tente uma faixa melódica isolada.")
@@ -530,7 +537,7 @@ def registrar(app, resolver, out, ffmpeg, separar, repaint, biblioteca, transcre
                 guide=ident+"_guia.wav";_write_pcm(ff,refdir/guide,sintetizar_notas(notes,b-a,sr),sr)
                 midi=ident+".mid";escrever_midi(str(refdir/midi),notes,120,"Guia ORFEU")
             meta={"tipo":tipo,"modo":modo,"duracao":b-a,"pista":label or "mix","inicio":a,"fim":b,"notas":len(notes),"audio":path.name,"guia":guide}
-            meta.update({"sourceUrl":d["url"],"trackUrl":d.get("faixa") or d["url"],"eventos_notas":notes})
+            meta.update({"sourceUrl":d["url"],"trackUrl":d.get("faixa") or d["url"],"eventos_notas":notes,"metodo":metodo if tipo=="melodia" else None})
             atomic_json(refdir/(ident+".json"),meta)
             prefix="/gerados/editor_referencias/"
             return jsonify(id=ident,url=prefix+path.name,guia=prefix+guide if guide else None,midi=prefix+midi if midi else None,**{k:v for k,v in meta.items() if k not in ("audio","guia")})
@@ -554,7 +561,7 @@ def registrar(app, resolver, out, ffmpeg, separar, repaint, biblioteca, transcre
                     notes=notas_melodia(mono,22050,35. if meta["pista"]=="bass" else 65.,400. if meta["pista"]=="bass" else 1000.)
                     notes=[list(n) for n in notes if n[0]<meta["duracao"] and min(n[1],meta["duracao"])-n[0]>=.015]
                     for n in notes:n[1]=min(n[1],meta["duracao"])
-                return jsonify(notas=validar_notas(notes,meta["duracao"]),duracao=meta["duracao"],legado=not bool(meta.get("eventos_notas")))
+                return jsonify(notas=validar_notas(notes,meta["duracao"]),duracao=meta["duracao"],metodo=meta.get("metodo","mono"),legado=not bool(meta.get("eventos_notas")))
             notes=validar_notas(d.get("notas"),meta["duracao"])
             new=uuid.uuid4().hex;guide=new+"_guia.wav"
             path=refdir/guide;created.append(path)
