@@ -318,7 +318,7 @@ html[data-tema="suave"] .oe-inspector{background:var(--panel2)}
 #oe-mark-final{width:100%}#oe-mark-audio{max-width:100%}
 @media(max-width:1000px){#oe-mark-list{grid-template-columns:1fr}}
 .ref-plan{display:flex;align-items:center;flex-wrap:wrap;gap:5px;padding:7px;border:1px solid var(--line2);border-radius:7px;background:var(--bg2);font-size:11px}.ref-plan>div{width:100%}#ref-dest-range[hidden]{display:none!important}
-</style>
+.ref-source-mark{position:absolute;top:1px;bottom:1px;background:#c79bff32;border:1px solid #c79bff;color:#fff;border-radius:5px;font-size:11px;text-align:left;z-index:2;cursor:pointer;overflow:hidden;padding:2px;min-width:14px}</style>
 </head>
 <body>
 <!-- barra superior -->
@@ -377,7 +377,7 @@ const fmtT=(s)=>{s=Math.max(0,s|0);return (s/60|0)+':'+String(s%60).padStart(2,'
 
 function toast(msg,tipo=''){ const t=el(`<div class="toast ${tipo}">${msg}</div>`); $('#toasts').appendChild(t); setTimeout(()=>{t.style.opacity='0';setTimeout(()=>t.remove(),300)},3600); }
 function modal(html){ $('#modal').innerHTML=html; $('#overlay').classList.add('show'); }
-function fecharModal(){ $('#overlay').classList.remove('show'); }
+function fecharModal(){ $('#modal').querySelectorAll('audio,video').forEach(a=>a.pause()); $('#overlay').classList.remove('show'); }
 $('#overlay').onclick=e=>{ if(e.target===$('#overlay')) fecharModal(); };
 
 /* ---- player global ---- */

@@ -127,17 +127,26 @@ def main():
                 page.evaluate("window.ORFReferences.open({url:'/gerados/mix.wav',nome:'Referência de teste'})")
                 # The visual fixture supplies a real peak response below.
                 page.wait_for_function("!document.querySelector('#ref-add').disabled")
-                page.locator("#ref-type").select_option("ritmo")
+                page.locator("#ref-separate").click()
+                page.wait_for_function("document.querySelectorAll('#ref-track option').length===7")
+                page.locator("#ref-track").select_option("vocals")
+                page.wait_for_function("!document.querySelector('#ref-add').disabled && document.querySelector('#ref-status').textContent.includes('arraste')")
+                page.locator("#ref-type").select_option("melodia")
+                page.locator("#ref-mode").select_option("notas")
                 page.locator("#ref-start").fill("2");page.locator("#ref-end").fill("4")
                 page.locator("#ref-add").click()
                 page.wait_for_function("document.querySelectorAll('.ref-plan').length===1")
                 page.locator("#ref-start").fill("8");page.locator("#ref-end").fill("10")
                 page.locator("#ref-dest").select_option("final")
+                page.locator("#ref-mode").select_option("notas")
                 page.locator("#ref-add").click()
                 page.wait_for_function("document.querySelectorAll('.ref-plan').length===2")
                 page.screenshot(path=str(dest/"20_referencias_dirigidas_1920x1080.png"))
                 page.locator("#modal .modal-f button").first.click()
-                assert len(page.evaluate("window.ORFReferences.plans()"))==2
+                refs=page.evaluate("window.ORFReferences.plans()")
+                assert len(refs)==2
+                result=page.evaluate("async (refs)=>await API.post('/api/editor_musical/aplicar_referencias',{url:'/gerados/mix.wav',referencias:refs})",refs)
+                assert result["aplicadas"]==2 and list(base.glob("musica_referencias_*.wav"))
 
                 page.add_style_tag(content="html,body{height:auto!important;overflow:visible!important} .stage{overflow:visible!important;flex:none!important} .screen.active{max-height:none!important}")
                 page.screenshot(path=str(dest/"16_editor_musical_teste_completo.png"),full_page=True)

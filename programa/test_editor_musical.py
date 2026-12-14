@@ -98,4 +98,12 @@ class EditorTest(unittest.TestCase):
         ff=imageio_ffmpeg.get_ffmpeg_exe()
         y=cadeia_efeitos(ff,x,[{"op":"gain","valor":-6},{"op":"gain","valor":-6}],8000)
         np.testing.assert_allclose(y,x*10**(-12/20),atol=1e-6)
+    def test_extracao_real_melodia_monofonica(self):
+        import numpy as np
+        from midi_orfeu import notas_melodia
+        sr=22050
+        y=np.concatenate([.2*np.sin(2*np.pi*f*np.arange(sr)/sr) for f in (440,523.251)])
+        notes=notas_melodia(y,sr)
+        self.assertTrue(any(n[2]==69 for n in notes),notes)
+        self.assertTrue(any(n[2]==72 for n in notes),notes)
 if __name__=="__main__":unittest.main()
