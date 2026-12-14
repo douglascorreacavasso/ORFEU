@@ -192,4 +192,39 @@ class EditorTest(unittest.TestCase):
             self.assertEqual(len(result["referencias"]),1)
             self.assertEqual(len(result["avisos"]),1)
             self.assertEqual(plan("salvar",referencias=updated).status_code,400)
+    def test_guia_editavel_gera_nova_versao_sem_alterar_original(self):
+        import json
+        import numpy as np
+        from flask import Flask, jsonify
+        from editor_musical import registrar, validar_notas
+        from midi_orfeu import escrever_midi
+        with tempfile.TemporaryDirectory() as d:
+            base=Path(d);rd=base/"editor_referencias";rd.mkdir();ident="a"*32
+            tone(rd/(ident+".wav"),440,seconds=2)
+            tone(rd/(ident+"_guia.wav"),440,seconds=2)
+            notes=[[0,1,69,100,0],[1,2,72,100,0]]
+            escrever_midi(str(rd/(ident+".mid")),notes,120)
+            meta={"tipo":"melodia","modo":"notas","duracao":2,"pista":"vocals","inicio":0,"fim":2,"notas":2,"audio":ident+".wav","guia":ident+"_guia.wav","eventos_notas":notes}
+            (rd/(ident+".json")).write_text(json.dumps(meta))
+            a=Flask(__name__)
+            registrar(a,lambda u:"",base,imageio_ffmpeg.get_ffmpeg_exe,lambda _:{"faixas":[]},lambda _:jsonify(erro="Sem IA"),lambda *a,**k:None)
+            c=a.test_client();root="/api/editor_musical/notas_referencia"
+            opened=c.post(root,json={"id":ident})
+            self.assertEqual(opened.json["notas"],notes)
+            changed=[[0,1,81,100,0],[1,2,84,100,0]]
+            pre=c.post(root,json={"id":ident,"acao":"preescutar","notas":changed})
+            self.assertEqual(pre.status_code,200,pre.json)
+            pcm=_pcm(imageio_ffmpeg.get_ffmpeg_exe(),base/pre.json["url"].removeprefix("/gerados/"),44100)
+            segment=pcm[4410:39690,0]
+            self.assertAlmostEqual(np.argmax(np.abs(np.fft.rfft(segment)))*44100/len(segment),880,delta=3)
+            saved=c.post(root,json={"id":ident,"acao":"salvar","notas":changed,"destino":"final"})
+            self.assertEqual(saved.status_code,200,saved.json)
+            new=saved.json["id"]
+            self.assertNotEqual(new,ident)
+            self.assertEqual(saved.json["destino"],"final")
+            self.assertEqual(c.post(root,json={"id":ident}).json["notas"],notes)
+            self.assertEqual(c.post(root,json={"id":new}).json["notas"],changed)
+            self.assertTrue((rd/(new+".mid")).is_file())
+            self.assertEqual(c.post(root,json={"id":ident,"acao":"salvar","notas":[[0,3,69,100,0]]}).status_code,400)
+            with self.assertRaises(ValueError):validar_notas([[0,1,128,100,0]],2)
 if __name__=="__main__":unittest.main()

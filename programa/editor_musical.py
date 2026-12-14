@@ -187,6 +187,19 @@ def montar_deltas(original,items):
     return out
 
 
+def validar_notas(notas,duration):
+    if not math.isfinite(duration) or not .1<=duration<=60:raise ValueError("Duração da guia inválida.")
+    if not isinstance(notas,list) or not 1<=len(notas)<=2000:raise ValueError("Use de 1 a 2000 notas.")
+    clean=[]
+    for item in notas:
+        if not isinstance(item,(list,tuple)) or len(item)!=5:raise ValueError("Nota inválida.")
+        a,b,n,v,ch=item
+        a,b=float(a),float(b)
+        if not all(math.isfinite(x) for x in (a,b)) or not 0<=a<b<=duration+.0001 or b-a<.015:raise ValueError("Tempo de nota inválido.")
+        if type(n)!=int or type(v)!=int or not 0<=n<=127 or not 1<=v<=127 or ch!=0:raise ValueError("Altura ou intensidade inválida.")
+        clean.append([a,min(b,duration),n,v,0])
+    return sorted(clean,key=lambda x:(x[0],x[2],x[1]))
+
 def sintetizar_notas(notas,duration,sr=44100):
     import numpy as np
     out=np.zeros((round(duration*sr),2),dtype=np.float32)
@@ -510,16 +523,57 @@ def registrar(app, resolver, out, ffmpeg, separar, repaint, biblioteca, transcre
                 # Existing monophonic pitch tracker; no new downloaded model.
                 mono=recortar(ff,stem or src,a,b,22050).mean(axis=1)
                 notes=notas_melodia(mono,22050,35. if label=="bass" else 65.,400. if label=="bass" else 1000.)
+                notes=[list(n) for n in notes if n[0]<b-a and min(n[1],b-a)-n[0]>=.015]
+                for n in notes:n[1]=min(n[1],b-a)
                 if not notes:raise ValueError("Nenhuma nota estável detectada; tente uma faixa melódica isolada.")
+                notes=validar_notas(notes,b-a)
                 guide=ident+"_guia.wav";_write_pcm(ff,refdir/guide,sintetizar_notas(notes,b-a,sr),sr)
                 midi=ident+".mid";escrever_midi(str(refdir/midi),notes,120,"Guia ORFEU")
             meta={"tipo":tipo,"modo":modo,"duracao":b-a,"pista":label or "mix","inicio":a,"fim":b,"notas":len(notes),"audio":path.name,"guia":guide}
-            meta.update({"sourceUrl":d["url"],"trackUrl":d.get("faixa") or d["url"]})
+            meta.update({"sourceUrl":d["url"],"trackUrl":d.get("faixa") or d["url"],"eventos_notas":notes})
             atomic_json(refdir/(ident+".json"),meta)
             prefix="/gerados/editor_referencias/"
             return jsonify(id=ident,url=prefix+path.name,guia=prefix+guide if guide else None,midi=prefix+midi if midi else None,**{k:v for k,v in meta.items() if k not in ("audio","guia")})
         except (ValueError,TypeError,KeyError) as e:return jsonify(erro=str(e)),400
         except Exception as e:return jsonify(erro=str(e)[:500]),500
+
+    @app.post("/api/editor_musical/notas_referencia", endpoint="editor_musical_notas_referencia")
+    def notas_referencia():
+        d=request.get_json(silent=True) or {};created=[]
+        try:
+            ident=d.get("id");meta=ref_meta(ident)
+            if meta["tipo"]!="melodia":raise ValueError("A referência não contém guia melódica.")
+            action=d.get("acao","abrir")
+            notes=meta.get("eventos_notas")
+            if action=="abrir":
+                # Older guides have MIDI/WAV but no editable note events. Re-extract
+                # the immutable recorded crop, not the original full music.
+                if not notes:
+                    from midi_orfeu import notas_melodia
+                    mono=_pcm(ffmpeg(),refdir/meta["audio"],22050).mean(axis=1)
+                    notes=notas_melodia(mono,22050,35. if meta["pista"]=="bass" else 65.,400. if meta["pista"]=="bass" else 1000.)
+                    notes=[list(n) for n in notes if n[0]<meta["duracao"] and min(n[1],meta["duracao"])-n[0]>=.015]
+                    for n in notes:n[1]=min(n[1],meta["duracao"])
+                return jsonify(notas=validar_notas(notes,meta["duracao"]),duracao=meta["duracao"],legado=not bool(meta.get("eventos_notas")))
+            notes=validar_notas(d.get("notas"),meta["duracao"])
+            new=uuid.uuid4().hex;guide=new+"_guia.wav"
+            path=refdir/guide;created.append(path)
+            _write_pcm(ffmpeg(),path,sintetizar_notas(notes,meta["duracao"]),44100)
+            prefix="/gerados/editor_referencias/"
+            if action=="preescutar":
+                return jsonify(url=prefix+guide,notas=len(notes))
+            if action!="salvar":raise ValueError("Ação inválida.")
+            from midi_orfeu import escrever_midi
+            midi=refdir/(new+".mid");created.append(midi);escrever_midi(str(midi),notes,120,"Guia ORFEU editada")
+            updated={**meta,"guia":guide,"notas":len(notes),"eventos_notas":notes,"origem_guia":ident}
+            metadata=refdir/(new+".json");created.append(metadata);atomic_json(metadata,updated)
+            return jsonify(plan_item({"id":new,"destino":d.get("destino","inicio"),"de":d.get("de",0),"ate":d.get("ate",0),"nome":d.get("nome","Referência editada")}))
+        except (ValueError,TypeError,KeyError,FileNotFoundError) as e:
+            for path in created:path.unlink(missing_ok=True)
+            return jsonify(erro=str(e)),400
+        except Exception as e:
+            for path in created:path.unlink(missing_ok=True)
+            return jsonify(erro=str(e)[:500]),500
 
     @app.post("/api/editor_musical/contexto_referencias", endpoint="editor_musical_contexto_referencias")
     def contexto_referencias():
