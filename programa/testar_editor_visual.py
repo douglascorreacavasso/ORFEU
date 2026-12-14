@@ -79,18 +79,21 @@ def main():
                 page.wait_for_function("document.querySelector('#oe-status').textContent.includes('ACE-Step não instalado')")
                 page.locator("#oe-tracks .orf-lyric").nth(1).click()
                 page.locator("#oe-lyrics").fill("O céu vai se iluminar")
+                page.locator("#oe-prompt").fill("Corrija a pronúncia e mantenha a melodia e o timbre.")
                 page.locator("[data-effect=deesser]").click()
                 page.locator("#oe-status").evaluate("(e)=>e.textContent='DEMONSTRAÇÃO DE TESTE: tons sintéticos e legendas de referência; sem inferência IA.'")
                 page.evaluate("document.querySelector('#stage').scrollTop=0")
                 page.wait_for_timeout(300)
                 assert page.locator("#oe-gain-apply").is_visible()
                 page.screenshot(path=str(dest/"16_editor_musical_teste.png"))
-                assert page.locator('#oe-gain-apply').bounding_box()['y']+page.locator('#oe-gain-apply').bounding_box()['height'] <= 1080
+                assert page.locator('#oe-gain-apply').bounding_box()['y']+page.locator('#oe-gain-apply').bounding_box()['height'] <= 1000
+                assert page.locator('#oe-apply').bounding_box()['y']+page.locator('#oe-apply').bounding_box()['height'] <= 1000
                 page.screenshot(path=str(dest/"17_editor_contextual_voz_1920x1080.png"))
                 page.locator(".orf-row[data-track=drums] .orf-label b").click()
                 assert page.locator("#oe-context").inner_text()=="Bateria"
                 assert page.locator("[data-effect=compress]").is_enabled()
                 page.locator("[data-effect=compress]").click()
+                page.locator("#oe-prompt").fill("Bateria mais suave, mantenha o ritmo.")
                 page.screenshot(path=str(dest/"18_editor_contextual_bateria_1920x1080.png"))
                 page.add_style_tag(content="html,body{height:auto!important;overflow:visible!important} .stage{overflow:visible!important;flex:none!important} .screen.active{max-height:none!important}")
                 page.screenshot(path=str(dest/"16_editor_musical_teste_completo.png"),full_page=True)

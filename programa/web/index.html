@@ -282,16 +282,16 @@ html[data-tema="neon"] .field{background:#08192acc;border-color:#345b82}
 #cmp-layout.editing{display:block}
 #cmp-layout.editing>.stack:first-child,#cmp-layout.editing>.stack:nth-child(2)>.panel:not(#cmp-editor){display:none}
 #cmp-editor .orf-editor{padding:16px;gap:10px}
-.oe-workspace{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:14px;align-items:start}
+.oe-workspace{display:grid;grid-template-columns:minmax(0,1fr) minmax(580px,35%);gap:14px;align-items:start}
 .oe-main,.oe-inspector{min-width:0;display:grid;gap:10px}
-.oe-inspector{padding:13px;border:1px solid var(--line2);border-radius:12px;background:linear-gradient(145deg,#142d47b0,#0a1a2b90)}
+.oe-inspector{padding:12px;border:1px solid var(--line2);border-radius:12px;background:linear-gradient(145deg,#142d47b0,#0a1a2b90);grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}.oe-inspector>div:nth-child(-n+2){grid-column:1/-1}.oe-inspector>.oe-section{align-content:start}.oe-inspector>.oe-section:last-child{border-left:1px solid var(--line2);padding-left:9px}#oe-listen{width:auto;max-width:200px;padding:6px 10px}.oe-inspector .field{padding:7px}.oe-inspector .lbl{line-height:1.35}
 html[data-tema="suave"] .oe-inspector{background:var(--panel2)}
 .oe-section{border-top:1px solid var(--line2);padding-top:7px;display:grid;gap:5px}
 .oe-section h3{font-size:12px;color:var(--cyan);letter-spacing:.4px;text-transform:uppercase}
 .oe-selection{padding:8px 10px;border:1px solid var(--line2);border-radius:8px;background:var(--bg2)}
 .oe-inspector textarea{width:100%;min-height:54px;font-size:13px}
 .oe-inspector #oe-lyrics{min-height:52px}
-.oe-toolgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+.oe-toolgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
 .oe-toolgrid .btn{white-space:normal;font-size:11px;padding:5px 3px;line-height:1.2;min-height:31px}
 .oe-toolgrid .btn[aria-pressed="true"]{background:#1c5e9a80;border-color:var(--cyan);color:var(--ink)}
 .oe-toolgrid .btn:disabled{opacity:.42}
@@ -307,7 +307,7 @@ html[data-tema="suave"] .oe-inspector{background:var(--panel2)}
 .oe-param{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .oe-param input{width:90px}
 .oe-workspace button:disabled{cursor:not-allowed}
-@media(max-width:1100px){.oe-workspace{grid-template-columns:minmax(0,1fr) 315px}}
+@media(max-width:1350px){.oe-workspace{grid-template-columns:minmax(0,1fr) 350px}.oe-inspector{grid-template-columns:1fr}.oe-inspector>.oe-section:last-child{border-left:0;padding-left:0}}
 @media(max-width:820px){.oe-workspace{grid-template-columns:1fr}}
 
 </style>
