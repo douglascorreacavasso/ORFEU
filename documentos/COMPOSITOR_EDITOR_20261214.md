@@ -44,3 +44,6 @@ No destino de notas fixas é possível repetir a frase, tocar uma vez e completa
 
 ## Prévia global do arranjo de referências
 Mapa temporal de todos os destinos e pré-escuta das guias fixas em duração de teste de 1 a 120 segundos. Reutiliza a mesma função de renderização da montagem final, incluindo repetição, adaptação temporal e ganho. Referências IA apenas aparecem no mapa, não são renderizadas nesta prévia. Teste compara PCM da prévia com montagem sobre base silenciosa, checa intervalos e rejeição de destinos incompatíveis. Corrigida a asserção visual anterior para aceitar maiúsculas aplicadas pelo CSS; os metadados polifônicos já estavam corretos.
+
+## Referência de ritmo independente
+Extração local de ataques por energia e fluxo espectral, com espaçamento mínimo de 80 ms; síntese de cliques percussivos determinísticos de 45 ms, preservando posições e intensidade relativa. MIDI de percussão no canal 10. Contexto global e repaint usam a guia, não a gravação original. Referências antigas de ritmo são migradas a partir do recorte guardado; silêncio sem ataques é rejeitado. Não é detecção garantida de compassos/BPM, nem clonagem de timbre de bateria. Testes de três ataques sintéticos, silêncio e igualdade PCM do contexto com a guia.

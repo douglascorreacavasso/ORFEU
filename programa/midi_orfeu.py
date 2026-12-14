@@ -139,6 +139,51 @@ def notas_polifonicas(y,sr,max_vozes=6):
     return sorted([(a,b,n,int(np.clip(35+92*(v/peak)**.6,1,127)),0) for a,b,n,v in notes],key=lambda x:(x[0],x[2]))
 
 
+def extrair_pulsos(y,sr):
+    """Ataques de energia/espectro; não infere compassos nem uma grade fixa."""
+    y=np.asarray(y,dtype=np.float32).reshape(-1)
+    if not len(y) or not np.isfinite(y).all():return []
+    hop=max(1,round(sr*.01));size=max(16,round(sr*.03));win=np.hanning(size)
+    padded=np.pad(y,(size//2,size))
+    rms=[];flux=[];prior=np.zeros(size//2+1)
+    for a in range(0,len(y),hop):
+        frame=padded[a:a+size];energy=float(np.sqrt(np.mean(frame*frame)))
+        spec=np.abs(np.fft.rfft(frame*win))
+        rms.append(energy);flux.append(float(np.maximum(spec-prior,0).sum()));prior=spec
+    rms=np.asarray(rms);flux=np.asarray(flux);peak=float(rms.max())
+    if peak<1e-5:return []
+    floor=max(1e-5,peak*.045)
+    rise=np.maximum(0,np.diff(rms,prepend=0))
+    score=rise/max(float(rise.max()),1e-9)+.4*flux/max(float(flux.max()),1e-9)
+    pulses=[];last=-1000
+    for i in range(len(score)):
+        if rms[i]<floor:continue
+        active_before=i>0 and rms[i-1]>=floor
+        local=score[max(0,i-2):min(len(score),i+3)]
+        attack=(not active_before) or (score[i]>=.13 and score[i]>=local.max()-1e-9)
+        if attack and i-last>=8:
+            # The centered window sees an onset slightly early; keep error bounded.
+            seconds=max(0.,i*hop/sr)
+            energy=float(rms[i:min(len(rms),i+5)].max())
+            pulses.append((seconds,int(np.clip(35+92*(energy/peak)**.5,1,127))))
+            last=i
+    return pulses
+
+
+def sintetizar_pulsos(pulsos,duration,sr=44100):
+    """Neutral deterministic percussion: no original samples or pitched melody."""
+    out=np.zeros((round(duration*sr),2),np.float32)
+    # Same short, broadband click for every onset; velocity is retained.
+    size=max(1,round(.045*sr));t=np.arange(size)/sr
+    noise=np.random.default_rng(2026).uniform(-1,1,size)
+    attack=np.minimum(t/.002,1.)
+    click=(.68*noise+.32*np.sin(2*np.pi*1350*t))*attack*np.exp(-t/.008)
+    for at,vel in pulsos:
+        lo=max(0,round(at*sr));hi=min(len(out),lo+size)
+        if hi>lo:out[lo:hi]+=(click[:hi-lo]*.28*(vel/127))[:,None]
+    return out
+
+
 def notas_bateria(y, sr):
     import librosa
     hop = 256

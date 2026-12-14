@@ -298,4 +298,41 @@ class EditorTest(unittest.TestCase):
             np.testing.assert_array_equal(preview,rendered)
             self.assertTrue(np.all(preview[round(1.5*sr):2*sr]==0))
             self.assertEqual(c.post(root+"arranjo_referencias",json={"referencias":refs,"duracao":2}).status_code,400)
+    def test_guia_ritmica_ataques_sem_copiar_audio(self):
+        import numpy as np
+        from midi_orfeu import extrair_pulsos,sintetizar_pulsos
+        sr=22050;duration=2;source=np.zeros(sr*duration,np.float32)
+        for at in (.2,.7,1.3):
+            start=round(at*sr);x=np.arange(round(.09*sr))/sr
+            source[start:start+len(x)]=.5*np.sin(2*np.pi*440*x)*np.exp(-x/.025)
+        pulses=extrair_pulsos(source,sr)
+        self.assertEqual(len(pulses),3,pulses)
+        for (detected,v),expected in zip(pulses,(.2,.7,1.3)):self.assertAlmostEqual(detected,expected,delta=.03)
+        guide=sintetizar_pulsos(pulses,duration,sr)
+        self.assertEqual(guide.shape,(sr*2,2))
+        self.assertTrue(np.all(guide[:round(.15*sr)]==0))
+        self.assertFalse(np.array_equal(guide[:,0],source))
+        self.assertEqual(extrair_pulsos(np.zeros(sr),sr),[])
+    def test_contexto_ritmico_usa_guia_e_nao_gravacao(self):
+        import numpy as np
+        from flask import Flask,jsonify
+        from editor_musical import registrar,_write_pcm
+        with tempfile.TemporaryDirectory() as d:
+            base=Path(d);ff=imageio_ffmpeg.get_ffmpeg_exe();sr=44100
+            tone(base/"mix.wav",440,seconds=2)
+            def resolve(u):
+                p=base/u.removeprefix("/gerados/")
+                return str(p) if p.is_file() else ""
+            a=Flask(__name__)
+            registrar(a,resolve,base,lambda:ff,lambda _:{"faixas":[]},lambda _:jsonify(erro="Sem IA"),lambda *a,**k:None)
+            c=a.test_client();root="/api/editor_musical/"
+            ref=c.post(root+"referencia",json={"url":"/gerados/mix.wav","inicio":0,"fim":1,"tipo":"ritmo","modo":"inspirar"})
+            self.assertEqual(ref.status_code,200,ref.json)
+            self.assertGreaterEqual(ref.json["pulsos"],1)
+            self.assertTrue(resolve(ref.json["midi"]))
+            context=c.post(root+"contexto_referencias",json={"referencias":[{"id":ref.json["id"]}]})
+            self.assertEqual(context.status_code,200,context.json)
+            guide=_pcm(ff,resolve(ref.json["guia"]),sr);rendered=_pcm(ff,resolve(context.json["url"]),sr)
+            np.testing.assert_array_equal(guide,rendered)
+            self.assertFalse(np.array_equal(guide,_pcm(ff,resolve(ref.json["url"]),sr)))
 if __name__=="__main__":unittest.main()

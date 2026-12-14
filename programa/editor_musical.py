@@ -475,11 +475,29 @@ def registrar(app, resolver, out, ffmpeg, separar, repaint, biblioteca, transcre
             return jsonify(erro=str(e)[:500]),500
 
     refdir=Path(out)/"editor_referencias"
+    def guia_ritmica(ident,meta):
+        from midi_orfeu import extrair_pulsos,sintetizar_pulsos,escrever_midi
+        ff=ffmpeg();mono=_pcm(ff,refdir/meta["audio"],22050).mean(axis=1)
+        pulses=extrair_pulsos(mono,22050)
+        if not pulses:raise ValueError("Nenhum ataque rítmico detectado. Selecione outro trecho ou a bateria isolada.")
+        duration=meta["duracao"]
+        pulses=[(a,v) for a,v in pulses if a<duration]
+        if not pulses:raise ValueError("Nenhum ataque dentro do recorte.")
+        guide=ident+"_ritmo.wav";midi=ident+".mid"
+        _write_pcm(ff,refdir/guide,sintetizar_pulsos(pulses,duration,44100),44100)
+        escrever_midi(str(refdir/midi),[(a,min(duration,a+.045),37,v,9) for a,v in pulses],120,"ORFEU - ataques ritmicos")
+        return {**meta,"guia":guide,"pulsos":len(pulses),"eventos_pulsos":pulses,"notas":0}
     def ref_meta(ident):
         if not isinstance(ident,str) or not re.fullmatch(r"[0-9a-f]{32}",ident):raise ValueError("ID de referência inválido.")
         meta=json.loads((refdir/(ident+".json")).read_text(encoding="utf-8"))
         if not (refdir/meta["audio"]).is_file():raise ValueError("Recorte não encontrado.")
-        if meta["tipo"]=="melodia" and (not meta.get("guia") or not (refdir/meta["guia"]).is_file() or not (refdir/(ident+".mid")).is_file()):raise ValueError("Guia melódica ausente.")
+        if meta["tipo"]=="ritmo" and not meta.get("guia"):
+            # Migrate legacy rhythm references from their immutable crop, never the whole song.
+            with state_lock:
+                meta=json.loads((refdir/(ident+".json")).read_text(encoding="utf-8"))
+                if not meta.get("guia"):
+                    meta=guia_ritmica(ident,meta);atomic_json(refdir/(ident+".json"),meta)
+        if meta["tipo"] in ("melodia","ritmo") and (not meta.get("guia") or not (refdir/meta["guia"]).is_file() or not (refdir/(ident+".mid")).is_file()):raise ValueError("Guia de referência ausente.")
         return meta
     def plan_item(ref):
         ident=ref.get("id");meta=ref_meta(ident)
@@ -495,7 +513,7 @@ def registrar(app, resolver, out, ffmpeg, separar, repaint, biblioteca, transcre
                 "sourceUrl":meta.get("sourceUrl",ref.get("sourceUrl","")),"trackUrl":meta.get("trackUrl",ref.get("trackUrl","")),
                 "url":prefix+meta["audio"],"guia":prefix+meta["guia"] if meta.get("guia") else None,
                 "midi":prefix+ident+".mid" if meta.get("guia") else None,
-                "metodo":meta.get("metodo","mono") if meta["tipo"]=="melodia" else None,
+                "metodo":meta.get("metodo","mono") if meta["tipo"]=="melodia" else None,"pulsos":meta.get("pulsos",0),
                 **{k:meta[k] for k in ("tipo","modo","duracao","pista","inicio","fim","notas")}}
     def validar_plano(refs,length=None):
         if not isinstance(refs,list) or len(refs)>12:raise ValueError("Máximo de 12 referências.")
@@ -570,6 +588,8 @@ def registrar(app, resolver, out, ffmpeg, separar, repaint, biblioteca, transcre
                 midi=ident+".mid";escrever_midi(str(refdir/midi),notes,120,"Guia ORFEU")
             meta={"tipo":tipo,"modo":modo,"duracao":b-a,"pista":label or "mix","inicio":a,"fim":b,"notas":len(notes),"audio":path.name,"guia":guide}
             meta.update({"sourceUrl":d["url"],"trackUrl":d.get("faixa") or d["url"],"eventos_notas":notes,"metodo":metodo if tipo=="melodia" else None})
+            if tipo=="ritmo":
+                meta=guia_ritmica(ident,meta);guide=meta["guia"];midi=ident+".mid"
             atomic_json(refdir/(ident+".json"),meta)
             prefix="/gerados/editor_referencias/"
             return jsonify(id=ident,url=prefix+path.name,guia=prefix+guide if guide else None,midi=prefix+midi if midi else None,**{k:v for k,v in meta.items() if k not in ("audio","guia")})
@@ -641,9 +661,9 @@ def registrar(app, resolver, out, ffmpeg, separar, repaint, biblioteca, transcre
             for ref in refs:
                 ident=ref.get("id","")
                 if not re.fullmatch(r"[0-9a-f]{32}",ident):raise ValueError("ID inválido.")
-                meta=json.loads((refdir/(ident+".json")).read_text(encoding="utf-8"))
-                # Melody-only context deliberately uses the extracted guide, not the recording.
-                name=meta["guia"] if meta["tipo"]=="melodia" else meta["audio"]
+                meta=ref_meta(ident)
+                # Melody and rhythm use only their derived guides, not the recording.
+                name=meta["guia"] if meta["tipo"] in ("melodia","ritmo") else meta["audio"]
                 parts.extend([_pcm(ff,refdir/name,sr),np.zeros((sr//4,2),np.float32)])
             mix=np.concatenate(parts[:-1],axis=0)
             # Don't quietly omit a selected fragment. Require manageable reference length.
@@ -720,7 +740,7 @@ def registrar(app, resolver, out, ffmpeg, separar, repaint, biblioteca, transcre
             # AI first, fixed-note layers afterwards, so repaint cannot erase them.
             for meta,a,b in plans:
                 if meta["modo"]!="inspirar":continue
-                filename=meta["guia"] if meta["tipo"]=="melodia" else meta["audio"]
+                filename=meta["guia"] if meta["tipo"] in ("melodia","ritmo") else meta["audio"]
                 refurl="/gerados/editor_referencias/"+filename
                 prompt=str(d.get("estilo") or "")+", use only the reference "+meta["tipo"]+" in the selected destination, preserve the surrounding arrangement"
                 resp=app.make_response(repaint({"url":d["url"] if current==src else "/gerados/"+Path(current).name,"inicio":a,"fim":b,"estilo":prompt,"letra":str(d.get("letra") or ""),"versoes":1,"referencia":refurl,"preescuta":True}))
