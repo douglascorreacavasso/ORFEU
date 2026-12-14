@@ -228,7 +228,8 @@ def registrar(app, resolver, out, ffmpeg, separar, repaint, biblioteca, transcre
     def pista_validada(src,url):
         if not url:return None,None
         st=os.stat(src);key=(src,st.st_size,st.st_mtime_ns)
-        match=next((f for f in cache.get(key,{}).get("faixas",[]) if f["url"]==url),None)
+        result=analise_salva(src)
+        match=next((f for f in (result or {}).get("faixas",[]) if f["url"]==url),None)
         if not match:raise ValueError("Reanalise a música para selecionar uma pista válida.")
         path=resolver(url)
         if not path or not os.path.isfile(path):raise ValueError("Pista não encontrada.")
@@ -240,6 +241,116 @@ def registrar(app, resolver, out, ffmpeg, separar, repaint, biblioteca, transcre
     def fingerprint(src):
         s=os.stat(src)
         return [os.path.realpath(src),s.st_size,s.st_mtime_ns]
+
+
+    import hashlib
+    workspace=Path(out)/"editor_projetos"
+    state_lock=threading.RLock()
+    def keypath(src,suffix):
+        key=hashlib.sha256(os.path.realpath(src).encode("utf-8")).hexdigest()
+        return workspace/(key+suffix+".json")
+    def atomic_json(path,data):
+        path.parent.mkdir(parents=True,exist_ok=True)
+        tmp=path.with_name(path.name+"."+uuid.uuid4().hex+".tmp")
+        try:
+            with tmp.open("w",encoding="utf-8") as f:
+                json.dump(data,f,ensure_ascii=False,allow_nan=False)
+                f.flush();os.fsync(f.fileno())
+            os.replace(tmp,path)
+        finally:tmp.unlink(missing_ok=True)
+    def analise_salva(src):
+        path=keypath(src,"_analise")
+        try:
+            record=json.loads(path.read_text(encoding="utf-8"))
+            if record["fonte"]!=fingerprint(src):return None
+            result=record["resultado"]
+            if any(not resolver(f["url"]) or fingerprint(resolver(f["url"]))!=record["pistas"][f["url"]] for f in result["faixas"]):return None
+            return result
+        except (OSError,ValueError,KeyError,TypeError):return None
+    def guardar_analise(src,result):
+        atomic_json(keypath(src,"_analise"),{"fonte":fingerprint(src),"resultado":result,
+                    "pistas":{f["url"]:fingerprint(resolver(f["url"])) for f in result["faixas"]}})
+    def payload_hash(d,a,b,alvo):
+        info={"inicio":round(a*44100),"fim":round(b*44100),"alvo":alvo,
+              "faixa":str(d.get("faixa") or ""),"instrucao":str(d.get("instrucao") or "").strip(),
+              "letra":str(d.get("letra") or "").strip(),"estilo":str(d.get("estilo") or ""),
+              "efeitos":d.get("efeitos") or []}
+        return hashlib.sha256(json.dumps(info,ensure_ascii=False,sort_keys=True,separators=(",",":"),allow_nan=False).encode()).hexdigest()
+    def read_patch(ident,src,require_audio=False):
+        import numpy as np
+        if not isinstance(ident,str) or not re.fullmatch(r"[0-9a-f]{32}",ident):raise ValueError("ID de prévia inválido.")
+        path=patchdir/(ident+".npz")
+        if not path.is_file():raise ValueError("Prévia não encontrada.")
+        with np.load(path,allow_pickle=False) as z:
+            meta=json.loads(str(z["meta"]));meta["delta"]=z["delta"]
+        if meta["fonte"]!=fingerprint(src):raise ValueError("Prévia pertence a outra versão da música.")
+        if require_audio and not all((patchdir/(ident+suffix)).is_file() for suffix in (".wav","_antes.wav")):raise ValueError("Áudio de prévia ausente.")
+        if meta["delta"].shape!=(meta["hi"]-meta["lo"],2) or not np.isfinite(meta["delta"]).all():raise ValueError("Prévia danificada.")
+        return meta
+    def valid_marks(src,marks):
+        if not isinstance(marks,list) or len(marks)>100:raise ValueError("Máximo de 100 marcações.")
+        clean=[];seen=set()
+        for m in marks:
+            ident=m["id"];d=m["payload"]
+            if not isinstance(ident,int) or ident<1 or ident in seen:raise ValueError("Marcação inválida.")
+            seen.add(ident)
+            if resolver(d.get("url"))!=src:raise ValueError("Marcação pertence a outra música.")
+            a,b=float(d["inicio"]),float(d["fim"])
+            if not math.isfinite(a) or not math.isfinite(b) or not 0<=a<b or b-a>600:raise ValueError("Intervalo inválido.")
+            alvo=d.get("alvo")
+            if alvo not in ("mix","vocals","drums","bass","guitar","piano","other"):raise ValueError("Pista inválida.")
+            ops=d.get("efeitos") or []
+            if not isinstance(ops,list) or len(ops)>12:raise ValueError("Cadeia inválida.")
+            for op in ops:
+                if op.get("op")=="normalize":
+                    val=float(op.get("valor"))
+                    if not math.isfinite(val) or not -18<=val<=-1:raise ValueError("Pico inválido.")
+                else:_effect_filter(op.get("op"),op.get("valor"),b-a)
+            if len(str(d.get("instrucao","")))>3000 or len(str(d.get("letra","")))>10000:raise ValueError("Texto muito longo.")
+            preview=m.get("preview")
+            if preview:
+                try:
+                    pid=preview["id"];meta=read_patch(pid,src,True)
+                    if meta["alvo"]!=alvo or meta["lo"]!=round(a*44100) or meta["hi"]!=round(b*44100) or meta.get("config")!=payload_hash(d,a,b,alvo):raise ValueError("Configuração alterada.")
+                    preview={"id":pid,"url":"/gerados/editor_patches/"+pid+".wav","antes":"/gerados/editor_patches/"+pid+"_antes.wav","duracao":b-a,"aviso":str(preview.get("aviso",""))[:300]}
+                except (ValueError,KeyError,TypeError,OSError):preview=None
+            clean.append({"id":ident,"color":str(m.get("color",""))[:16],"payload":d,"preview":preview,"approved":bool(preview and m.get("approved"))})
+        return clean
+
+    @app.post("/api/editor_musical/projeto", endpoint="editor_musical_projeto")
+    def projeto():
+        d=request.get_json(silent=True) or {}
+        try:
+            src=fonte(d);path=keypath(src,"_projeto")
+            with state_lock:
+                if d.get("acao")=="salvar":
+                    marks=valid_marks(src,d.get("marcacoes"))
+                    atomic_json(path,{"fonte":fingerprint(src),"marcacoes":marks})
+                    return jsonify(ok=True,marcacoes=marks)
+                if not path.is_file():return jsonify(marcacoes=[])
+                record=json.loads(path.read_text(encoding="utf-8"))
+                if record["fonte"]!=fingerprint(src):return jsonify(marcacoes=[],aviso="Arquivo de origem mudou; projeto anterior não foi restaurado.")
+                return jsonify(marcacoes=valid_marks(src,record["marcacoes"]))
+        except (ValueError,TypeError,KeyError) as e:return jsonify(erro=str(e)),400
+        except Exception as e:return jsonify(erro=str(e)[:500]),500
+
+    @app.post("/api/editor_musical/escutar_conjunto", endpoint="editor_musical_escutar_conjunto")
+    def escutar_conjunto():
+        d=request.get_json(silent=True) or {}
+        try:
+            src=fonte(d);ff=ffmpeg();sr=44100;a,b=intervalo(d,duracao(ff,src));ids=d.get("patches")
+            if not .02<=b-a<=60 or not isinstance(ids,list) or not 1<=len(ids)<=100 or len(set(ids))!=len(ids):raise ValueError("Seleção ou prévias inválidas.")
+            original=recortar(ff,src,a,b,sr);lo=round(a*sr);hi=round(b*sr);items=[]
+            for ident in ids:
+                m=read_patch(ident,src);start=max(lo,m["lo"]);end=min(hi,m["hi"])
+                if start<end:items.append({"lo":start-lo,"hi":end-lo,"alvo":m["alvo"],"delta":m["delta"][start-m["lo"]:end-m["lo"]]})
+            if not items:raise ValueError("Nenhuma prévia aprovada neste intervalo.")
+            result=montar_deltas(original,items)
+            patchdir.mkdir(parents=True,exist_ok=True)
+            name="conjunto_"+uuid.uuid4().hex+".wav";_write_pcm(ff,patchdir/name,result,sr)
+            return jsonify(url="/gerados/editor_patches/"+name,duracao=b-a,aplicados=len(items))
+        except (ValueError,TypeError,KeyError) as e:return jsonify(erro=str(e)),400
+        except Exception as e:return jsonify(erro=str(e)[:500]),500
 
     @app.post("/api/editor_musical/preescuta", endpoint="editor_musical_preescuta")
     def preescuta():
@@ -284,7 +395,7 @@ def registrar(app, resolver, out, ffmpeg, separar, repaint, biblioteca, transcre
             if fingerprint(src)!=source_id:raise ValueError("Fonte alterada durante a pré-escuta.")
             patchdir.mkdir(parents=True,exist_ok=True)
             ident=uuid.uuid4().hex
-            meta={"fonte":source_id,"alvo":alvo,"lo":round(a*sr),"hi":round(b*sr)}
+            meta={"fonte":source_id,"alvo":alvo,"lo":round(a*sr),"hi":round(b*sr),"config":payload_hash(d,a,b,alvo)}
             np.savez_compressed(patchdir/(ident+".npz"),delta=delta,meta=json.dumps(meta))
             _write_pcm(ff,patchdir/(ident+".wav"),original+delta,sr)
             _write_pcm(ff,patchdir/(ident+"_antes.wav"),original,sr)
@@ -459,9 +570,11 @@ def registrar(app, resolver, out, ffmpeg, separar, repaint, biblioteca, transcre
         if not lock.acquire(False):return jsonify(erro="Outra análise musical está em execução."),409
         try:
             st=os.stat(src);key=(src,st.st_size,st.st_mtime_ns)
-            if key in cache and not cache[key].get("aviso") and all(resolver(f["url"]) for f in cache[key]["faixas"]):
-                return jsonify(cache[key])
-            result=separar(d["url"])
+            saved=analise_salva(src)
+            if saved and not saved.get("aviso"):
+                cache[key]=saved
+                return jsonify(saved)
+            result=saved or separar(d["url"])
             if not result.get("faixas"):
                 return jsonify(erro=result.get("erro","Nenhuma faixa separada.")),503
             tracks=[{"nome":f["nome"],"url":f["url"]} for f in result["faixas"]]
@@ -483,6 +596,7 @@ def registrar(app, resolver, out, ffmpeg, separar, repaint, biblioteca, transcre
             result={"faixas":tracks,"letra":lyrics,"aviso":notice}
             if len(cache)>=8:cache.pop(next(iter(cache)))
             cache[key]=result
+            guardar_analise(src,result)
             return jsonify(result)
         except Exception as e:return jsonify(erro=str(e)[:500]),500
         finally:lock.release()
@@ -532,7 +646,8 @@ def registrar(app, resolver, out, ffmpeg, separar, repaint, biblioteca, transcre
             src=fonte(d);ff=ffmpeg();a,b=intervalo(d,duracao(ff,src))
             selected=d.get("faixa");stems=[]
             if selected:
-                matches=[v for k,v in cache.items() if k[0]==src and any(f["url"]==selected for f in v["faixas"])]
+                saved=analise_salva(src)
+                matches=[saved] if saved and any(f["url"]==selected for f in saved["faixas"]) else []
                 if not matches:raise ValueError("Reanalise as pistas antes de editá-las.")
                 expected={f["url"] for f in matches[-1]["faixas"]}
                 if set(d.get("faixas") or [])!=expected:raise ValueError("Conjunto de pistas inválido.")

@@ -1740,8 +1740,10 @@ def _resolver_local(url):
         rel = rel[len("gerados/"):]
     for cand in (os.path.join(OUT_DIR, rel), os.path.join(OUT_DIR, os.path.basename(rel)),
                  os.path.join(APP_DIR, url.lstrip("/"))):
-        cand = os.path.abspath(cand)
-        if cand.startswith(os.path.abspath(APP_DIR)) and os.path.isfile(cand):
+        cand = os.path.realpath(cand)
+        try:inside=os.path.commonpath([os.path.realpath(APP_DIR),cand])==os.path.realpath(APP_DIR)
+        except ValueError:inside=False
+        if inside and os.path.isfile(cand):
             return cand
     return ""
 
