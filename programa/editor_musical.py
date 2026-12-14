@@ -45,7 +45,7 @@ def registrar(app, resolver, out, ffmpeg, separar, repaint, biblioteca):
         if not p or not os.path.isfile(p):
             raise ValueError("Áudio não encontrado.")
         return p
-    @app.post("/api/editor_musical/analisar")
+    @app.post("/api/editor_musical/analisar", endpoint="editor_musical_analisar")
     def analisar():
         d=request.get_json(silent=True) or {}
         try:src=fonte(d)
@@ -77,7 +77,7 @@ def registrar(app, resolver, out, ffmpeg, separar, repaint, biblioteca):
             return jsonify(result)
         except Exception as e:return jsonify(erro=str(e)[:500]),500
         finally:lock.release()
-    @app.post("/api/editor_musical/regerar")
+    @app.post("/api/editor_musical/regerar", endpoint="editor_musical_regerar")
     def regerar():
         d=request.get_json(silent=True) or {}
         try:
@@ -89,7 +89,7 @@ def registrar(app, resolver, out, ffmpeg, separar, repaint, biblioteca):
             return repaint({"url":d["url"],"inicio":a,"fim":b,"estilo":prompt,"letra":text,"versoes":2})
         except (ValueError,TypeError) as e:return jsonify(erro=str(e)),400
         except Exception as e:return jsonify(erro=str(e)[:500]),500
-    @app.post("/api/editor_musical/ganho")
+    @app.post("/api/editor_musical/ganho", endpoint="editor_musical_ganho")
     def aplicar_ganho():
         d=request.get_json(silent=True) or {}
         try:
