@@ -35,6 +35,34 @@ def ganho(ff, src, dst, a,b,db, stems=(), selected=None):
         cmd+=["-i",str(src),"-af",f"volume={db}dB:enable='between(t,{a},{b})'"]
     subprocess.run(cmd+["-c:a","pcm_s16le",str(dst)],check=True,capture_output=True,timeout=300)
 
+def colar_regiao(ff, src, candidate, dst, a, b, sr=44100):
+    import numpy as np
+    def pcm(path):
+        p=subprocess.run([ff,"-nostdin","-v","error","-i",str(path),"-vn","-ar",str(sr),"-ac","2","-f","f32le","pipe:1"],capture_output=True,check=True,timeout=180)
+        return np.frombuffer(p.stdout,dtype="<f4").reshape(-1,2)
+    original=pcm(src)
+    generated=pcm(candidate)
+    lo=max(0,round(a*sr)); hi=min(len(original),round(b*sr)); n=hi-lo
+    if n<=0:raise ValueError("Região de áudio vazia.")
+    tolerance=int(.15*sr)
+    # ACE-Step repaint normally returns a full song. A segment-only result is
+    # accepted only when its duration matches the selection, never stretched silently.
+    if abs(len(generated)-len(original))<=tolerance:
+        region=generated[lo:min(hi,len(generated))]
+    elif abs(len(generated)-n)<=tolerance:
+        region=generated[:n]
+    else:raise ValueError("A duração da versão IA é incompatível com a seleção.")
+    if len(region)<n:
+        region=np.concatenate([region,original[lo+len(region):hi]],axis=0)
+    region=region.copy()
+    fade=min(round(.03*sr),n//2)
+    if fade:
+        weight=np.linspace(0,1,fade,dtype=np.float32)[:,None]
+        region[:fade]=original[lo:lo+fade]*(1-weight)+region[:fade]*weight
+        region[-fade:]=original[hi-fade:hi]*weight+region[-fade:]*(1-weight)
+    result=original.copy();result[lo:hi]=region
+    subprocess.run([ff,"-nostdin","-y","-v","error","-f","f32le","-ar",str(sr),"-ac","2","-i","pipe:0","-c:a","pcm_f32le",str(dst)],input=result.astype("<f4").tobytes(),capture_output=True,check=True,timeout=180)
+
 def registrar(app, resolver, out, ffmpeg, separar, repaint, biblioteca):
     from flask import request,jsonify
     lock=threading.Lock()
@@ -86,7 +114,24 @@ def registrar(app, resolver, out, ffmpeg, separar, repaint, biblioteca):
             if not instr and not text:raise ValueError("Informe uma instrução ou letra.")
             if len(instr)>3000 or len(text)>10000:raise ValueError("Instrução ou letra muito longa.")
             prompt=", ".join(v for v in [str(d.get("estilo") or ""),instr] if v)
-            return repaint({"url":d["url"],"inicio":a,"fim":b,"estilo":prompt,"letra":text,"versoes":2})
+            resp=app.make_response(repaint({"url":d["url"],"inicio":a,"fim":b,"estilo":prompt,"letra":text,"versoes":2}))
+            if resp.status_code>=400:return resp
+            result=resp.get_json() or {}
+            urls=result.get("urls") or ([result["url"]] if result.get("url") else [])
+            final=[];errors=[]
+            for u in urls:
+                p=resolver(u)
+                if not p:continue
+                name="regiao_"+uuid.uuid4().hex+".wav";dst=Path(out)/name
+                try:
+                    colar_regiao(ffmpeg(),src,p,dst,a,b)
+                    url="/gerados/"+name
+                    biblioteca("Trecho recriado",url,tags=["musica","repaint","regiao"],tipo="musica")
+                    final.append(url)
+                except Exception as exc:
+                    dst.unlink(missing_ok=True);errors.append(str(exc)[:200])
+            if not final:return jsonify(erro="Nenhuma versão compatível com a região. "+"; ".join(errors)),502
+            return jsonify(url=final[0],urls=final,aviso="; ".join(errors))
         except (ValueError,TypeError) as e:return jsonify(erro=str(e)),400
         except Exception as e:return jsonify(erro=str(e)[:500]),500
     @app.post("/api/editor_musical/ganho", endpoint="editor_musical_ganho")

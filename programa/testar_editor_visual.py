@@ -62,7 +62,9 @@ def main():
                 page.locator("#oe-start").fill("5");page.locator("#oe-start").dispatch_event("change")
                 page.locator("#oe-end").fill("8");page.locator("#oe-end").dispatch_event("change")
                 page.locator("#oe-use-lyrics").click()
-                assert "O céu vai brilhar" in page.locator("#oe-lyrics").input_value()
+                assert page.locator("#oe-start").input_value()=="5.00"
+                assert page.locator("#oe-end").input_value()=="8.00"
+                assert page.locator("#oe-lyrics").input_value()=="[Teste] O céu vai brilhar"
                 page.locator("#oe-prompt").fill("Deixe a bateria mais suave, mantendo a melodia.")
                 page.locator("#oe-gain-apply").click()
                 page.wait_for_function("document.querySelector('#oe-status').textContent.includes('Versões prontas')")

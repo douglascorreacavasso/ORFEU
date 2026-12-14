@@ -5,7 +5,7 @@ import struct
 import unittest
 from pathlib import Path
 import imageio_ffmpeg
-from editor_musical import intervalo, ganho, duracao
+from editor_musical import intervalo, ganho, duracao, colar_regiao
 
 def tone(path, freq=220, seconds=3):
     with wave.open(str(path),"wb") as w:
@@ -27,4 +27,19 @@ class EditorTest(unittest.TestCase):
             def rms(a,b):return math.sqrt(sum(x*x for x in s[a:b])/(b-a))
             self.assertLess(rms(18000,28000),rms(1000,10000)*.35)
             self.assertAlmostEqual(rms(35000,45000)/rms(1000,10000),1,places=2)
+    def test_colagem_preserva_fora_da_regiao(self):
+        import numpy as np
+        import subprocess
+        with tempfile.TemporaryDirectory() as d:
+            src=Path(d)/"a.wav";candidate=Path(d)/"b.wav";dst=Path(d)/"c.wav"
+            tone(src,220);tone(candidate,660)
+            ff=imageio_ffmpeg.get_ffmpeg_exe()
+            colar_regiao(ff,src,candidate,dst,1,2,sr=16000)
+            def pcm(p):
+                return np.frombuffer(subprocess.check_output([ff,"-v","error","-i",str(p),"-ar","16000","-ac","2","-f","f32le","pipe:1"]),dtype="<f4").reshape(-1,2)
+            a,b,c=pcm(src),pcm(candidate),pcm(dst)
+            self.assertTrue(np.array_equal(a[:16000],c[:16000]))
+            self.assertTrue(np.array_equal(a[32000:],c[32000:]))
+            self.assertTrue(np.array_equal(b[16500:31500],c[16500:31500]))
+            self.assertEqual(len(a),len(c))
 if __name__=="__main__":unittest.main()

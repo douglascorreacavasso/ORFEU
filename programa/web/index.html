@@ -259,7 +259,8 @@ html[data-tema="neon"] .field{background:#08192acc;border-color:#345b82}
 #cmp-styles-list{display:flex;flex-wrap:wrap;gap:6px;max-height:140px;overflow:auto}
 #cmp-styles-list button{font-size:11px;padding:5px 9px}
 #cmp-styles-list button[aria-pressed=true]{border-color:var(--cyan);color:var(--cyan);background:#1c426766}
-#cmp-editor{margin-top:14px;min-width:0}
+#cmp-editor{margin-top:0;min-width:0;order:-1}
+#cmp-editor[hidden]{display:none!important}
 .orf-editor{padding:14px;display:grid;gap:10px}
 .orf-editor h2{font-size:17px}.orf-toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .orf-timeline{overflow:auto;border:1px solid var(--line2);border-radius:10px;background:#09182770}
