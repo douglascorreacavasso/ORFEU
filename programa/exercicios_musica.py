@@ -35,6 +35,7 @@ import urllib.request
 AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, AQUI)
 from estado_exercicios import audio_presente, reparar_audios, audios_referenciados_presentes
+from persistencia_galeria import salvar_json, salvar_texto
 sys.path.insert(0, r"E:\PROJETOS\ORFEU\ORIGEM_E\ORFEU_TRABALHO\TESTES_QUALIDADE")
 os.chdir(AQUI)
 GAL = r"E:\PROJETOS\ORFEU\ORIGEM_E\ORFEU_TRABALHO\GALERIA_EXERCICIOS"
@@ -509,7 +510,7 @@ document.querySelectorAll('audio').forEach(a=>{{const box=a.closest('.ex'); cons
   if(atual&&atual!==ult){{ult=atual; k.scrollTop=atual.offsetTop-k.offsetTop-60;}} }});
  ws.forEach(p=>p.onclick=()=>{{a.currentTime=+p.dataset.s; a.play();}}); }});
 </script></body></html>'''
-    open(os.path.join(GAL, "index.html"), "w", encoding="utf-8").write(html)
+    salvar_texto(os.path.join(GAL, "index.html"), html)
     repadronizar()
 
 
@@ -533,7 +534,7 @@ def main(quantas=10):
             ja.add(c)
             if len(lista) >= quantas:
                 break
-        json.dump(lista, open(lista_arq, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+        salvar_json(lista_arq, lista)
     log(len(lista), "musicas;", len(vozes), "vozes no catalogo")
     if not vozes:
         log("Nenhuma referência vocal válida. Restaure o catálogo e execute novamente.")
@@ -566,7 +567,7 @@ def main(quantas=10):
             reparados = reparar_audios(it, pasta)
             if reparados:
                 log("Exercícios com áudio ausente; reagendados:", n, reparados)
-                json.dump(it, open(arq_item, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+                salvar_json(arq_item, it)
             # trecho de 40 s onde a voz canta
             if not audio_presente(pasta, it.get("original")):
                 mt = (item["medidas"].get("melhor_trecho_s") or {}).get("vocals")
@@ -584,7 +585,7 @@ def main(quantas=10):
                 os.remove(voz_tmp)
                 it["letra"], it["idioma"] = em_linhas(letra), lang
                 it["leitor_letra"] = "faster-whisper medium (de fora, so referencia)"
-                json.dump(it, open(arq_item, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+                salvar_json(arq_item, it)
             letra, lang = it["letra"], it.get("idioma") or "pt"
             if (it.get("versao") or 1) < 2:
                 # 30/11 noite: o Orfeu entende a CONSTRUCAO da musica inteira (verso, pre-refrao, refrao, quantas vezes,
@@ -594,7 +595,7 @@ def main(quantas=10):
                 ini0 = float(it.get("inicio_s") or 0) if fonte != orig else 0.0
                 try:
                     est = AN.estrutura(fonte, lang, guardar_voz=(os.path.join(pasta, "voz_original.wav"), ini0, ini0 + 40))
-                    json.dump(est, open(os.path.join(pasta, "estrutura.json"), "w", encoding="utf-8"), ensure_ascii=False)
+                    salvar_json(os.path.join(pasta, "estrutura.json"), est, indent=None)
                     it["analise_original"] = AN.janela(est, ini0, ini0 + 40)
                     it["estrutura_resumo"] = est["resumo"]
                     it["estrutura_mapa"] = [{k: s_[k] for k in ("ini", "fim", "nome", "vez", "vezes")} for s_ in est["secoes"]]
@@ -614,7 +615,7 @@ def main(quantas=10):
                     it.get(k, {}).pop("karaoke", None)
                 it.pop("karaoke_original", None)
                 it["versao"] = 2
-                json.dump(it, open(arq_item, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+                salvar_json(arq_item, it)
             if (it.get("versao") or 1) < 3:
                 # 07/12 (doug): o arquivo 3 passa a ser a VOZ DA CANTORA em inglês com outros instrumentos, e o 5 outra voz com
                 # outros instrumentos e OUTRO RITMO: as versões antigas desses dois saem e são refeitas no mesmo lugar
@@ -624,7 +625,7 @@ def main(quantas=10):
                         os.remove(os.path.join(pasta, e_["arquivo"]))
                     it[k] = {}
                 it["versao"] = VERSAO
-                json.dump(it, open(arq_item, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+                salvar_json(arq_item, it)
             letra_motor = it.get("letra_tags") or letra          # letra com [Verse]/[Chorus] para o motor
             voz_cantora = os.path.join(pasta, "voz_original.wav")
             estilo_base = f"{item['medidas'].get('bpm') and int(item['medidas']['bpm'])} bpm, {item['medidas'].get('tom') or ''} {item['medidas'].get('escala') or ''}".strip()
@@ -658,7 +659,7 @@ def main(quantas=10):
                 except Exception as e:
                     it.setdefault(chave, {})["erro"] = repr(e)[:200]
                     it[chave]["tentativas"] = it[chave].get("tentativas", 0) + 1
-                json.dump(it, open(arq_item, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+                salvar_json(arq_item, it)
 
             # 30/11: versao que nao cantou a mesma letra -> guarda a antiga ao lado e refaz com mais fidelidade ao original
             refazendo = {}
@@ -711,7 +712,7 @@ def main(quantas=10):
                                    "idioma": para, "tradutor": TL.PROGRAMA})
                     except Exception as e:
                         e3["erro"] = "traducao: " + repr(e)[:160]
-                json.dump(it, open(arq_item, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+                salvar_json(arq_item, it)
             if e3.get("letra"):
                 lingua = "English" if para == "en" else "Brazilian Portuguese"
                 gerar("ex3", f"same singer and same voice as the reference vocals, same melody, same rhythm and same arrangement, "
@@ -785,7 +786,7 @@ def main(quantas=10):
                             e["medida"]["dif_tom_semitons"] = round(12 * math.log2(f_v / f_or), 1)
                     except Exception as ex:
                         e["analise_erro"] = repr(ex)[:200]
-            json.dump(it, open(arq_item, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+            salvar_json(arq_item, it)
             galeria()
             log(f"musica {n} pronta:", {k: it.get(k, {}).get("medida", {}).get("nota") for k in ("ex1", "ex2", "ex3", "ex4")})
     finally:
@@ -798,7 +799,7 @@ def main(quantas=10):
                  if pronta(json.load(open(f, encoding="utf-8")), os.path.dirname(f)))
     log(f"{feitos} de {len(lista)} musicas com os 3 exercicios medidos")
     if feitos >= quantas:
-        open(os.path.join(GAL, "FIM.txt"), "w").write(time.strftime("%Y-%m-%d %H:%M"))
+        salvar_texto(os.path.join(GAL, "FIM.txt"), time.strftime("%Y-%m-%d %H:%M"))
         log("FIM")
 
 

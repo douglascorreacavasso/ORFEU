@@ -20,6 +20,7 @@ sys.path.insert(0, AQUI)
 sys.path.insert(0, r"E:\PROJETOS\ORFEU\ORIGEM_E\ORFEU_TRABALHO\TESTES_QUALIDADE")
 os.chdir(AQUI)
 import exercicios_musica as X  # noqa: E402
+from persistencia_galeria import salvar_json, salvar_texto
 
 POR_RODADA = 25
 
@@ -57,7 +58,7 @@ def main():
             falta.append((f, pend))
     X.log(f"karaoke: {len(falta)} musicas com legenda faltando")
     if not falta:
-        open(os.path.join(X.GAL, "KARAOKE_FIM.txt"), "w").write(time.strftime("%Y-%m-%d %H:%M"))
+        salvar_texto(os.path.join(X.GAL, "KARAOKE_FIM.txt"), time.strftime("%Y-%m-%d %H:%M"))
         return
     X.pegar_trava()
     try:
@@ -75,13 +76,13 @@ def main():
                     it["karaoke_original"] = pal
                 else:
                     it[chave]["karaoke"] = pal
-            json.dump(it, open(f, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+            salvar_json(f, it)
             X.log(f"karaoke pronto: musica {it['n']}")
     finally:
         X.soltar_trava()
     X.galeria()
     if len(falta) <= POR_RODADA:
-        open(os.path.join(X.GAL, "KARAOKE_FIM.txt"), "w").write(time.strftime("%Y-%m-%d %H:%M"))
+        salvar_texto(os.path.join(X.GAL, "KARAOKE_FIM.txt"), time.strftime("%Y-%m-%d %H:%M"))
 
 
 if __name__ == "__main__":
