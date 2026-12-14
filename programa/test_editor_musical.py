@@ -106,4 +106,51 @@ class EditorTest(unittest.TestCase):
         notes=notas_melodia(y,sr)
         self.assertTrue(any(n[2]==69 for n in notes),notes)
         self.assertTrue(any(n[2]==72 for n in notes),notes)
+    def test_projeto_reabre_com_patches_e_pistas_apos_restart(self):
+        from flask import Flask, jsonify
+        from editor_musical import registrar
+        import numpy as np
+        with tempfile.TemporaryDirectory() as d:
+            base=Path(d);src=base/"mix.wav";stem=base/"stem.wav"
+            tone(src,220);tone(stem,440)
+            def resolve(u):
+                if not isinstance(u,str) or not u.startswith("/gerados/"):return ""
+                p=(base/u[len("/gerados/"):]).resolve()
+                return str(p) if p.is_relative_to(base) and p.is_file() else ""
+            calls=[]
+            def separate(url):
+                calls.append(url)
+                return {"faixas":[{"nome":"vocals","url":"/gerados/stem.wav"}]}
+            def app():
+                a=Flask(__name__)
+                registrar(a,resolve,base,imageio_ffmpeg.get_ffmpeg_exe,separate,
+                          lambda _:jsonify(erro="Sem IA"),lambda *a,**k:None,transcrever=lambda _:[])
+                return a.test_client()
+            root="/api/editor_musical/"
+            c=app();url="/gerados/mix.wav"
+            self.assertEqual(c.post(root+"analisar",json={"url":url}).status_code,200)
+            payload={"url":url,"inicio":.5,"fim":1.5,"alvo":"vocals","faixa":"/gerados/stem.wav",
+                     "instrucao":"","letra":"","estilo":"","efeitos":[{"op":"gain","valor":-6}]}
+            pre=c.post(root+"preescuta",json=payload)
+            self.assertEqual(pre.status_code,200,pre.json)
+            m={"id":1,"color":"#5ce1e6","payload":payload,"preview":pre.json,"approved":True}
+            saved=c.post(root+"projeto",json={"url":url,"acao":"salvar","marcacoes":[m]})
+            self.assertTrue(saved.json["marcacoes"][0]["approved"],saved.json)
+            # New Flask app: no in-memory cache or previous client.
+            c=app()
+            self.assertEqual(c.post(root+"analisar",json={"url":url}).status_code,200)
+            self.assertEqual(len(calls),1)
+            recovered=c.post(root+"projeto",json={"url":url,"acao":"abrir"}).json["marcacoes"]
+            self.assertTrue(recovered[0]["approved"])
+            pid=pre.json["id"]
+            combined=c.post(root+"escutar_conjunto",json={"url":url,"inicio":.7,"fim":1.2,"patches":[pid]})
+            self.assertEqual(combined.status_code,200,combined.json)
+            self.assertEqual(len(_pcm(imageio_ffmpeg.get_ffmpeg_exe(),resolve(combined.json["url"]),44100)),22050)
+            m["payload"]={**payload,"efeitos":[{"op":"gain","valor":-12}]}
+            saved=c.post(root+"projeto",json={"url":url,"acao":"salvar","marcacoes":[m]})
+            self.assertFalse(saved.json["marcacoes"][0]["approved"])
+            self.assertIsNone(saved.json["marcacoes"][0]["preview"])
+            # A different source fingerprint must not recover an old project.
+            tone(src,330,seconds=4)
+            self.assertEqual(c.post(root+"projeto",json={"url":url,"acao":"abrir"}).json["marcacoes"],[])
 if __name__=="__main__":unittest.main()

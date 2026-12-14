@@ -276,16 +276,20 @@ def registrar(app, resolver, out, ffmpeg, separar, repaint, biblioteca, transcre
               "letra":str(d.get("letra") or "").strip(),"estilo":str(d.get("estilo") or ""),
               "efeitos":d.get("efeitos") or []}
         return hashlib.sha256(json.dumps(info,ensure_ascii=False,sort_keys=True,separators=(",",":"),allow_nan=False).encode()).hexdigest()
-    def read_patch(ident,src,require_audio=False):
+    def read_patch(ident,src,require_audio=False,metadata_only=False):
         import numpy as np
         if not isinstance(ident,str) or not re.fullmatch(r"[0-9a-f]{32}",ident):raise ValueError("ID de prévia inválido.")
         path=patchdir/(ident+".npz")
         if not path.is_file():raise ValueError("Prévia não encontrada.")
-        with np.load(path,allow_pickle=False) as z:
-            meta=json.loads(str(z["meta"]));meta["delta"]=z["delta"]
+        import zipfile
+        try:
+            with np.load(path,allow_pickle=False) as z:
+                meta=json.loads(str(z["meta"]))
+                if not metadata_only:meta["delta"]=z["delta"]
+        except (OSError,ValueError,EOFError,KeyError,zipfile.BadZipFile) as e:raise ValueError("Arquivo de prévia inválido.") from e
         if meta["fonte"]!=fingerprint(src):raise ValueError("Prévia pertence a outra versão da música.")
         if require_audio and not all((patchdir/(ident+suffix)).is_file() for suffix in (".wav","_antes.wav")):raise ValueError("Áudio de prévia ausente.")
-        if meta["delta"].shape!=(meta["hi"]-meta["lo"],2) or not np.isfinite(meta["delta"]).all():raise ValueError("Prévia danificada.")
+        if not metadata_only and (meta["delta"].shape!=(meta["hi"]-meta["lo"],2) or not np.isfinite(meta["delta"]).all()):raise ValueError("Prévia danificada.")
         return meta
     def valid_marks(src,marks):
         if not isinstance(marks,list) or len(marks)>100:raise ValueError("Máximo de 100 marcações.")
@@ -310,7 +314,7 @@ def registrar(app, resolver, out, ffmpeg, separar, repaint, biblioteca, transcre
             preview=m.get("preview")
             if preview:
                 try:
-                    pid=preview["id"];meta=read_patch(pid,src,True)
+                    pid=preview["id"];meta=read_patch(pid,src,True,metadata_only=True)
                     if meta["alvo"]!=alvo or meta["lo"]!=round(a*44100) or meta["hi"]!=round(b*44100) or meta.get("config")!=payload_hash(d,a,b,alvo):raise ValueError("Configuração alterada.")
                     preview={"id":pid,"url":"/gerados/editor_patches/"+pid+".wav","antes":"/gerados/editor_patches/"+pid+"_antes.wav","duracao":b-a,"aviso":str(preview.get("aviso",""))[:300]}
                 except (ValueError,KeyError,TypeError,OSError):preview=None
@@ -413,14 +417,7 @@ def registrar(app, resolver, out, ffmpeg, separar, repaint, biblioteca, transcre
             src=fonte(d);ff=ffmpeg();ids=d.get("patches")
             if not isinstance(ids,list) or not 1<=len(ids)<=100 or len(set(ids))!=len(ids):raise ValueError("Lista de prévias aprovadas inválida.")
             source_id=fingerprint(src);items=[]
-            for ident in ids:
-                if not isinstance(ident,str) or not re.fullmatch(r"[0-9a-f]{32}",ident):raise ValueError("ID inválido.")
-                path=patchdir/(ident+".npz")
-                if not path.is_file():raise ValueError("Prévia não encontrada.")
-                with np.load(path,allow_pickle=False) as z:
-                    m=json.loads(str(z["meta"]))
-                    if m["fonte"]!=source_id:raise ValueError("Prévia pertence a outra versão da música.")
-                    m["delta"]=z["delta"];items.append(m)
+            for ident in ids:items.append(read_patch(ident,src))
             result=montar_deltas(_pcm(ff,src,44100),items)
             if fingerprint(src)!=source_id:raise ValueError("Fonte alterada.")
             name="montagem_"+uuid.uuid4().hex+".wav";dst=Path(out)/name
