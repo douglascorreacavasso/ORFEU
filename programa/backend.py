@@ -2592,6 +2592,15 @@ except Exception as _e:
     print("agenda nao ligou:", repr(_e))
 
 
+# Editor musical multifaixa: reaproveita os motores reais.
+from editor_musical import registrar as registrar_editor
+def _editor_separar(url):
+    with app.test_request_context("/api/extrair_url", method="POST", json={"url":url}):
+        resp=app.make_response(extrair_url())
+        return resp.get_json() or {}
+registrar_editor(app, _resolver_local, OUT_DIR, MV._ffmpeg,
+                 _editor_separar, lambda d:_ace_edicao(d,"repaint"), BIB.add_som)
+
 # Bateria de escuta local (sem ajuste de pesos)
 from treino_local import registrar as registrar_treino
 def _treino_ligar_ace(checkpoint):

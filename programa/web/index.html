@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>ORFEU · Estúdio de Música e Voz por IA</title>
+<link rel="icon" type="image/svg+xml" href="/web/orfeu.svg">
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap');
 :root{
@@ -244,12 +245,42 @@ html[data-grande="1"] .lbl,html[data-grande="1"] .navbtn{font-size:14.5px}
 #scr-codigo[data-mesa="dj"] .bc-abas{display:none!important}
 #scr-codigo[data-mesa="beatbox"] [data-bloco="pads"],
 #scr-codigo[data-mesa="beatbox"] [data-bloco="seq"]{display:block!important}
+html[data-tema="neon"]{--bg:#07121E;--bg2:#0E1B2A;--panel:#111A2E;--panel2:#152238;--blue:#1F8BFF;--cyan:#45B6FF;--ink:#E6F0FF;--line:rgba(120,180,255,.14);--line2:rgba(120,180,255,.28);--dim:#9eafc7;--dim2:#7a91ad}
+html[data-tema="neon"] body{background:radial-gradient(ellipse at 15% 0%,#12395d 0%,transparent 48%),radial-gradient(ellipse at 90% 80%,#102c48 0%,transparent 40%),#07121e}
+html[data-tema="neon"] .panel,html[data-tema="neon"] .topbar,html[data-tema="neon"] .player{background:linear-gradient(145deg,rgba(24,48,75,.84),rgba(9,23,40,.83));border:1px solid rgba(100,185,255,.25);box-shadow:inset 0 1px 0 rgba(169,224,255,.10),0 8px 28px rgba(0,0,0,.23);backdrop-filter:blur(15px)}
+html[data-tema="neon"] .btn.pri{background:linear-gradient(120deg,#126be4,#168fb9);border-color:#54c6ff;box-shadow:0 0 16px #2a9cff40;color:#fff}
+html[data-tema="neon"] .field{background:#08192acc;border-color:#345b82}
+.brand .mk{display:flex;align-items:center;justify-content:center;gap:3px;width:32px;height:34px;transform:none;border:0;box-shadow:none}
+.brand .mk::after{display:none}.brand .mk i{width:4px;border-radius:3px;background:linear-gradient(#71e5ff,#1688ff);height:var(--h);box-shadow:0 0 8px #249dff80;animation:orfeuEQ 1.5s ease-in-out infinite alternate;animation-delay:var(--d)}
+@keyframes orfeuEQ{to{transform:scaleY(.62)}}@media(prefers-reduced-motion:reduce){.brand .mk i{animation:none}}
+#cmp-layout{display:grid;grid-template-columns:minmax(330px,440px) minmax(0,1fr);gap:16px;align-items:start}
+#cmp-letra{min-height:240px;resize:vertical;width:100%;line-height:1.65}
+#cmp-style{min-height:84px;width:100%}
+#cmp-styles-list{display:flex;flex-wrap:wrap;gap:6px;max-height:140px;overflow:auto}
+#cmp-styles-list button{font-size:11px;padding:5px 9px}
+#cmp-styles-list button[aria-pressed=true]{border-color:var(--cyan);color:var(--cyan);background:#1c426766}
+#cmp-editor{margin-top:14px;min-width:0}
+.orf-editor{padding:14px;display:grid;gap:10px}
+.orf-editor h2{font-size:17px}.orf-toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.orf-timeline{overflow:auto;border:1px solid var(--line2);border-radius:10px;background:#09182770}
+.orf-row{display:grid;grid-template-columns:138px minmax(300px,1fr);min-height:59px;border-bottom:1px solid var(--line)}
+.orf-label{display:flex;flex-direction:column;justify-content:center;padding:6px 9px;gap:4px;font-size:11px;background:var(--panel2)}
+.orf-label .btn{padding:3px 6px}.orf-label input{width:82px}
+.orf-wave{position:relative;min-width:0;touch-action:none;user-select:none;cursor:crosshair;overflow:hidden;background:repeating-linear-gradient(90deg,transparent 0,transparent calc(12.5% - 1px),#80c8ff18 calc(12.5% - 1px),#80c8ff18 12.5%)}
+.orf-wave canvas{display:block;width:100%;height:58px;pointer-events:none}
+.orf-region{position:absolute;top:0;bottom:0;background:#38aaff33;border-left:1px solid #74dfff;border-right:1px solid #74dfff;pointer-events:none}
+.orf-head{position:absolute;top:0;bottom:0;width:2px;background:#fff;box-shadow:0 0 6px #5ae8ff;pointer-events:none}
+.orf-lyric{position:absolute;top:7px;bottom:7px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-align:left;padding:3px 6px;background:#235b8270;color:#e9f6ff;border:1px solid #4fa5d680;border-radius:5px;font-size:11px;cursor:pointer}
+.orf-lyric.active{background:#1879b6;color:#fff;border-color:#76e5ff}
+.orf-editgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.orf-editgrid textarea{width:100%;min-height:86px}
+@media(max-width:1000px){#cmp-layout{grid-template-columns:1fr}.orf-editgrid{grid-template-columns:1fr}.sysmini{display:none}}
+
 </style>
 </head>
 <body>
 <!-- barra superior -->
 <div class="topbar">
-  <div class="brand"><span class="mk"></span> ORFEU</div>
+  <div class="brand"><span class="mk" aria-hidden="true"><i style="--h:12px;--d:0s"></i><i style="--h:22px;--d:-.3s"></i><i style="--h:32px;--d:-.6s"></i><i style="--h:23px;--d:-.9s"></i><i style="--h:13px;--d:-1.2s"></i></span> ORFEU</div>
   <div class="nav" id="nav"></div>
   <div class="sysmini" id="sysmini">
     <span class="st"><span class="dot"></span> <span id="sys-motores">—</span></span>
@@ -278,13 +309,14 @@ html[data-grande="1"] .lbl,html[data-grande="1"] .navbtn{font-size:14.5px}
 
 <script>
 /* 01/12: tema salvo (padrao suave) aplicado antes de tudo */
-(function(){ var t='suave', g='0'; try{ t=localStorage.getItem('orfeu_tema')||'suave'; g=localStorage.getItem('orfeu_grande')||'0'; }catch(e){}
+(function(){ var t='neon', g='0'; try{ t=localStorage.getItem('orfeu_tema')||'neon'; g=localStorage.getItem('orfeu_grande')||'0'; }catch(e){}
   document.documentElement.setAttribute('data-tema',t); document.documentElement.setAttribute('data-grande',g); })();
 </script>
 <script src="/web/bancada_codigo.js"></script>
 <script src="/web/fluxo_nos.js"></script>
 <script src="/web/tour_orfeu.js"></script>
 <script src="/web/bancadas_extras.js"></script>
+<script src="/web/editor_musical.js"></script>
 <script>
 /* =========================================================
    ORFEU FRONT-END v8 — camada de API + utilidades
@@ -506,28 +538,26 @@ SCREENS.compositor={ icon:'🎵', nome:'Criar',
  render(){ return `
   <div class="screen-head"><h1>Criar</h1><span class="subtitle">Música do zero, com letra, estilo e referências — tudo no seu PC</span></div>
   <!-- 16/11/2026 (V9, padrão Suno e além): formulário à esquerda, suas criações com capa à direita -->
-  <div style="display:grid;grid-template-columns:minmax(380px,1fr) 1.15fr;gap:14px">
+  <div id="cmp-layout">
     <div class="stack">
       <div class="panel"><div style="padding:12px" class="stack">
         <div class="row" style="gap:8px;flex-wrap:wrap">
           <div class="wrap" id="cmp-tipo"><div class="chip active" data-chip>🎵 Música</div><div class="chip" data-chip title="locução e anúncio com trilha">🗣 Fala / Anúncio</div></div>
           <span class="spacer"></span>
-          <div class="wrap" id="cmp-modo"><div class="chip active" data-chip>Simples</div><div class="chip" data-chip>Avançado</div></div>
+          <div class="wrap" id="cmp-modo"><div class="chip" data-chip>Simples</div><div class="chip active" data-chip>Avançado</div></div>
         </div>
         <div class="wrap" style="gap:8px">
           <button class="btn sm" id="cmp-add-audio" title="uma música ou trecho seu como referência de estilo (o motor segue o clima e os instrumentos)">＋ Áudio de referência</button>
           <input type="file" id="cmp-ref-file" accept="audio/*,video/*" style="display:none">
           <span class="lbl" id="cmp-ref-nome"></span>
         </div>
-        <div id="cmp-simples" class="stack">
+        <div id="cmp-simples" class="stack hidden">
           <textarea class="field" id="cmp-desc" style="min-height:110px" placeholder="Descreva a música: tema, clima, estilo, voz... (ex.: um samba alegre sobre a praia no domingo, voz feminina)"></textarea>
           <div class="lbl">No modo Simples o Orfeu escreve a letra e escolhe o estilo pela sua descrição.</div>
         </div>
-        <div class="row" style="gap:8px"><span class="spacer"></span>
-          <button class="btn" id="cmp-gerar-local" title="gera aqui no seu PC, sem precisar ligar o servidor ACE-Step (usa o MusicGen)">🎹 Rápido (sem voz)</button>
-          <button class="btn pri" id="cmp-gerar" style="min-width:180px">🎵 Criar</button></div>
+        
       </div></div>
-      <div id="cmp-avancado" class="stack hidden">
+      <div id="cmp-avancado" class="stack">
       <div class="panel"><div class="panel-t">Letra / descrição
         <button class="btn sm" id="cmp-comandos" style="margin-left:auto" title="dicionário de comandos [Intro], [Chorus], [Guitar Solo]...">📖 Comandos</button>
         <button class="btn sm" id="cmp-aprender-tags" title="aprende as tags desta letra pro seu perfil (👍/👎)">🧠 Aprender tags</button>
@@ -536,7 +566,7 @@ SCREENS.compositor={ icon:'🎵', nome:'Criar',
           <div id="cmp-tags-fav" class="hidden" style="margin-top:8px"></div>
           <div id="cmp-tags-reconhecidas" class="lbl" style="margin-top:8px"></div>
           <div id="cmp-tags-cards" class="hidden" style="margin-top:8px"></div></div></div>
-      ${estilosBox()}
+      <div class="panel"><div class="panel-t">Estilos musicais <button class="btn sm" data-suggest-style style="margin-left:auto">✨ ORFEU sugere</button></div><div class="stack" style="padding:13px"><textarea class="field" id="cmp-style" placeholder="Ex.: samba, synthwave, voz feminina, piano, atmosfera cinematográfica"></textarea><div id="cmp-style-count" class="lbl"></div><div class="row" style="gap:6px"><select id="cmp-style-cat" class="field" style="width:45%"><option value="">Sugestões</option></select><input id="cmp-style-search" class="field" style="flex:1;min-width:0" placeholder="Buscar qualquer estilo"></div><div id="cmp-styles-list"></div><div class="lbl">Clique para acrescentar ou remover. Digite livremente qualquer combinação.</div></div></div>
       <!-- 16/11: o painel antigo de "Referências" era só desenho (nada ia ao motor); a referência real é o botão "+ Áudio de referência" -->
       <div class="panel"><div class="panel-t">🎛 Ajustes da música <span class="lbl" style="margin-left:auto;font-weight:400">vazio = a IA decide</span></div>
         <div style="padding:13px" class="stack">
@@ -559,15 +589,19 @@ SCREENS.compositor={ icon:'🎵', nome:'Criar',
               <input type="range" id="cmp-infl" min="0" max="100" value="50" style="width:180px" oninput="document.getElementById('cmp-infl-v').textContent=this.value"></label>
           </div></div></div>
       </div>
+      <div class="row" style="gap:8px"><span class="spacer"></span>
+          <button class="btn" id="cmp-gerar-local" title="gera aqui no seu PC, sem precisar ligar o servidor ACE-Step (usa o MusicGen)">🎹 Rápido (sem voz)</button>
+          <button class="btn pri" id="cmp-gerar" style="min-width:180px">🎵 Criar</button></div>
     </div>
-    <div class="panel"><div class="panel-t">Suas criações <span class="lbl" style="margin-left:auto;font-weight:400">capa feita pelo Orfeu · ▶ ouvir · 👍/👎 ensina o seu gosto</span>
+    <div class="stack" style="min-width:0"><div class="panel"><div class="panel-t">Suas criações <span class="lbl" style="margin-left:auto;font-weight:400">capa feita pelo Orfeu · ▶ ouvir · 👍/👎 ensina o seu gosto</span>
       <button class="btn sm" id="cmp-grade" title="Lista ou grade: na grade, cada pedido é uma coluna e as versões ficam lado a lado para comparar">▦ Grade de versões</button></div>
       <div style="padding:13px" class="stack" id="cmp-geradas">
         <div class="empty"><div class="big">🎶</div>As versões novas aparecem aqui, com capa.</div>
       </div>
-      <div style="padding:0 13px 13px" class="stack" id="cmp-historico"></div></div>
+      <div style="padding:0 13px 13px" class="stack" id="cmp-historico"></div></div>${window.ORFEditor.markup}</div>
   </div>`; },
  init(){
+   window.ORFStyles.init(ESTILOS); window.ORFEditor.init();
    $('[data-suggest-lyric]').onclick=()=>popupLetra();
    if($('[data-add-ref]')) $('[data-add-ref]').onclick=()=>popupReferencia((ref)=>{
      const box=$('#cmp-refs');
@@ -1308,7 +1342,7 @@ async function popupSugerirEstilo(){
    <div class="modal-b"><div class="lbl" style="margin-bottom:10px">Pelo que você escreveu (descrição e letra), o ORFEU sugere:</div>
    <div class="stack" id="sug-est"><div class="lbl">⏳ procurando nos estilos que o ORFEU conhece...</div></div></div>
    <div class="modal-f"><button class="btn sm" onclick="__ORFEU.fecharModal()">Fechar</button></div>`);
-  const desc=($('#cmp-desc')?.value||'')+' '+($('#cmp-letra')?.value||''), atual=$('#scr-compositor [data-est].active')?.textContent||'';
+  const desc=($('#cmp-desc')?.value||'')+' '+($('#cmp-letra')?.value||''), atual=$('#cmp-style')?.value||'';
   let r={}; try{ r=await API.post('/api/sugerir_estilos',{descricao:desc,estilo:desc.trim()?'':atual}); }catch(e){ r={erro:e.message}; }
   const box=$('#sug-est'); if(!box) return;
   const lst=r.estilos||[];
@@ -1316,12 +1350,13 @@ async function popupSugerirEstilo(){
   const ESC={maior:'major',menor:'minor'};
   box.innerHTML=lst.map((e,i)=>`<div class="ins"><span class="dot"></span><span class="nm"><b>${e.nome}</b> · ${e.bpm||'?'} BPM · ${e.escala||''}<br><span class="lbl">${e.por_que}</span></span><button class="btn sm" data-sug="${i}">Usar</button></div>`).join('');
   box.querySelectorAll('[data-sug]').forEach(b=>b.onclick=()=>{ const e=lst[+b.dataset.sug];
+    if($('#cmp-style')){const f=$('#cmp-style');if(!f.value.split(',').some(v=>v.trim().toLowerCase()===e.nome.toLowerCase()))window.ORFStyles.add(e.nome);}
     const lista=$('#scr-compositor [data-estlist]');
     if(lista){ let chip=[...lista.querySelectorAll('[data-est]')].find(c=>c.textContent.trim().toLowerCase()===e.nome.toLowerCase());
       if(!chip){ chip=el(`<div class="chip" data-chip data-est>${e.nome}</div>`); lista.prepend(chip); chip.onclick=()=>{ lista.querySelectorAll('[data-est]').forEach(x=>x.classList.remove('active')); chip.classList.add('active'); }; }
       lista.querySelectorAll('[data-est]').forEach(x=>x.classList.remove('active')); chip.classList.add('active'); }
     if(e.bpm&&$('#cmp-bpm')) $('#cmp-bpm').value=e.bpm;
-    const d=$('#cmp-desc'); if(d&&!d.value.toLowerCase().includes(e.nome.toLowerCase())) d.value=(d.value.trim()?d.value.trim()+' · ':'')+e.nome;
+    const d=$('#cmp-desc'); if(d&&!$('#cmp-style')&&!d.value.toLowerCase().includes(e.nome.toLowerCase())) d.value=(d.value.trim()?d.value.trim()+' · ':'')+e.nome;
     fecharModal(); toast('Estilo aplicado: '+e.nome+(e.bpm?' ('+e.bpm+' BPM)':''),'ok'); });
 }
 /* referência COM marcação de início/fim (ajuste pedido na tela 2) */
@@ -1413,10 +1448,11 @@ function itemCriacao(o){
     <div class="play" data-play="${o.url}" data-nm="${(o.titulo||'').replace(/"/g,'')}">▶</div>
     <div class="fb"><button class="up" data-fb="up" title="gostei">▲</button><button class="down" data-fb="down" title="não gostei">▼</button></div>
     <button class="btn sm" data-baixar title="baixar">⬇</button>
-    <button class="btn sm" data-menu title="mais ferramentas">⋯</button></div>`);
+    <button class="btn sm" data-open-editor title="Editar na linha do tempo">✂ Editar</button><button class="btn sm" data-menu title="mais ferramentas">⋯</button></div>`);
   if(o.ep) it.dataset.ep=o.ep;
   it.querySelector('[data-baixar]').onclick=()=>{ let bar=it.nextElementSibling; if(!bar||!bar.dataset.dlbar){ bar=el(`<div data-dlbar="1"></div>`); it.after(bar); } barraDownload(bar,o.url,o.titulo||'Música'); };
   it.querySelector('[data-menu]').onclick=()=>menuMusica(o);
+  it.querySelector('[data-open-editor]').onclick=()=>window.ORFEditor.open(o,true);
   return it;
 }
 function menuMusica(o){
@@ -1518,7 +1554,7 @@ async function gerarMusica(){
   const btn=$('#cmp-gerar');
   const simples=/Simples/.test($('#cmp-modo .active')?.textContent||'Simples');
   let letra=($('#cmp-letra')?.value||'').trim();
-  let estilo=$('#scr-compositor [data-est].active')?.textContent||'Pop';
+  let estilo=($('#cmp-style')?.value||'').trim();
   btn.disabled=true; btn.textContent='⏳ Criando...';
   const box=$('#cmp-geradas'); box.innerHTML='';
   try{
@@ -1528,7 +1564,7 @@ async function gerarMusica(){
       const desc=v('cmp-desc'); if(!desc){ toast('Descreva a música','err'); return; }
       box.innerHTML='<div class="lbl" style="padding:10px">✍ Escrevendo a letra e escolhendo o estilo...</div>';
       const s=await API.post('/api/sugerir_letra',{ideia:desc});
-      letra=s.letra||''; estilo=[desc, s.estilo||''].filter(Boolean).join(', ').slice(0,300);
+      letra=s.letra||''; estilo=[desc, s.estilo||'', estilo].filter(Boolean).join(', ');
       if($('#cmp-letra')) $('#cmp-letra').value=letra;
     }
     const nv=+(v('cmp-versoes')||3);
@@ -1551,14 +1587,14 @@ async function gerarMusica(){
       box.appendChild(itemCriacao({url, capa:(r.capas||[])[i], titulo:(r.titulo||estilo)+(urls.length>1?' · v'+(i+1):''), estilo:estilo.slice(0,80), dur, ep:r.ep, letra:(r.bruto&&r.bruto.metas&&r.bruto.metas.lyrics)||letra}));
     });
     initFeedback(box); initPlayButtons(box);
-    if(urls.length){ tocar(urls[0], r.titulo||'Nova música'); toast(urls.length+' versão(ões) pronta(s)','ok'); carregarHistoricoCriacoes(); }
+    if(urls.length){ window.ORFEditor.open({url:urls[0],titulo:r.titulo||'Nova música',estilo,letra},true); toast(urls.length+' versão(ões) pronta(s)','ok'); carregarHistoricoCriacoes(); }
   }catch(e){ toast('Erro: '+e.message,'err'); box.innerHTML=''; }
   finally{ btn.disabled=false; btn.textContent='🎵 Criar'; }
 }
 async function gerarMusicaLocal(btn){
   const letra=$('#cmp-letra').value.trim();
-  const estilo=$('#scr-compositor [data-est].active')?.textContent||'Pop';
-  const prompt=letra||estilo;
+  const estilo=($('#cmp-style')?.value||'').trim();
+  const prompt=[estilo, letra].filter(Boolean).join(', ');
   if(!prompt){ toast('Descreva a música ou escreva a letra','err'); return; }
   btn.disabled=true; btn.textContent='⏳ Gerando local...';
   const box=$('#cmp-geradas');
@@ -2236,8 +2272,8 @@ $('#btn-ajuda').onclick=()=>{ if(window.TOUR_ORFEU) window.TOUR_ORFEU.abrir(wind
 $('#btn-visual').onclick=()=>{ const h=document.documentElement;
   modal(`<div class="modal-h">🎨 Visual <span class="x" onclick="__ORFEU.fecharModal()">×</span></div><div class="modal-b stack">
    <div class="lbl">Escolha o jeito mais confortável para os olhos. Fica salvo.</div>
-   <button class="btn ${h.dataset.tema==='suave'?'pri':''}" data-vis="suave">Suave (padrão): cores pastel, sem brilho</button>
-   <button class="btn ${h.dataset.tema==='neon'?'pri':''}" data-vis="neon">Neon (o visual antigo, com brilho)</button>
+   <button class="btn ${h.dataset.tema==='suave'?'pri':''}" data-vis="suave">Suave: cores pastel, sem brilho</button>
+   <button class="btn ${h.dataset.tema==='neon'?'pri':''}" data-vis="neon">Neon TRON (padrão): azul e vidro</button>
    <button class="btn ${h.dataset.grande==='1'?'pri':''}" data-vis="grande">Texto maior: ${h.dataset.grande==='1'?'ligado':'desligado'}</button></div>
    <div class="modal-f"><button class="btn pri sm" onclick="__ORFEU.fecharModal()">OK</button></div>`);
   document.querySelectorAll('[data-vis]').forEach(b=>b.onclick=()=>{ const v=b.dataset.vis;
