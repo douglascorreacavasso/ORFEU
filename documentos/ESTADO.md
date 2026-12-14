@@ -24,6 +24,7 @@ Os atalhos são junções do Windows: abrem a mesma pasta, sem cópia. O program
 - **Relatórios:** `C:\Users\Douglas\Downloads\RELATORIOS_SAIDA_CLAUDE_douglas.cavasso` (pastas com a data e o nome do projeto).
 
 ### Histórico (mais novo em cima)
+- 14/12 (quinta rodada): recuperação de áudios ausentes na galeria, validação de arquivos Piper e alternativa local na locução XTTS; 4 testes de recuperação aprovados. Homologação desktop pendente.
 - 13/12 (quarta rodada): fontes recuperados; ajustes diretos na galeria, voz Piper/XTTS, karaoke e consulta de motores sob demanda. Homologação Windows e áudio pendentes.
 - 13/12 (terceira rodada): fallback incremental, exclusão de cantores e cancelamento cooperativo; 20 testes unitários locais aprovados. Integração desktop pendente.
 - 13/12 (segunda rodada): acrescentada validação de arranjos e de cantor efetivo, com oito testes unitários locais aprovados; integração desktop pendente.

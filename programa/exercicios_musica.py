@@ -34,6 +34,7 @@ import urllib.request
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, AQUI)
+from estado_exercicios import audio_presente, reparar_audios, audios_referenciados_presentes
 sys.path.insert(0, r"E:\PROJETOS\ORFEU\ORIGEM_E\ORFEU_TRABALHO\TESTES_QUALIDADE")
 os.chdir(AQUI)
 GAL = r"E:\PROJETOS\ORFEU\ORIGEM_E\ORFEU_TRABALHO\GALERIA_EXERCICIOS"
@@ -210,7 +211,10 @@ def _feita(it, k):
     return bool(e.get("medida")) and bool(e.get("analise") or e.get("analise_erro"))
 
 
-def pronta(it):
+def pronta(it, pasta=None):
+    pasta = pasta if pasta is not None else os.path.join(GAL, f"{it['n']:03d}")
+    if not audios_referenciados_presentes(it, pasta) or not audio_presente(pasta, it.get("original")):
+        return False
     return it.get("versao") == VERSAO and bool(it.get("analise_original") or it.get("estrutura_erro")) \
         and all(_feita(it, k) for k in ("ex1", "ex2", "ex3", "ex4")) and not precisa_refazer(it)
 
@@ -405,7 +409,7 @@ def galeria():
         def bloco(chave, titulo, extra="", so_letra=None):
             e = it.get(chave)
             arquivo = (e or {}).get("arquivo")
-            existe = arquivo and os.path.isfile(os.path.join(GAL, f"{n:03d}", arquivo))
+            existe = audio_presente(os.path.join(GAL, f"{n:03d}"), arquivo)
             if not existe:
                 motivo = ("Áudio ausente no disco; precisa ser regenerado" if arquivo else
                           (e or {}).get("pulado") or (e or {}).get("erro") or "Aguardando geração pelo Orfeu")
@@ -549,7 +553,7 @@ def main(quantas=10):
             n = item["n"]
             pasta = os.path.join(GAL, f"{n:03d}")
             arq_pronto = os.path.join(pasta, "item.json")
-            if os.path.exists(arq_pronto) and pronta(json.load(open(arq_pronto, encoding="utf-8"))):
+            if os.path.exists(arq_pronto) and pronta(json.load(open(arq_pronto, encoding="utf-8")), pasta):
                 continue                              # ja feita (retoma de onde parou, inclusive depois de reiniciar o PC)
             if feitas_agora >= POR_RODADA:
                 log(f"{POR_RODADA} musicas nesta rodada: solto a placa de video; o executor chama de novo")
@@ -559,11 +563,15 @@ def main(quantas=10):
             arq_item = os.path.join(pasta, "item.json")
             it = json.load(open(arq_item, encoding="utf-8")) if os.path.exists(arq_item) else {
                 "n": n, "titulo": os.path.splitext(os.path.basename(item["caminho"]))[0][:90], "fonte": item["caminho"]}
+            reparados = reparar_audios(it, pasta)
+            if reparados:
+                log("Exercícios com áudio ausente; reagendados:", n, reparados)
+                json.dump(it, open(arq_item, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
             # trecho de 40 s onde a voz canta
-            if not it.get("original"):
+            if not audio_presente(pasta, it.get("original")):
                 mt = (item["medidas"].get("melhor_trecho_s") or {}).get("vocals")
                 dur = item["medidas"].get("duracao_s") or 180
-                ini = max(0.0, (mt or dur / 2) - 8)
+                ini = float(it["inicio_s"]) if it.get("inicio_s") is not None else max(0.0, (mt or dur / 2) - 8)
                 subprocess.run([ff, "-y", "-v", "error", "-ss", str(ini), "-t", "40", "-i", item["caminho"], "-ac", "2", "-ar", "44100",
                                 os.path.join(pasta, "original.wav")], check=True)
                 it["original"] = "original.wav"
@@ -787,7 +795,7 @@ def main(quantas=10):
         soltar_trava()
     galeria()
     feitos = sum(1 for f in glob.glob(os.path.join(GAL, "[0-9][0-9][0-9]*", "item.json"))
-                 if pronta(json.load(open(f, encoding="utf-8"))))
+                 if pronta(json.load(open(f, encoding="utf-8")), os.path.dirname(f)))
     log(f"{feitos} de {len(lista)} musicas com os 3 exercicios medidos")
     if feitos >= quantas:
         open(os.path.join(GAL, "FIM.txt"), "w").write(time.strftime("%Y-%m-%d %H:%M"))

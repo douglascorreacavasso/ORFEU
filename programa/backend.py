@@ -332,6 +332,19 @@ def locucao():
     destino = os.path.join(OUT_DIR, nome)
     motor = d.get("motor", "piper")
     try:
+        if motor == "xtts" and (not MV.clonagem_disponivel() or not MV.xtts_modelo_local()):
+            # Locução (não clonagem): só trocar se houver Piper local em português,
+            # idioma padrão desta rota XTTS. Nunca baixar para fazer o fallback.
+            preferida = "pt_BR-faber-medium"
+            alternativa = preferida if MV.voz_instalada(preferida) else MV.voz_piper_alternativa(preferida)
+            if alternativa:
+                chave, motor = alternativa, "piper"
+                aviso = "XTTS ausente localmente; usei a voz Piper " + chave + "."
+        if motor == "piper" and not MV.voz_instalada(chave):
+            alternativa = MV.voz_piper_alternativa(chave)
+            if alternativa:
+                aviso = (aviso + " " if aviso else "") + "Modelo ausente; usei a voz " + alternativa + "."
+                chave = alternativa
         if motor == "xtts":
             # locucao de ALTA QUALIDADE (pronuncia portugues correta, ex.: "molhadas")
             if not MV.clonagem_disponivel():

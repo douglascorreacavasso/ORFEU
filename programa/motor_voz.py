@@ -80,14 +80,22 @@ def caminho_modelo(chave):
 
 
 def voz_instalada(chave):
-    return os.path.exists(caminho_modelo(chave))
+    modelo = caminho_modelo(chave)
+    try:
+        return all(os.path.isfile(p) and os.path.getsize(p) > 0
+                   for p in (modelo, modelo + ".json"))
+    except OSError:
+        return False
 
 
 def voz_piper_alternativa(chave):
     """Escolhe voz instalada da mesma língua, sem baixar nem trocar de idioma."""
     lingua = chave.split("-")[0].split("_")[0].lower()
     candidatos = [v["chave"] for v in VOZES_PRONTAS]
-    candidatos += sorted(n[:-5] for n in os.listdir(VOZES_DIR) if n.endswith(".onnx"))
+    try:
+        candidatos += sorted(n[:-5] for n in os.listdir(VOZES_DIR) if n.endswith(".onnx"))
+    except OSError:
+        pass
     for alt in dict.fromkeys(candidatos):
         if (alt != chave and alt.split("-")[0].split("_")[0].lower() == lingua
                 and voz_instalada(alt)):
@@ -589,6 +597,18 @@ def clonagem_disponivel():
         import TTS  # noqa
         return True
     except Exception:
+        return False
+
+
+def xtts_modelo_local():
+    if _cache_xtts is not None:
+        return True
+    pasta = os.path.join(os.environ.get("TTS_HOME", r"E:\MODELOS_AI\coqui"), "tts",
+                         "tts_models--multilingual--multi-dataset--xtts_v2")
+    try:
+        return all(os.path.isfile(os.path.join(pasta, n)) and os.path.getsize(os.path.join(pasta, n)) > 0
+                   for n in ("model.pth", "config.json"))
+    except OSError:
         return False
 
 
