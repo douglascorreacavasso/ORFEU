@@ -35,3 +35,6 @@ Teste adicional com reinício do Flask: persistência e ordem de dois recortes, 
 
 ## Edição de guia melódica
 Editor piano roll de notas extraídas, com seleção, edição de altura MIDI, início/fim e intensidade, criação/exclusão de notas, transposição global em semitom ou oitava, restauração e pré-escuta da síntese local. Salvar produz novo ID, WAV e MIDI, reaproveita o recorte original e preserva a versão anterior. Guias antigas sem eventos são reextraídas do recorte quando abertas. O editor é de notas estimadas, não de transcrição polifônica garantida. Testes verificam transposição 440→880 Hz, limites e imutabilidade, e operação visual da bancada.
+
+## Acordes e ajustes rítmicos
+Método opcional de transcrição polifônica experimental (FFT, picos interpolados, supressão heurística de harmônicos, até seis notas por janela). Mantido pYIN como padrão para voz/solo. Seleção explícita no importador; metadata identifica método. Piano roll: quantização de inícios e durações pela grade manual BPM/subdivisão, desfazer até 40 operações e rejeição de sobreposição na mesma altura. Notas simultâneas de alturas distintas são válidas. Testes com duas tríades sintéticas e silêncio, MIDI e interface com pista de piano sintética. Não é transcrição polifônica neural validada em gravações reais.

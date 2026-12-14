@@ -13,6 +13,8 @@ def main():
         names=["vocals","drums","bass","guitar","piano","other"]; arr=[]
         for k,n in enumerate(names):
             data=[int(2700*(.2+.8*math.sin(math.pi*i/sr*(k+1)/4)**2)*math.sin(2*math.pi*[310,75,110,440,660,880][k]*i/sr)) for i in range(sr*dur)]
+            if n=="piano":
+                data=[int(sum(850*math.sin(2*math.pi*440*2**((note-69)/12)*i/sr) for note in (60,64,67))) for i in range(sr*dur)]
             arr.append(data)
             with wave.open(str(base/(n+".wav")),"wb") as f:
                 f.setparams((1,2,sr,0,"NONE","not compressed")); f.writeframes(struct.pack("<"+"h"*len(data),*data))
@@ -157,6 +159,9 @@ def main():
                 page.locator("#ref-start").fill("2");page.locator("#ref-end").fill("4")
                 page.locator("#ref-add").click()
                 page.wait_for_function("document.querySelectorAll('.ref-plan').length===1")
+                page.locator("#ref-track").select_option("piano")
+                page.wait_for_function("!document.querySelector('#ref-add').disabled && document.querySelector('#ref-status').textContent.includes('arraste')")
+                page.locator("#ref-method").select_option("poli")
                 page.locator("#ref-start").fill("8");page.locator("#ref-end").fill("10")
                 page.locator("#ref-dest").select_option("final")
                 page.locator("#ref-mode").select_option("notas")
@@ -186,12 +191,18 @@ def main():
                 page.screenshot(path=str(dest/"22_referencias_recuperadas_1920x1080.png"))
                 page.locator(".ref-plan").first.get_by_text("Editar melodia").click()
                 page.wait_for_function("document.querySelectorAll('.rn-note').length>0")
+                assert page.locator(".rn-note").count()>=3
+                assert "Acordes estimados" in page.locator("#rn-title").inner_text()
                 pitch=int(page.locator("#rn-pitch").input_value())
+                page.locator("#rn-quantize").click()
+                page.locator("#rn-undo").click()
+                assert int(page.locator("#rn-pitch").input_value())==pitch
                 page.locator("#rn-octup").click()
                 assert int(page.locator("#rn-pitch").input_value())==pitch+12
                 page.locator("#rn-preview").click()
                 page.wait_for_function("document.querySelector('#rn-status').textContent.includes('Pré-escuta pronta')")
                 page.screenshot(path=str(dest/"23_editor_melodia_1920x1080.png"))
+                page.screenshot(path=str(dest/"24_acordes_piano_roll_1920x1080.png"))
                 page.locator("#rn-save").click()
                 page.wait_for_function("!document.querySelector('#overlay').classList.contains('show')")
                 newrefs=page.evaluate("window.ORFReferences.plans()")
