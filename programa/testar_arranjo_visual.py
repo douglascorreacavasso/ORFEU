@@ -37,6 +37,7 @@ def main():
                 page.locator("#ar-source").select_option("/gerados/teste.wav")
                 page.locator("#ar-add").click()
                 page.wait_for_function("document.querySelectorAll('.ar-clip').length===1")
+                assert page.evaluate("Math.abs(document.querySelector('#ar-timeline .ar-lane').getBoundingClientRect().left-document.querySelector('#ar-timeline .ar-lane[data-track]').getBoundingClientRect().left)<1")
                 page.locator("#ar-split-at").fill("1");page.locator("#ar-split").click()
                 assert page.locator(".ar-clip").count()==2
                 page.locator("#ar-undo").click()

@@ -37,7 +37,7 @@ function draw(){
   const scale=node('div',null,'ar-lane');scale.style.width=width+'px';scale.style.height='26px';
   const interval=px<40?5:px<80?2:1;
   for(let i=0;i<=duration;i+=interval){const l=node('span',i+'s');l.style.cssText='position:absolute;left:'+i*px+'px;top:4px;font-size:11px;color:var(--dim)';scale.append(l);}
-  ruler.append(scale);
+  const scaleRow=node('div',null,'ar-track'),scaleHead=node('div','Tempo / segundos','ar-head');scaleHead.style.fontSize='11px';scaleRow.append(scaleHead,scale);ruler.append(scaleRow);
   for(const t of p.pistas){
     const row=node('div',null,'ar-track'),head=node('div',null,'ar-head'),lane=node('div',null,'ar-lane');
     const name=node('input',null,'field');name.value=t.nome;name.maxLength=120;name.setAttribute('aria-label','Nome da pista');name.onchange=()=>edit(()=>{t.nome=name.value.trim()||'Pista'});
@@ -93,13 +93,14 @@ function mount(target){
   q('restore').onclick=()=>{const h=hist.find(x=>String(x.rev)===q('revisions').value);if(h)edit(()=>{p=clone(h.projeto);selected=null;});};
   q('track-add').onclick=()=>edit(()=>{if(p.pistas.length<16)p.pistas.push(track('Pista '+(p.pistas.length+1)));});
   q('reload').onclick=()=>task(listSources);
-  q('add').onclick=()=>task(async()=>{if(p.clips.length>=48)throw Error('Limite de clips.');const start=ms(q('add-pos').value,0,299980);const info=await API().post('/api/arranjo/fonte',{url:q('source').value});const old=clone(p);const c=makeClip(info,q('target').value,start);p.clips.push(c);selected=c.id;undo.push(old);if(undo.length>50)undo.shift();redo=[];invalidate();msg('Clip importado.');});
+  q('add').onclick=()=>task(async()=>{if(p.clips.length>=48)throw Error('Limite de clips.');const start=ms(q('add-pos').value,0,299980);const info=await API().post('/api/arranjo/fonte',{url:q('source').value});const old=clone(p);const c=makeClip(info,q('target').value,start);p.clips.push(c);selected=c.id;undo.push(old);if(undo.length>50)undo.shift();redo=[];invalidate();msg(c.duracao_ms<info.duracao_ms?'Clip importado e limitado ao espaço restante do arranjo. Ajuste o recorte no inspetor.':'Clip importado.');});
   q('apply').onclick=()=>{const c=clip();if(!c)return;task(async()=>{const info=await API().post('/api/arranjo/fonte',{url:c.url});if(info.identidade!==c.identidade)throw Error('Fonte alterada. Reimporte.');const start=ms(q('start').value,0,299980),off=ms(q('offset').value,0,info.duracao_ms-20),len=ms(q('duration').value,20,300000);const fi=ms(q('fadein').value,0,len),fo=ms(q('fadeout').value,0,len);if(start+len>300000||off+len>info.duracao_ms||fi+fo>len)throw Error('Recorte, fades ou posição fora dos limites.');const old=clone(p);Object.assign(c,{pista:q('clip-track').value,inicio_ms:start,recorte_ms:off,duracao_ms:len,fade_in_ms:fi,fade_out_ms:fo,ganho_db:num(q('clipgain').value,-60,12)});undo.push(old);if(undo.length>50)undo.shift();redo=[];invalidate();msg('Clip atualizado.');});};
   q('split').onclick=()=>edit(()=>{const c=clip();if(!c)return;if(p.clips.length>=48)throw Error('Limite de clips.');const at=ms(q('split-at').value,20,c.duracao_ms-20);if(at<c.fade_in_ms||at>c.duracao_ms-c.fade_out_ms)throw Error('Divida fora dos fades para preservar a curva.');const right={...c,id:uid(),inicio_ms:c.inicio_ms+at,recorte_ms:c.recorte_ms+at,duracao_ms:c.duracao_ms-at,fade_in_ms:0};c.duracao_ms=at;c.fade_out_ms=0;p.clips.push(right);selected=right.id;});
   q('duplicate').onclick=()=>edit(()=>{const c=clip();if(!c)return;if(p.clips.length>=48||c.inicio_ms+2*c.duracao_ms>300000)throw Error('Duplicação excede limites.');const x={...c,id:uid(),inicio_ms:c.inicio_ms+c.duracao_ms};p.clips.push(x);selected=x.id;});
   q('delete').onclick=()=>edit(()=>{p.clips=p.clips.filter(c=>c.id!==selected);selected=null;});
   q('render').onclick=()=>task(async()=>{msg('Renderizando PCM…');window.ORFEUStopMixer?.();stop();const r=await API().post('/api/arranjo/render',{projeto:p,biblioteca:q('register').checked});q('audio').src=r.url;q('download').href=r.url;q('download').hidden=false;msg('Render pronto: '+r.duracao_s.toFixed(3)+' s · '+r.clips_renderizados+' clips · '+(r.acima_0_dbfs?'ATENÇÃO: pico acima de 0 dBFS; reduza ganhos antes de exportar PCM inteiro.':'pico '+(r.pico_amostra>0?(20*Math.log10(r.pico_amostra)).toFixed(1)+' dBFS':'silêncio'));});
   q('audio').onplay=()=>window.ORFEUStopMixer?.();
+  window.addEventListener('beforeunload',e=>{if(dirty()){e.preventDefault();e.returnValue='';}});
   revisions();draw();task(async()=>{await listProjects();await listSources();});
 }
 return {mount,importStems,stop};
