@@ -56,6 +56,16 @@ def main():
                 assert page.locator("#ar-auto-svg circle").count()==1
                 page.locator("#ar-redo").click()
                 assert page.locator("#ar-auto-svg circle").count()==2
+                page.locator(".ar-clip").first.press("Enter")
+                page.locator("#ar-warp-box summary").click()
+                page.locator("#ar-warp-rows tr").last.locator('[data-warp-key="destino_ms"]').fill("1.5")
+                page.locator("#ar-warp-apply").click()
+                page.wait_for_function("document.querySelector('#ar-warp-state').textContent.includes('Warp ativo')")
+                assert page.locator("#ar-split").is_disabled()
+                page.locator("#ar-undo").click()
+                page.wait_for_function("!document.querySelector('.ar-clip').textContent.includes('WARP')")
+                page.locator("#ar-redo").click()
+                page.wait_for_function("document.querySelector('.ar-clip').textContent.includes('WARP')")
                 page.locator("#ar-title").fill("Teste sintético");page.locator("#ar-title").dispatch_event("change")
                 page.locator("#ar-save").click()
                 page.wait_for_function("document.querySelector('#ar-status').textContent.includes('salvo em disco')")
@@ -64,6 +74,10 @@ def main():
                 page.locator("#ar-projects").select_option(index=1);page.locator("#ar-open").click()
                 page.wait_for_function("document.querySelectorAll('.ar-clip').length===2")
                 assert page.locator("#ar-auto-svg circle").count()==2
+                assert "WARP" in page.locator(".ar-clip").first.inner_text()
+                page.locator(".ar-clip").first.press("Enter")
+                page.locator("#ar-warp-box summary").click()
+                assert page.locator("#ar-warp-rows tr").last.locator('[data-warp-key="destino_ms"]').input_value()=="1.5"
                 page.locator("#ar-auto-box summary").click()
                 page.locator("#ar-render").click()
                 page.wait_for_function("document.querySelector('#ar-status').textContent.includes('Render pronto')")

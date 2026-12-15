@@ -13,6 +13,7 @@ from pathlib import Path
 
 import numpy as np
 import soundfile as sf
+from warp_musical import validar_warp, aplicar as aplicar_warp
 
 SR = 48000
 MAX_MS = 300000
@@ -159,7 +160,9 @@ def validar(out,projeto):
         offset=integer(c.get("recorte_ms"),0,MAX_SOURCE_MS-20)
         length=integer(c.get("duracao_ms"),20,MAX_MS)
         fi=integer(c.get("fade_in_ms",0),0,length);fo=integer(c.get("fade_out_ms",0),0,length)
-        if start+length>MAX_MS or offset+length>MAX_SOURCE_MS or fi+fo>length:
+        warp=validar_warp(c.get("warp",[]),length)
+        source_length=warp[-1]["fonte_ms"] if warp else length
+        if start+length>MAX_MS or offset+source_length>MAX_SOURCE_MS or fi+fo>length:
             raise ValueError("Clip fora dos limites ou fades sobrepostos.")
         url=c.get("url");source_path(out,url)
         identity=texto(c.get("identidade",""),100)
@@ -167,7 +170,7 @@ def validar(out,projeto):
             raise ValueError("Identidade de fonte ausente.")
         cs.append({"id":cid,"pista":tid,"nome":texto(c.get("nome","Clip")) or "Clip","url":url,"identidade":identity,
                    "inicio_ms":start,"recorte_ms":offset,"duracao_ms":length,"fade_in_ms":fi,"fade_out_ms":fo,
-                   "ganho_db":numero(c.get("ganho_db",0),-60,12)})
+                   "ganho_db":numero(c.get("ganho_db",0),-60,12),"warp":warp})
     return {"titulo":title,"pistas":ts,"clips":cs}
 
 
@@ -242,7 +245,8 @@ def renderizar(ff,out,projeto,destino):
         info=sources[c["url"]]
         if info["identidade"]!=c["identidade"]:
             raise ValueError("Fonte alterada: "+c["nome"]+". Reimporte o clip.")
-        if c["recorte_ms"]+c["duracao_ms"]>info["duracao_ms"]:
+        source_length=c["warp"][-1]["fonte_ms"] if c["warp"] else c["duracao_ms"]
+        if c["recorte_ms"]+source_length>info["duracao_ms"]:
             raise ValueError("Recorte excede a fonte: "+c["nome"])
     with tempfile.TemporaryDirectory(dir=dst.parent,prefix=".arranjo-") as tmp:
         tmp=Path(tmp);mix=np.zeros((length,2),dtype=np.float32)
@@ -250,13 +254,15 @@ def renderizar(ff,out,projeto,destino):
         for c in active:
             src=source_path(out,c["url"]);t=tracks[c["pista"]]
             n=c["duracao_ms"]*48;offset=c["recorte_ms"]*48
+            source_n=(c["warp"][-1]["fonte_ms"]*48) if c["warp"] else n
             r=subprocess.run([ff,"-nostdin","-v","error","-y","-i",str(src),"-map","0:a:0","-vn",
-                              "-af",f"aresample={SR},atrim=start_sample={offset}:end_sample={offset+n}",
+                              "-af",f"aresample={SR},atrim=start_sample={offset}:end_sample={offset+source_n}",
                               "-c:a","pcm_f32le",str(segment)],capture_output=True,text=True,errors="replace",timeout=300)
             if r.returncode:raise RuntimeError("Falha de decodificação: "+r.stderr[-300:])
             x,sr=sf.read(segment,dtype="float32",always_2d=True)
-            if sr!=SR or len(x)!=n or x.shape[1] not in (1,2) or not np.isfinite(x).all():
+            if sr!=SR or len(x)!=source_n or x.shape[1] not in (1,2) or not np.isfinite(x).all():
                 raise RuntimeError("Recorte não corresponde às amostras solicitadas: "+c["nome"])
+            x=aplicar_warp(ff,x,c["warp"],c["duracao_ms"])
             if x.shape[1]==1:x=np.repeat(x,2,axis=1)
             fi=c["fade_in_ms"]*48;fo=c["fade_out_ms"]*48
             if fi:x[:fi]*=np.linspace(0,1,fi,dtype=np.float32)[:,None]
@@ -272,7 +278,7 @@ def renderizar(ff,out,projeto,destino):
         if sf.info(result).frames!=length:raise RuntimeError("Duração de render incorreta.")
         os.replace(result,dst)
     return {"frames":length,"taxa_hz":SR,"duracao_s":length/SR,"pico_amostra":peak,
-            "acima_0_dbfs":peak>1,"clips_renderizados":len(active),"formato":"wav32"}
+            "acima_0_dbfs":peak>1,"clips_renderizados":len(active),"clips_warp":sum(bool(c["warp"]) for c in active),"formato":"wav32"}
 
 
 def registrar(app,out_dir,ffmpeg,cadastrar):

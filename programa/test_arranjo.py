@@ -103,6 +103,49 @@ class TestArranjo(unittest.TestCase):
         z,_=sf.read(self.out/"legacy.wav")
         np.testing.assert_allclose(z,y,atol=2e-7)
 
+    def test_warp_pitch_duracao_segmentos(self):
+        from warp_musical import aplicar
+        sr=48000;t=np.arange(sr*2)/sr
+        x=np.column_stack((.2*np.sin(2*np.pi*440*t),.1*np.sin(2*np.pi*660*t))).astype("float32")
+        pts=[{"fonte_ms":0,"destino_ms":0},{"fonte_ms":1000,"destino_ms":1500},{"fonte_ms":2000,"destino_ms":2500}]
+        y=aplicar(self.ff,x,pts,2500)
+        self.assertEqual(y.shape,(120000,2))
+        np.testing.assert_array_equal(y[72000:],x[48000:])
+        for i,target in enumerate((440,660)):
+            z=y[4800:67200,i];freq=np.argmax(np.abs(np.fft.rfft(z*np.hanning(len(z)))))*sr/len(z)
+            self.assertLess(abs(freq-target),2)
+        for n in (500,750,1000,1500,2000):
+            z=aplicar(self.ff,x[:sr],[{"fonte_ms":0,"destino_ms":0},{"fonte_ms":1000,"destino_ms":n}],n)
+            self.assertEqual(len(z),n*48)
+
+    def test_warp_render_persistencia(self):
+        sr=48000;t=np.arange(sr*2)/sr
+        sf.write(self.out/"a.wav",.2*np.sin(2*np.pi*440*t),sr,subtype="FLOAT")
+        c=self.clip("a",200,1250);c["recorte_ms"]=0
+        c["warp"]=[{"fonte_ms":0,"destino_ms":0},{"fonte_ms":1000,"destino_ms":1250}]
+        self.p["clips"]=[c]
+        before=(self.out/"a.wav").read_bytes()
+        a=Projetos(self.out).salvar(self.p)
+        p=Projetos(self.out).abrir(a["id"])["projeto"]
+        self.assertEqual(p["clips"][0]["warp"],c["warp"])
+        r=renderizar(self.ff,self.out,p,self.out/"warp.wav")
+        self.assertEqual(r["clips_warp"],1)
+        y,_=sf.read(self.out/"warp.wav")
+        self.assertEqual(len(y),1450*48)
+        self.assertTrue(np.all(y[:9600]==0))
+        self.assertGreater(np.max(np.abs(y[9600:])),.1)
+        self.assertEqual(before,(self.out/"a.wav").read_bytes())
+
+    def test_warp_invalidos(self):
+        from warp_musical import validar_warp
+        for a,b in ((0,500),(100,500),(1000,100),(100,150)):
+            with self.assertRaises(ValueError):
+                validar_warp([{"fonte_ms":0,"destino_ms":0},{"fonte_ms":a,"destino_ms":b}],b)
+        c=self.p["clips"][0]
+        c["warp"]=[{"fonte_ms":0,"destino_ms":0},{"fonte_ms":1000,"destino_ms":500}]
+        with self.assertRaises(ValueError):renderizar(self.ff,self.out,self.p,self.out/"invalid.wav")
+        self.assertFalse((self.out/"invalid.wav").exists())
+
     def test_api(self):
         from flask import Flask
         app=Flask(__name__);saved=[]
