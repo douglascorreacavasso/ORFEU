@@ -4,6 +4,8 @@ import math
 import os
 import tempfile
 import uuid
+import threading
+import struct
 from pathlib import Path
 
 import mido
@@ -16,6 +18,8 @@ MAX_NOTES = 2048
 MAX_TICKS = 480*4*128
 MAX_BYTES = 4*1024*1024
 WAVES = ("seno", "triangulo", "serra")
+SYNTH_LOCK = threading.Lock()
+MAX_NOTE_SECONDS = 600
 
 
 def integer(v, lo, hi):
@@ -63,7 +67,7 @@ def importar(data):
         raise ValueError("Arquivo MIDI vazio ou maior que 4 MiB.")
     try:
         f = mido.MidiFile(file=io.BytesIO(data), clip=False)
-    except (OSError, EOFError, ValueError, TypeError, KeyError, IndexError) as e:
+    except (OSError, EOFError, ValueError, TypeError, KeyError, IndexError, struct.error) as e:
         raise ValueError("Arquivo MIDI inválido.") from e
     if f.type not in (0,1) or not 1<=f.ticks_per_beat<=32767:
         raise ValueError("Somente SMF tipo 0/1 com resolução PPQ.")
@@ -132,6 +136,8 @@ def sintetizar(project, onda="seno"):
     if any(n["canal"]==9 for n in p["notas"]):
         raise ValueError("Canal 10 é percussão MIDI; exporte o MIDI para instrumento de bateria. Síntese tonal não se aplica.")
     scale=p["tempo"]*SR/(PPQ*1e6)
+    if sum(n["duracao"] for n in p["notas"])*scale/SR > MAX_NOTE_SECONDS:
+        raise ValueError("Síntese excede 600 segundos somados de notas; divida o projeto ou exporte MIDI.")
     end=max(round((n["inicio"]+n["duracao"])*scale) for n in p["notas"])
     out=np.zeros(end,dtype=np.float32)
     for n in p["notas"]:
@@ -180,6 +186,8 @@ def registrar(app,out_dir,cadastrar):
 
     @app.post("/api/midi_studio/sintetizar")
     def midi_synth():
+        if not SYNTH_LOCK.acquire(blocking=False):
+            return jsonify(erro="Já existe uma síntese em andamento."),409
         try:
             d=request.get_json(silent=True)
             if not isinstance(d,dict):raise ValueError("Pedido inválido.")
@@ -192,3 +200,4 @@ def registrar(app,out_dir,cadastrar):
             if d.get("biblioteca") is True:cadastrar("MIDI · "+meta["onda"],url,tags=["musica","midi","sintese"],tipo="musica")
             return jsonify(url=url,**meta)
         except (ValueError,TypeError,RuntimeError,OSError) as e:return jsonify(erro=str(e)),422
+        finally:SYNTH_LOCK.release()

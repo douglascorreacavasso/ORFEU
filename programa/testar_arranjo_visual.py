@@ -9,6 +9,7 @@ from flask import Flask, send_from_directory, jsonify
 from werkzeug.serving import make_server
 from playwright.sync_api import sync_playwright
 from arranjo import registrar
+from midi_studio import registrar as registrar_midi
 
 
 def main():
@@ -26,6 +27,7 @@ def main():
         @app.get("/api/biblioteca")
         def bib():return jsonify(sons=[{"url":"/gerados/teste.wav","nome":"Tom sintético 440 Hz","tipo":"musica"}])
         registrar(app,out,imageio_ffmpeg.get_ffmpeg_exe,lambda *a,**k:None)
+        registrar_midi(app,out,lambda *a,**k:None)
         server=make_server("127.0.0.1",0,app,threaded=True)
         threading.Thread(target=server.serve_forever,daemon=True).start()
         try:
@@ -85,6 +87,23 @@ def main():
                 page.locator("#ar-fields").scroll_into_view_if_needed()
                 Path("prints_reais").mkdir(exist_ok=True)
                 page.screenshot(path="prints_reais/17_arranjo_sintetico.png")
+                page.locator("#ms-pitch").fill("69")
+                page.locator("#ms-add").click()
+                assert "1 notas" in page.locator("#ms-count").inner_text()
+                page.locator("#ms-undo").click()
+                assert "0 notas" in page.locator("#ms-count").inner_text()
+                page.locator("#ms-redo").click()
+                page.locator("#ms-render").click()
+                page.wait_for_function("document.querySelector('#ms-status').textContent.includes('WAV float pronto')")
+                assert page.locator("#ms-wav").get_attribute("href").endswith(".wav")
+                with page.expect_download() as dl:
+                    page.locator("#ms-export").click()
+                path=out/"roundtrip.mid";dl.value.save_as(str(path))
+                assert path.read_bytes().startswith(b"MThd")
+                page.locator("#ms-fields").scroll_into_view_if_needed()
+                page.screenshot(path="prints_reais/18_midi_sintetico.png")
+                page.locator("#ms-arrange").click()
+                page.wait_for_function("document.querySelectorAll('.ar-clip').length===3")
                 browser.close()
         finally:server.shutdown()
 

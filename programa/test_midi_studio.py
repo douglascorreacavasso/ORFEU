@@ -26,6 +26,9 @@ class TestMidiStudio(unittest.TestCase):
             y,m=sintetizar(p,wave);self.assertEqual(len(y),24000);self.assertLessEqual(np.max(np.abs(y)),.95)
             x=y[2400:21600];freq=np.argmax(np.abs(np.fft.rfft(x*np.hanning(len(x)))))*48000/len(x)
             self.assertLess(abs(freq-440),3)
+    def test_limite_de_sintese(self):
+        p={"notas":[{"inicio":0,"duracao":240000,"nota":n} for n in (60,62,64)]}
+        with self.assertRaisesRegex(ValueError,"600 segundos"):sintetizar(p)
     def test_invalidos(self):
         for n in ({"inicio":-1,"duracao":480,"nota":60},{"inicio":0,"duracao":0,"nota":60},{"inicio":0,"duracao":1,"nota":128}):
             with self.assertRaises(ValueError):validar({"notas":[n]})

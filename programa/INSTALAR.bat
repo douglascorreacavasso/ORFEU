@@ -115,7 +115,10 @@ if "%WARN%"=="1" (
   if "%LAUNCH%"=="1" call "%~dp0ORFEU.bat"
   exit /b 2
 )
-if "%LAUNCH%"=="1" call "%~dp0ORFEU.bat"
+if "%LAUNCH%"=="1" (
+  call "%~dp0ORFEU.bat"
+  if errorlevel 1 exit /b 2
+)
 exit /b 0
 :fail
 echo [ERRO] Instalacao nao validada. Consulte "%LOG%"
