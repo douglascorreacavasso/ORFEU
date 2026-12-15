@@ -1,0 +1,47 @@
+import tempfile,unittest,wave,json
+from pathlib import Path
+import numpy as np
+from medir_vozes_e_faixas import analyse,compare_stems,pitch_compare,GROUPS,SR
+
+class DeepAuditTest(unittest.TestCase):
+    def test_vocal_pitch_and_groups(self):
+        x=np.arange(SR*2)/SR
+        def stems(hz,group):
+            r={k:np.zeros_like(x) for k in GROUPS}
+            r["vocals"]=.3*np.sin(2*np.pi*hz*x)
+            r[group]=.15*np.sin(2*np.pi*130*x)
+            return r
+        a=analyse(stems(440,"bass"),SR);b=analyse(stems(440,"guitar"),SR)
+        c=analyse(stems(493.883,"bass"),SR)
+        same=compare_stems(a,b);other=compare_stems(a,c)
+        self.assertGreater(same["melodia"]["proporcao_ate_50_cents"],.95)
+        self.assertGreater(other["melodia"]["erro_mediano_cents"],150)
+        self.assertEqual(same["sobreposicao_grupos"],0.)
+        self.assertEqual(other["sobreposicao_grupos"],1.)
+        self.assertIsNone(pitch_compare(np.full(40,np.nan),np.full(40,np.nan))["erro_mediano_cents"])
+    def test_deep_audit_persists_without_altering_files(self):
+        import imageio_ffmpeg
+        from provas_clonagem import audit_row,digest
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);key="b"*64;folder=root/"musicas"/key;folder.mkdir(parents=True)
+            x=np.arange(SR)/SR
+            def wav(name,hz):
+                p=folder/name
+                with wave.open(str(p),"wb") as f:
+                    f.setnchannels(1);f.setsampwidth(2);f.setframerate(SR)
+                    f.writeframes((5000*np.sin(2*np.pi*hz*x)).astype("<i2").tobytes())
+                return {"arquivo":name,"sha256":digest(p)}
+            orig=wav("original.wav",440);candidate=wav("candidata.wav",493.883)
+            manifest=folder/"manifest.json";manifest.write_text(json.dumps({"id":key,"nome":"teste","celulas":{"original":{"audios":[orig]},"instrumentos":{"audios":[candidate]}}}))
+            def fake(path):
+                r={k:np.zeros_like(x) for k in GROUPS}
+                r["vocals"]=.3*np.sin(2*np.pi*(440 if path.name=="original.wav" else 493.883)*x)
+                r["bass" if path.name=="original.wav" else "guitar"]=.15*np.sin(2*np.pi*130*x)
+                return r,SR
+            audit_row(root,key,imageio_ffmpeg.get_ffmpeg_exe(),deep=True,separator=fake)
+            item=json.loads(manifest.read_text())["celulas"]["instrumentos"]["audios"][0]
+            self.assertIn("melodia",item["medidas_separadas"])
+            self.assertEqual(item["medidas_separadas"]["sobreposicao_grupos"],0.)
+            self.assertEqual(digest(folder/"candidata.wav"),candidate["sha256"])
+            self.assertIn("Melodia vocal", (root/"index.html").read_text())
+if __name__=="__main__":unittest.main()

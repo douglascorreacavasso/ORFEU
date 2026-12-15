@@ -55,7 +55,7 @@ def render(root):
                 cell=row.get("celulas",{}).get(key,{})
                 parts.append("<td><h3>"+esc(row.get("nome"))+"</h3><small>"+esc(row.get("cantor") or "Identidade não confirmada")+" · "+esc(label)+"</small>")
                 parts.append('<small class="pending">'+esc(cell.get("estado","pendente"))+" · "+esc(cell.get("motivo",""))+"</small>")
-                if key=="original":parts.append('<button hidden class="audit" data-id="'+esc(row["id"])+'">Reavaliar arquivos desta linha</button><small class="audit-status" role="status"></small>')
+                if key=="original":parts.append('<button hidden class="audit" data-id="'+esc(row["id"])+'">Reavaliar arquivos desta linha</button><button hidden class="audit deep" data-id="'+esc(row["id"])+'">Auditoria vocal e instrumental (CPU)</button><small class="audit-status" role="status"></small>')
                 for item in cell.get("audios",[]):
                     rel="musicas/"+row["id"]+"/"+Path(item["arquivo"]).name
                     if not (root/rel).is_file():
@@ -76,6 +76,23 @@ def render(root):
                                 " · diferença de duração: "+esc(str(measures["diferenca_duracao_s"])+" s")+"</small>")
                             parts.append("<small>Identidade, melodia vocal e instrumentação: não medidas por esta régua.</small>")
                         if measures.get("erro"):parts.append("<small>Medidas indisponíveis: "+esc(measures["erro"])+"</small>")
+                    deep=item.get("medidas_separadas") or {}
+                    if deep.get("erro"):parts.append("<small>Auditoria separada: "+esc(deep["erro"])+"</small>")
+                    elif deep:
+                        melody=deep["melodia"]
+                        def val(x,unit=""):return "inconclusivo" if x is None else str(x)+unit
+                        parts.append("<small>Melodia vocal: erro mediano "+esc(val(melody["erro_mediano_cents"]," cents"))+
+                            " · cobertura "+esc(val(round(melody["cobertura_vozeada"]*100,1),"%"))+
+                            " · notas dentro de 50 cents "+esc(val(None if melody["proporcao_ate_50_cents"] is None else round(melody["proporcao_ate_50_cents"]*100,1),"%"))+"</small>")
+                        parts.append("<small>Distância MFCC vocal: "+esc(val(deep["distancia_timbre_mfcc"]))+
+                            " · identidade não confirmada. Sobreposição dos grupos instrumentais: "+esc(val(deep["sobreposicao_grupos"]))+"</small>")
+                        for field,label in (("energia_original","Original"),("energia_candidata","Candidata")):
+                            if deep.get(field) is not None:
+                                parts.append("<small>"+label+" (energia por grupo): "+esc(" · ".join(k+" "+str(round(v*100,1))+"%" for k,v in deep[field].items()))+"</small>")
+                        backing=deep.get("acompanhamento")
+                        if backing:parts.append("<small>Acompanhamento separado: harmonia "+esc(val(backing["similaridade_harmonica"]))+
+                            " · ataques "+esc(val(backing["correlacao_ataques"]))+"</small>")
+                        parts.append("<small>Grupos estimados pelo Demucs; não certificam troca de instrumentos.</small>")
                     parts.append('<div class="lyrics">')
                     for word in item.get("palavras",[]):
                         parts.append('<span data-a="'+esc(word["inicio"])+'" data-b="'+esc(word["fim"])+'">'+esc(word["texto"])+'</span> ')
@@ -83,7 +100,7 @@ def render(root):
                     parts.append("</div></section>")
                 parts.append("</td>")
             parts.append("</tr>")
-        parts.append('</tbody></table></div><script>if(location.pathname==="/api/treino/matriz/"){document.querySelectorAll(".audit").forEach(b=>{b.hidden=false;b.onclick=async()=>{const status=b.nextElementSibling;b.disabled=true;status.textContent="Reavaliando…";try{const res=await fetch("/api/treino/matriz/reavaliar",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:b.dataset.id})});const data=await res.json();if(!res.ok)throw Error(data.erro);location.reload()}catch(e){status.textContent=e.message;b.disabled=false}}})}document.querySelectorAll("section").forEach(s=>{const a=s.querySelector("audio"),w=[...s.querySelectorAll("[data-a]")];let last=null;function sync(){const t=a.currentTime;let active=null;for(const x of w){const on=t>=Number(x.dataset.a)&&t<Number(x.dataset.b);x.classList.toggle("on",on);if(on)active=x}if(active&&active!==last){active.scrollIntoView({block:"nearest",inline:"nearest"});last=active}}a.addEventListener("timeupdate",sync);a.addEventListener("seeked",sync);a.addEventListener("ended",sync);a.addEventListener("play",()=>document.querySelectorAll("audio").forEach(b=>{if(a!==b)b.pause()}));w.forEach(x=>x.onclick=()=>{a.currentTime=Number(x.dataset.a);a.play().catch(()=>{})})});</script></html>')
+        parts.append('</tbody></table></div><script>if(location.pathname==="/api/treino/matriz/"){document.querySelectorAll(".audit").forEach(b=>{b.hidden=false;b.onclick=async()=>{const status=b.parentElement.querySelector(".audit-status"),buttons=b.parentElement.querySelectorAll(".audit");buttons.forEach(x=>x.disabled=true);status.textContent=b.classList.contains("deep")?"Separando e medindo faixas em CPU…":"Reavaliando…";try{const res=await fetch("/api/treino/matriz/reavaliar",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:b.dataset.id,profunda:b.classList.contains("deep")})});const data=await res.json();if(!res.ok)throw Error(data.erro);location.reload()}catch(e){status.textContent=e.message;buttons.forEach(x=>x.disabled=false)}}})}document.querySelectorAll("section").forEach(s=>{const a=s.querySelector("audio"),w=[...s.querySelectorAll("[data-a]")];let last=null;function sync(){const t=a.currentTime;let active=null;for(const x of w){const on=t>=Number(x.dataset.a)&&t<Number(x.dataset.b);x.classList.toggle("on",on);if(on)active=x}if(active&&active!==last){active.scrollIntoView({block:"nearest",inline:"nearest"});last=active}}a.addEventListener("timeupdate",sync);a.addEventListener("seeked",sync);a.addEventListener("ended",sync);a.addEventListener("play",()=>document.querySelectorAll("audio").forEach(b=>{if(a!==b)b.pause()}));w.forEach(x=>x.onclick=()=>{a.currentTime=Number(x.dataset.a);a.play().catch(()=>{})})});</script></html>')
         salvar_texto(root/"index.html","".join(parts))
         return len(rows)
 
@@ -103,14 +120,17 @@ def archive(root):
             if os.path.exists(tmp):os.unlink(tmp)
         return path
 
-def audit_row(root,key,ff):
+def audit_row(root,key,ff,deep=False,separator=None):
     """Audit archived files in place without regeneration, changing no audio."""
     if not re.fullmatch(r"[0-9a-f]{64}",key):raise ValueError("ID inválido.")
     root=Path(root);folder=root/"musicas"/key;manifest=folder/"manifest.json"
     with LOCK:
         row=json.loads(manifest.read_text(encoding="utf-8"))
         if row.get("id")!=key:raise ValueError("Manifesto incompatível.")
-        seen={};source=None;counts={"integridade_ok":0,"falhas":0,"repetidos":0}
+        seen={};source=None;deep_source=None;deep_error=None;counts={"integridade_ok":0,"falhas":0,"repetidos":0}
+        if deep:
+            from medir_vozes_e_faixas import analyse,compare_stems,demucs_cpu
+            separator=separator or demucs_cpu
         for kind,_ in COLS:
             for item in row.get("celulas",{}).get(kind,{}).get("audios",[]):
                 item.pop("duplicado_de",None)
@@ -123,16 +143,26 @@ def audit_row(root,key,ff):
                     sig=describe(read_pcm(ff,path));item["integridade"]="hash e áudio válidos"
                     item["pcm_sha256"]=sig["pcm_sha256"];item["duracao_s"]=round(sig["duracao"],3)
                     counts["integridade_ok"]+=1
-                    if kind=="original":source=sig
+                    if kind=="original":
+                        source=sig
+                        if deep:
+                            try:deep_source=analyse(*separator(path))
+                            except Exception as exc:deep_error=str(exc)[:200]
                     else:
                         fingerprint=sig["pcm_sha256"]
                         if fingerprint in seen:
                             item["duplicado_de"]=seen[fingerprint];counts["repetidos"]+=1
                         if kind!="fala":
                             item["medidas"]=compare(source,sig) if source else {"erro":"Original sem integridade confirmada."}
+                            if deep:
+                                try:
+                                    if deep_source is None:raise ValueError(deep_error or "Original sem separação disponível.")
+                                    item["medidas_separadas"]=compare_stems(deep_source,analyse(*separator(path)))
+                                except Exception as exc:item["medidas_separadas"]={"erro":str(exc)[:200]}
                     seen.setdefault(sig["pcm_sha256"],kind+":"+path.name)
                 except Exception as exc:
                     item["integridade"]="falha: "+str(exc)[:200];counts["falhas"]+=1
+                    item.pop("medidas_separadas",None)
         row["auditoria"]=counts;salvar_json(manifest,row);render(root)
         return counts
 

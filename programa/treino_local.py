@@ -398,7 +398,9 @@ def registrar(app,data,output,cover_fn=None,prepare_cover=None,library_fn=None,p
         with treino.lock:
             if treino.worker and treino.worker.is_alive():
                 return jsonify(erro="Pare a bateria antes de reavaliar os arquivos."),409
-            try:return jsonify(audit_row(treino.prova_root,str((request.get_json(silent=True) or {}).get("id","")),_ff()))
+            try:
+                data=request.get_json(silent=True) or {}
+                return jsonify(audit_row(treino.prova_root,str(data.get("id","")),_ff(),deep=data.get("profunda") is True))
             except (OSError,ValueError,TypeError,KeyError) as exc:return jsonify(erro=str(exc)[:300]),400
     @app.get("/api/treino/matriz/zip")
     def treino_matriz_zip():
