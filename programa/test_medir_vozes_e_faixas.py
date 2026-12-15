@@ -19,6 +19,20 @@ class DeepAuditTest(unittest.TestCase):
         self.assertEqual(same["sobreposicao_grupos"],0.)
         self.assertEqual(other["sobreposicao_grupos"],1.)
         self.assertIsNone(pitch_compare(np.full(40,np.nan),np.full(40,np.nan))["erro_mediano_cents"])
+    def test_pitch_timeline_keeps_gaps(self):
+        from medir_vozes_e_faixas import pitch_timeline
+        from provas_clonagem import melody_chart
+        a=np.r_[np.full(25,440.),np.full(25,np.nan),np.full(25,440.)]
+        b=np.r_[np.full(25,440.),np.full(25,440.),np.full(25,493.883)]
+        timeline=pitch_timeline(a,b)
+        self.assertEqual(timeline[0]["erro_cents"],0.)
+        self.assertIsNone(timeline[1]["original"])
+        self.assertIsNone(timeline[1]["erro_cents"])
+        self.assertAlmostEqual(timeline[2]["erro_cents"],200.,places=0)
+        html=melody_chart(timeline)
+        self.assertIn('data-time="1.0"',html)
+        self.assertIn("Lacunas",html)
+        self.assertNotIn('data-time="0.5"',html)
     def test_deep_audit_persists_without_altering_files(self):
         import imageio_ffmpeg
         from provas_clonagem import audit_row,digest
@@ -44,4 +58,6 @@ class DeepAuditTest(unittest.TestCase):
             self.assertEqual(item["medidas_separadas"]["sobreposicao_grupos"],0.)
             self.assertEqual(digest(folder/"candidata.wav"),candidate["sha256"])
             self.assertIn("Melodia vocal", (root/"index.html").read_text())
+            self.assertIn("Trajetória de notas vocais", (root/"index.html").read_text())
+            self.assertTrue(item["medidas_separadas"]["linha_melodica"])
 if __name__=="__main__":unittest.main()

@@ -49,6 +49,22 @@ def pitch_compare(a,b):
             deslocamento_mediano_cents=round(float(np.median(cents)),2))
     return result
 
+def pitch_timeline(a,b,window_seconds=.5):
+    """Compact fixed-time comparison; gaps are not bridged or invented."""
+    step=max(1,round(window_seconds*SR/HOP))
+    result=[]
+    for i in range(0,max(len(a),len(b)),step):
+        x,y=a[i:i+step],b[i:i+step]
+        def median(v):
+            v=v[np.isfinite(v)&(v>0)]
+            return round(float(np.median(69+12*np.log2(v/440))),3) if len(v)>=3 else None
+        n=min(len(x),len(y))
+        valid=np.isfinite(x[:n])&np.isfinite(y[:n])&(x[:n]>0)&(y[:n]>0)
+        err=None
+        if valid.sum()>=3:err=round(float(np.median(np.abs(1200*np.log2(y[:n][valid]/x[:n][valid])))),1)
+        result.append({"t":round(i*HOP/SR,3),"original":median(x),"candidata":median(y),"erro_cents":err})
+    return result
+
 def analyse(faixas,sr):
     from grafo_vozes import features
     if not all(k in faixas for k in ("vocals",*GROUPS)):raise ValueError("Separação de seis faixas incompleta.")
@@ -75,6 +91,7 @@ def compare_stems(a,b):
     timbre=None if a["timbre"] is None or b["timbre"] is None else round(distance(a["timbre"],b["timbre"]),4)
     return {"metodo":"Demucs 6 faixas; YIN/periodicidade; comparação temporal sem alinhamento",
         "melodia":pitch_compare(a["pitch"],b["pitch"]),
+        "linha_melodica":pitch_timeline(a["pitch"],b["pitch"]),
         "distancia_timbre_mfcc":timbre,
         "identidade_vocal":"não confirmada; distância acústica não é identificação",
         "energia_original":{k:round(v,4) for k,v in shares_a.items()} if shares_a is not None else None,

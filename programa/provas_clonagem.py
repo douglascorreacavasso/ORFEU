@@ -39,6 +39,37 @@ def words(model,path,language=None):
                 result.append({"inicio":a,"fim":b,"texto":text})
     return result
 
+def melody_chart(points):
+    """Inline SVG from measurements only; accessible time-selectable intervals."""
+    if not points:return ""
+    esc=lambda x:html.escape(str(x),quote=True)
+    vals=[float(q[k]) for q in points for k in ("original","candidata")
+          if q.get(k) is not None and math.isfinite(float(q[k]))]
+    if not vals:return '<small>Trajetória vocal inconclusiva.</small>'
+    low=min(vals)-1;high=max(vals)+1
+    end=max(.5,float(points[-1]["t"])+.5)
+    def xy(q,k):return 12+276*float(q["t"])/end,12+84*(high-float(q[k]))/(high-low)
+    out=['<div class="melody"><small>Melodia medida: <span style="color:#5ce1e6">original</span> / <span style="color:#d9a4ff">candidata</span></small><svg viewBox="0 0 300 112" style="width:100%;background:#0a0f1e;border-radius:6px" role="img" aria-label="Trajetória de notas vocais em intervalos de meio segundo">']
+    for q in points:
+        if q.get("erro_cents") is not None and q["erro_cents"]>50:
+            x=12+276*float(q["t"])/end
+            out.append(f'<rect x="{x:.2f}" y="8" width="{276*.5/end:.2f}" height="92" fill="#bb573b" opacity=".23"/>')
+    for key,color in (("original","#5ce1e6"),("candidata","#d9a4ff")):
+        prev=None
+        for q in points:
+            if q.get(key) is None:
+                prev=None;continue
+            x,y=xy(q,key)
+            if prev is not None:out.append(f'<line x1="{prev[0]:.2f}" y1="{prev[1]:.2f}" x2="{x:.2f}" y2="{y:.2f}" stroke="{color}" stroke-width="1.5"/>')
+            out.append(f'<circle cx="{x:.2f}" cy="{y:.2f}" r="1.8" fill="{color}"/>')
+            prev=(x,y)
+    out.append('</svg><small>Fundo laranja: erro mediano acima de 50 cents. Lacunas: sem medida.</small><div style="display:flex;gap:4px;flex-wrap:wrap">')
+    worst=sorted((q for q in points if q.get("erro_cents") is not None and q["erro_cents"]>50),key=lambda q:q["erro_cents"],reverse=True)[:5]
+    for q in worst:
+        out.append('<button class="melody-seek" data-time="'+esc(q["t"])+'" title="'+esc(q["erro_cents"])+' cents">'+esc(q["t"])+' s</button>')
+    out.append('</div></div>')
+    return "".join(out)
+
 def render(root):
     root=Path(root);root.mkdir(parents=True,exist_ok=True)
     with LOCK:
@@ -93,6 +124,7 @@ def render(root):
                         if backing:parts.append("<small>Acompanhamento separado: harmonia "+esc(val(backing["similaridade_harmonica"]))+
                             " · ataques "+esc(val(backing["correlacao_ataques"]))+"</small>")
                         parts.append("<small>Grupos estimados pelo Demucs; não certificam troca de instrumentos.</small>")
+                        parts.append(melody_chart(deep.get("linha_melodica",[])))
                     parts.append('<div class="lyrics">')
                     for word in item.get("palavras",[]):
                         parts.append('<span data-a="'+esc(word["inicio"])+'" data-b="'+esc(word["fim"])+'">'+esc(word["texto"])+'</span> ')
@@ -100,7 +132,7 @@ def render(root):
                     parts.append("</div></section>")
                 parts.append("</td>")
             parts.append("</tr>")
-        parts.append('</tbody></table></div><script>if(location.pathname==="/api/treino/matriz/"){document.querySelectorAll(".audit").forEach(b=>{b.hidden=false;b.onclick=async()=>{const status=b.parentElement.querySelector(".audit-status"),buttons=b.parentElement.querySelectorAll(".audit");buttons.forEach(x=>x.disabled=true);status.textContent=b.classList.contains("deep")?"Separando e medindo faixas em CPU…":"Reavaliando…";try{const res=await fetch("/api/treino/matriz/reavaliar",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:b.dataset.id,profunda:b.classList.contains("deep")})});const data=await res.json();if(!res.ok)throw Error(data.erro);location.reload()}catch(e){status.textContent=e.message;buttons.forEach(x=>x.disabled=false)}}})}document.querySelectorAll("section").forEach(s=>{const a=s.querySelector("audio"),w=[...s.querySelectorAll("[data-a]")];let last=null;function sync(){const t=a.currentTime;let active=null;for(const x of w){const on=t>=Number(x.dataset.a)&&t<Number(x.dataset.b);x.classList.toggle("on",on);if(on)active=x}if(active&&active!==last){active.scrollIntoView({block:"nearest",inline:"nearest"});last=active}}a.addEventListener("timeupdate",sync);a.addEventListener("seeked",sync);a.addEventListener("ended",sync);a.addEventListener("play",()=>document.querySelectorAll("audio").forEach(b=>{if(a!==b)b.pause()}));w.forEach(x=>x.onclick=()=>{a.currentTime=Number(x.dataset.a);a.play().catch(()=>{})})});</script></html>')
+        parts.append('</tbody></table></div><script>if(location.pathname==="/api/treino/matriz/"){document.querySelectorAll(".audit").forEach(b=>{b.hidden=false;b.onclick=async()=>{const status=b.parentElement.querySelector(".audit-status"),buttons=b.parentElement.querySelectorAll(".audit");buttons.forEach(x=>x.disabled=true);status.textContent=b.classList.contains("deep")?"Separando e medindo faixas em CPU…":"Reavaliando…";try{const res=await fetch("/api/treino/matriz/reavaliar",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:b.dataset.id,profunda:b.classList.contains("deep")})});const data=await res.json();if(!res.ok)throw Error(data.erro);location.reload()}catch(e){status.textContent=e.message;buttons.forEach(x=>x.disabled=false)}}})}document.querySelectorAll("section").forEach(s=>{const a=s.querySelector("audio"),w=[...s.querySelectorAll("[data-a]")];let last=null;function sync(){const t=a.currentTime;let active=null;for(const x of w){const on=t>=Number(x.dataset.a)&&t<Number(x.dataset.b);x.classList.toggle("on",on);if(on)active=x}if(active&&active!==last){active.scrollIntoView({block:"nearest",inline:"nearest"});last=active}}a.addEventListener("timeupdate",sync);a.addEventListener("seeked",sync);a.addEventListener("ended",sync);a.addEventListener("play",()=>document.querySelectorAll("audio").forEach(b=>{if(a!==b)b.pause()}));w.forEach(x=>x.onclick=()=>{a.currentTime=Number(x.dataset.a);a.play().catch(()=>{})});s.querySelectorAll(".melody-seek").forEach(b=>b.onclick=()=>{a.currentTime=Number(b.dataset.time);a.play().catch(()=>{})})});</script></html>')
         salvar_texto(root/"index.html","".join(parts))
         return len(rows)
 
