@@ -1,0 +1,63 @@
+"""Interface real com acervo PCM sintético e backend de arranjo real."""
+import tempfile
+import threading
+from pathlib import Path
+import numpy as np
+import soundfile as sf
+import imageio_ffmpeg
+from flask import Flask, send_from_directory, jsonify
+from werkzeug.serving import make_server
+from playwright.sync_api import sync_playwright
+from arranjo import registrar
+
+
+def main():
+    with tempfile.TemporaryDirectory() as tmp:
+        out=Path(tmp);web=Path(__file__).resolve().parent/"web"
+        t=np.arange(48000*3)/48000
+        sf.write(out/"teste.wav",.2*np.sin(2*np.pi*440*t),48000,subtype="FLOAT")
+        app=Flask(__name__,static_folder=None)
+        @app.get("/")
+        def home():return send_from_directory(web,"index.html")
+        @app.get("/web/<path:p>")
+        def assets(p):return send_from_directory(web,p)
+        @app.get("/gerados/<path:p>")
+        def audio(p):return send_from_directory(out,p)
+        @app.get("/api/biblioteca")
+        def bib():return jsonify(sons=[{"url":"/gerados/teste.wav","nome":"Tom sintético 440 Hz","tipo":"musica"}])
+        registrar(app,out,imageio_ffmpeg.get_ffmpeg_exe,lambda *a,**k:None)
+        server=make_server("127.0.0.1",0,app,threaded=True)
+        threading.Thread(target=server.serve_forever,daemon=True).start()
+        try:
+            with sync_playwright() as pw:
+                browser=pw.chromium.launch();page=browser.new_page(viewport={"width":1920,"height":1080})
+                page.add_init_script("localStorage.setItem('orfeu_tour_off','1')")
+                page.goto("http://127.0.0.1:"+str(server.server_port))
+                page.evaluate("window.irPara('mixer')")
+                page.locator("#ar-source").select_option("/gerados/teste.wav")
+                page.locator("#ar-add").click()
+                page.wait_for_function("document.querySelectorAll('.ar-clip').length===1")
+                page.locator("#ar-split-at").fill("1");page.locator("#ar-split").click()
+                assert page.locator(".ar-clip").count()==2
+                page.locator("#ar-undo").click()
+                assert page.locator(".ar-clip").count()==1
+                page.locator("#ar-redo").click()
+                assert page.locator(".ar-clip").count()==2
+                page.locator("#ar-title").fill("Teste sintético");page.locator("#ar-title").dispatch_event("change")
+                page.locator("#ar-save").click()
+                page.wait_for_function("document.querySelector('#ar-status').textContent.includes('salvo em disco')")
+                page.reload();page.evaluate("window.irPara('mixer')")
+                page.wait_for_function("document.querySelector('#ar-projects').options.length>1")
+                page.locator("#ar-projects").select_option(index=1);page.locator("#ar-open").click()
+                page.wait_for_function("document.querySelectorAll('.ar-clip').length===2")
+                page.locator("#ar-render").click()
+                page.wait_for_function("document.querySelector('#ar-status').textContent.includes('Render pronto')")
+                assert page.locator("#ar-download").get_attribute("href").endswith(".wav")
+                page.locator("#ar-fields").scroll_into_view_if_needed()
+                Path("prints_reais").mkdir(exist_ok=True)
+                page.screenshot(path="prints_reais/17_arranjo_sintetico.png")
+                browser.close()
+        finally:server.shutdown()
+
+
+if __name__=="__main__":main()

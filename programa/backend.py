@@ -2721,6 +2721,9 @@ def _gerar_extensao(contexto, inicio, fim, estilo, letra, lado):
     return p
 registrar_extensao(app, OUT_DIR, MV._ffmpeg, _gerar_extensao, BIB.add_som)
 
+from arranjo import registrar as registrar_arranjo
+registrar_arranjo(app, OUT_DIR, MV._ffmpeg, BIB.add_som)
+
 if __name__ == "__main__":
     import webbrowser
     print("ORFEU rodando em http://127.0.0.1:7860")

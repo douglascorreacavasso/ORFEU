@@ -1,0 +1,82 @@
+import tempfile
+import unittest
+from pathlib import Path
+import numpy as np
+import soundfile as sf
+import imageio_ffmpeg
+from arranjo import Projetos, fonte, validar, renderizar, registrar, Conflito
+
+
+class TestArranjo(unittest.TestCase):
+    def setUp(self):
+        self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup)
+        self.out=Path(self.tmp.name);self.ff=imageio_ffmpeg.get_ffmpeg_exe()
+        self.x=np.full(48000,.2,dtype=np.float32)
+        sf.write(self.out/"a.wav",self.x,48000,subtype="FLOAT")
+        sf.write(self.out/"b.wav",np.column_stack((self.x*2,self.x*.5)),48000,subtype="FLOAT")
+        self.p={"titulo":"Teste","pistas":[{"id":"a","nome":"A"},{"id":"b","nome":"B"}],
+                "clips":[self.clip("a",0,500),self.clip("b",250,500)]}
+
+    def clip(self,id,start,duration):
+        f=fonte(self.out,"/gerados/"+id+".wav")
+        return {"id":id,"pista":id,"url":f["url"],"identidade":f["identidade"],
+                "inicio_ms":start,"recorte_ms":100,"duracao_ms":duration}
+
+    def test_render_overlap(self):
+        before=(self.out/"a.wav").read_bytes()
+        r=renderizar(self.ff,self.out,self.p,self.out/"mix.wav")
+        y,sr=sf.read(self.out/"mix.wav",dtype="float32")
+        self.assertEqual((sr,len(y)),(48000,36000))
+        np.testing.assert_allclose(y[100], [.2,.2],atol=1e-6)
+        np.testing.assert_allclose(y[14000],[.6,.3],atol=1e-6)
+        np.testing.assert_allclose(y[-1],[.4,.1],atol=1e-6)
+        self.assertEqual(r["clips_renderizados"],2)
+        self.assertEqual(before,(self.out/"a.wav").read_bytes())
+
+    def test_fade_mute_solo_gain(self):
+        self.p["pistas"][0].update(solo=True,balanco=-1,ganho_db=-6)
+        self.p["clips"][0].update(fade_in_ms=20,fade_out_ms=20)
+        r=renderizar(self.ff,self.out,self.p,self.out/"mix.wav")
+        y,_=sf.read(self.out/"mix.wav")
+        self.assertEqual(r["clips_renderizados"],1)
+        self.assertEqual(y[0,0],0)
+        self.assertAlmostEqual(y[1000,0],.2*10**(-6/20),places=6)
+        self.assertTrue(np.all(y[:,1]==0))
+        self.assertTrue(np.all(y[24000:]==0))
+
+    def test_persistencia_e_conflito(self):
+        a=Projetos(self.out).salvar(self.p)
+        self.p["titulo"]="Outra"
+        b=Projetos(self.out).salvar(self.p,a["id"],a["rev"])
+        self.assertEqual(b["rev"],2)
+        self.assertEqual(b["historico"][0]["projeto"]["titulo"],"Teste")
+        self.assertEqual(Projetos(self.out).abrir(a["id"]),b)
+        with self.assertRaises(Conflito):Projetos(self.out).salvar(self.p,a["id"],1)
+        self.assertEqual(Projetos(self.out).listar()[0]["titulo"],"Outra")
+
+    def test_fonte_alterada_e_validacao(self):
+        self.p["clips"][0]["inicio_ms"]=-1
+        with self.assertRaises(ValueError):validar(self.out,self.p)
+        self.p["clips"][0]["inicio_ms"]=0
+        self.p["clips"][0]["url"]="/gerados/../a.wav"
+        with self.assertRaises(ValueError):validar(self.out,self.p)
+        self.p["clips"][0]["url"]="/gerados/a.wav"
+        sf.write(self.out/"a.wav",self.x[:1000],48000,subtype="FLOAT")
+        with self.assertRaises(ValueError):renderizar(self.ff,self.out,self.p,self.out/"mix.wav")
+        self.assertFalse((self.out/"mix.wav").exists())
+
+    def test_api(self):
+        from flask import Flask
+        app=Flask(__name__);saved=[]
+        registrar(app,self.out,lambda:self.ff,lambda *a,**k:saved.append(a))
+        c=app.test_client()
+        a=c.post("/api/arranjo/salvar",json={"projeto":self.p}).json
+        self.assertEqual(c.get("/api/arranjo/projetos/"+a["id"]).json["rev"],1)
+        self.assertEqual(c.post("/api/arranjo/salvar",json={"id":a["id"],"rev":0,"projeto":self.p}).status_code,409)
+        r=c.post("/api/arranjo/render",json={"projeto":self.p,"biblioteca":True})
+        self.assertEqual(r.status_code,200,r.json)
+        self.assertEqual(len(saved),1)
+        self.assertEqual(c.post("/api/arranjo/fonte",json={"url":"/gerados/../a.wav"}).status_code,422)
+
+
+if __name__=="__main__":unittest.main()
