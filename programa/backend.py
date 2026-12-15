@@ -2666,6 +2666,9 @@ registrar_treino(app, os.path.join(APP_DIR, "dados_aprendizado"), OUT_DIR,
                  cover_fn=_treino_cover, prepare_cover=_treino_ligar_ace,
                  library_fn=_treino_biblioteca,prova_cover=_treino_prova_cover)
 
+from qualidade_sonora import registrar as registrar_qualidade
+registrar_qualidade(app, _resolver_local, OUT_DIR, MV._ffmpeg, BIB.add_som)
+
 if __name__ == "__main__":
     import webbrowser
     print("ORFEU rodando em http://127.0.0.1:7860")
