@@ -60,6 +60,7 @@ def render(root):
                         parts.append('<small class="pending">Arquivo ausente</small>');continue
                     parts.append('<section><small>'+esc(item.get("rotulo"))+'</small><audio controls preload="none" src="'+esc(rel)+'"></audio><a download href="'+esc(rel)+'">Baixar áudio</a>')
                     if item.get("texto_pedido"):parts.append("<small>Texto solicitado: "+esc(item["texto_pedido"])+"</small>")
+                    if item.get("similaridade_texto") is not None:parts.append("<small>Similaridade do texto reconhecido: "+esc(round(100*item["similaridade_texto"]))+"% (não mede identidade vocal)</small>")
                     parts.append('<div class="lyrics">')
                     for word in item.get("palavras",[]):
                         parts.append('<span data-a="'+esc(word["inicio"])+'" data-b="'+esc(word["fim"])+'">'+esc(word["texto"])+'</span> ')
@@ -139,10 +140,15 @@ def gerar_linha(root,key,nome,wav,vocal,ref,start,duration,lang,model,ff,clone,c
         if not cover:raise RuntimeError("Motor musical não habilitado.")
         if not lyrics:raise RuntimeError("Letra original não reconhecida neste trecho.")
         if not voice:raise RuntimeError("Selecione uma referência vocal alternativa autorizada.")
+        if key in ("voz_a","voz_b") and digest(voice) in (digest(ref),digest(isolated),digest(original)):raise RuntimeError("Referência alternativa idêntica ao áudio de origem.")
         out=Path(cover(str(original),requested,language,str(voice),prompt,duration))
         dest=folder/(key+out.suffix.lower());shutil.copyfile(out,dest)
         evidence=item(dest,"Candidata ACE-Step",requested,language=language)
         evidence["referencia_sha256"]=digest(voice)
+        from difflib import SequenceMatcher
+        norm=lambda x:re.findall(r"[^\W\d_]+",x.casefold())
+        heard=" ".join(w["texto"] for w in evidence["palavras"])
+        evidence["similaridade_texto"]=round(SequenceMatcher(None,norm(requested),norm(heard),autojunk=False).ratio(),3) if heard else None
         return [evidence]
     a=alternates[0] if len(alternates)>0 else None
     b=alternates[1] if len(alternates)>1 else None

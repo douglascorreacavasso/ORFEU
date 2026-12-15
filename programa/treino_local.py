@@ -79,6 +79,7 @@ class Treino:
         self.prova_cantor = ''
         self.prova_cover = None
         self.prova_root = self.data / 'provas_clonagem'
+        self.voice_root = self.data / 'grafo_vozes'
         self.cover_fn = None
         self.prepare_cover = None
         self.library_fn = None
@@ -137,10 +138,11 @@ class Treino:
                 from provas_clonagem import digest
                 if not isinstance(alternativas,(list,tuple)) or len(alternativas)>2:raise ValueError('Selecione até duas referências alternativas.')
                 for value in alternativas:
-                    if not value:continue
+                    if not value:
+                        self.prova_alternativas.append(None);continue
                     path=Path(value).expanduser().resolve()
                     if not path.is_file() or path.suffix.lower() not in EXT:raise ValueError('Referência alternativa inválida.')
-                    if any(digest(path)==digest(x) for x in self.prova_alternativas):raise ValueError('As duas referências alternativas devem ser diferentes.')
+                    if any(x is not None and digest(path)==digest(x) for x in self.prova_alternativas):raise ValueError('As duas referências alternativas devem ser diferentes.')
                     self.prova_alternativas.append(path)
             p = Path(folder or self.root).expanduser().resolve()
             if not p.is_dir():
@@ -340,6 +342,13 @@ class Treino:
                 start=max(0,best.start-1)
                 row=gerar_linha(self.prova_root,key,path.name,wav,vocal,ref,start,35,lang,self.model,ff,
                                 MV.gerar_clonado,musical,translate,stage,self.prova_alternativas,self.prova_cantor)
+                if self.prova_cantor and row.get("celulas",{}).get("original",{}).get("audios"):
+                    try:
+                        from grafo_vozes import Graph,decode
+                        voice=self.prova_root/"musicas"/key/"voz_original.wav"
+                        Graph(self.voice_root).add(self.prova_cantor,decode(ff,voice),tipo="canto",source=path.name,
+                            palavras=row["celulas"]["original"]["audios"][0]["palavras"])
+                    except Exception as exc:result["grafo_aviso"]=str(exc)[:300]
                 result["matriz"]=key
                 result["matriz_geradas"]=sum(c.get("estado") in ("original","gerado · não validado") for c in row["celulas"].values())
                 self.partial=dict(result)
@@ -370,6 +379,11 @@ def registrar(app,data,output,cover_fn=None,prepare_cover=None,library_fn=None,p
     from flask import request,jsonify,send_from_directory
     treino=Treino(data,output)
     treino.prova_cover=prova_cover
+    from grafo_vozes import registrar as registrar_vozes
+    def _ff():
+        import motor_voz as MV
+        return MV._ffmpeg()
+    registrar_vozes(app,treino.voice_root,_ff)
     @app.get("/api/treino/matriz/")
     def treino_matriz():
         from provas_clonagem import render
