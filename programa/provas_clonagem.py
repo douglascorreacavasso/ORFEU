@@ -12,6 +12,7 @@ import tempfile
 import threading
 import zipfile
 from persistencia_galeria import salvar_json, salvar_texto
+from medir_evidencias import read_pcm, describe, compare, text_score
 
 COLS=(("original","1 · Original"),("voz_a","2 · Outra voz A"),
       ("pt","3 · Voz original em português"),("instrumentos","4 · Voz original / outros instrumentos"),
@@ -61,6 +62,17 @@ def render(root):
                     parts.append('<section><small>'+esc(item.get("rotulo"))+'</small><audio controls preload="none" src="'+esc(rel)+'"></audio><a download href="'+esc(rel)+'">Baixar áudio</a>')
                     if item.get("texto_pedido"):parts.append("<small>Texto solicitado: "+esc(item["texto_pedido"])+"</small>")
                     if item.get("similaridade_texto") is not None:parts.append("<small>Similaridade do texto reconhecido: "+esc(round(100*item["similaridade_texto"]))+"% (não mede identidade vocal)</small>")
+                    measures=item.get("medidas") or {}
+                    if measures:
+                        def pct(key):
+                            v=measures.get(key);return "inconclusivo" if v is None else str(round(v*100,1))+"%"
+                        if "similaridade_harmonica" in measures:
+                            parts.append("<small>Harmonia (mix): "+esc(pct("similaridade_harmonica"))+
+                                " · cobertura ativa: "+esc(pct("cobertura_ativa"))+
+                                " · correlação de ataques: "+esc(measures.get("correlacao_ataques") if measures.get("correlacao_ataques") is not None else "inconclusiva")+
+                                " · diferença de duração: "+esc(str(measures["diferenca_duracao_s"])+" s")+"</small>")
+                            parts.append("<small>Identidade, melodia vocal e instrumentação: não medidas por esta régua.</small>")
+                        if measures.get("erro"):parts.append("<small>Medidas indisponíveis: "+esc(measures["erro"])+"</small>")
                     parts.append('<div class="lyrics">')
                     for word in item.get("palavras",[]):
                         parts.append('<span data-a="'+esc(word["inicio"])+'" data-b="'+esc(word["fim"])+'">'+esc(word["texto"])+'</span> ')
@@ -96,6 +108,9 @@ def gerar_linha(root,key,nome,wav,vocal,ref,start,duration,lang,model,ff,clone,c
     if manifest.is_file():
         previous=json.loads(manifest.read_text(encoding="utf-8"))
         row["celulas"]=previous.get("celulas",{})
+        # All versions must continue to reference the exact same original clip.
+        start=row["inicio"]=previous.get("inicio",start)
+        duration=row["duracao"]=previous.get("duracao",duration)
         if not cantor:row["cantor"]=previous.get("cantor","")
     def save():
         with LOCK:
@@ -103,7 +118,7 @@ def gerar_linha(root,key,nome,wav,vocal,ref,start,duration,lang,model,ff,clone,c
     def attempt(key,fn):
         stage("Matriz · "+dict(COLS)[key])
         existing=row["celulas"].get(key,{})
-        if existing.get("estado") in ("original","gerado · não validado") and existing.get("audios") and all((folder/Path(x["arquivo"]).name).is_file() for x in existing["audios"]):return
+        if existing.get("estado") in ("original","gerado · não validado") and existing.get("audios") and all((folder/Path(x["arquivo"]).name).is_file() and x.get("sha256")==digest(folder/Path(x["arquivo"]).name) for x in existing["audios"]):return
         try:
             items=fn()
             row["celulas"][key]={"estado":"original" if key=="original" else "gerado · não validado","audios":items}
@@ -116,9 +131,15 @@ def gerar_linha(root,key,nome,wav,vocal,ref,start,duration,lang,model,ff,clone,c
         path=Path(file)
         if not path.is_file() or path.stat().st_size<100:raise RuntimeError("Motor não devolveu áudio válido.")
         if path.name!="original.wav" and digest(path)==digest(folder/"original.wav"):raise RuntimeError("O arquivo é idêntico ao original; não é prova de transformação.")
+        # A file extension or length alone is not proof of valid audio.
+        signal=describe(read_pcm(ff,path))
         try:timings=words(model,alignment or path,language)
         except Exception:timings=[]
-        return {"arquivo":path.name,"rotulo":label,"texto_pedido":requested,"palavras":timings,"sha256":digest(path)}
+        timings=[w for w in timings if w["inicio"]<signal["duracao"] and w["fim"]<=signal["duracao"]+.1]
+        heard=" ".join(w["texto"] for w in timings)
+        return {"arquivo":path.name,"rotulo":label,"texto_pedido":requested,"palavras":timings,"sha256":digest(path),
+                "pcm_sha256":signal["pcm_sha256"],"duracao_s":round(signal["duracao"],3),
+                "similaridade_texto":text_score(requested,heard)}
     original=folder/"original.wav";isolated=folder/"voz_original.wav"
     def source():
         cut(wav,original);cut(vocal,isolated)
@@ -128,6 +149,9 @@ def gerar_linha(root,key,nome,wav,vocal,ref,start,duration,lang,model,ff,clone,c
     if not isolated.is_file():cut(vocal,isolated)
     original_words=row["celulas"]["original"]["audios"][0]["palavras"]
     lyrics=" ".join(x["texto"] for x in original_words)
+    source_signal=None
+    try:source_signal=describe(read_pcm(ff,original))
+    except Exception:pass
     # Use the source's real spoken/ sung reference, not a generated clone of it.
     def speech():
         items=[]
@@ -145,10 +169,12 @@ def gerar_linha(root,key,nome,wav,vocal,ref,start,duration,lang,model,ff,clone,c
         dest=folder/(key+out.suffix.lower());shutil.copyfile(out,dest)
         evidence=item(dest,"Candidata ACE-Step",requested,language=language)
         evidence["referencia_sha256"]=digest(voice)
-        from difflib import SequenceMatcher
-        norm=lambda x:re.findall(r"[^\W\d_]+",x.casefold())
-        heard=" ".join(w["texto"] for w in evidence["palavras"])
-        evidence["similaridade_texto"]=round(SequenceMatcher(None,norm(requested),norm(heard),autojunk=False).ratio(),3) if heard else None
+        try:
+            if source_signal is None:raise ValueError("Original sem medidas disponíveis.")
+            evidence["medidas"]=compare(source_signal,describe(read_pcm(ff,dest)))
+        except Exception as e:evidence["medidas"]={"erro":str(e)[:200]}
+        if source_signal and evidence["pcm_sha256"]==source_signal["pcm_sha256"]:
+            raise RuntimeError("PCM idêntico ao original; transformação não demonstrada.")
         return [evidence]
     a=alternates[0] if len(alternates)>0 else None
     b=alternates[1] if len(alternates)>1 else None
@@ -162,4 +188,12 @@ def gerar_linha(root,key,nome,wav,vocal,ref,start,duration,lang,model,ff,clone,c
     attempt("pt",portuguese)
     attempt("instrumentos",lambda:variant("instrumentos",lyrics,lang,isolated,"same singer and original lyrics, same melody and rhythm, replace instrumentation with acoustic strings, marimba, upright bass and brushed percussion"))
     attempt("voz_b",lambda:variant("voz_b",lyrics,lang,b,"different target singer, exactly the same lyrics, melody and rhythm, alternate arrangement with synthesizer, electric piano, bass and percussion"))
+    # Backfill measurements on valid previous candidates without replacing audio.
+    if source_signal:
+        for key in ("voz_a","pt","instrumentos","voz_b"):
+            for evidence in row["celulas"].get(key,{}).get("audios",[]):
+                if "medidas" in evidence:continue
+                try:evidence["medidas"]=compare(source_signal,describe(read_pcm(ff,folder/Path(evidence["arquivo"]).name)))
+                except Exception as e:evidence["medidas"]={"erro":str(e)[:200]}
+        save()
     return row
