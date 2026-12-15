@@ -1517,6 +1517,7 @@ function menuMusica(o){
    <div class="modal-b stack">
      <button class="btn" data-acao="lab">✂ Trocar só um trecho / 🎨 Recriar em outro estilo (Laboratório)</button>
      <button class="btn" data-acao="estudio">🎚 Abrir no Estúdio (faixas, volume, mudo, solo)</button>
+     <details class="panel" style="padding:10px"><summary>♫ Estender música por IA (experimental)</summary><div class="stack" style="margin-top:10px"><div class="row" style="gap:8px"><label>Posição <select class="field" id="extend-side"><option value="fim">Final / continuação</option><option value="inicio">Início / introdução</option></select></label><label>Segundos <input class="field" id="extend-sec" type="number" min="5" max="60" step="1" value="15"></label></div><label>Instruções <textarea class="field" id="extend-style" placeholder="Ex.: solo de guitarra, final orquestral"></textarea></label><label>Letra nova (opcional)<textarea class="field" id="extend-lyrics"></textarea></label><button class="btn pri" id="extend-go">Gerar extensão</button><div class="lbl" id="extend-status" role="status">Motor ACE-Step necessário. A região original permanece intacta em PCM decodificado; resultado WAV float.</div><div class="row" style="gap:8px" id="extend-result" hidden><button class="btn sm" id="extend-a">▶ Original</button><button class="btn sm" id="extend-b">▶ Estendida</button><a class="btn sm" id="extend-download" download>⬇ WAV</a></div></div></details>
      <button class="btn" data-acao="faixas">🎚 Separar as faixas (voz, bateria, baixo, guitarra, piano, outros)</button>
      <div class="lbl">Acabamento e exportação</div>
      <label class="lbl">Formato <select class="field" id="master-formato"><option value="wav">WAV 24 bits (sem perdas)</option><option value="flac">FLAC 24 bits (sem perdas)</option><option value="mp3">MP3</option></select></label>
@@ -1549,6 +1550,14 @@ function menuMusica(o){
      </div>
      <div class="lbl" id="menu-res"></div></div>`);
   const res=$('#menu-res');
+  const extendBtn=$('#extend-go'),extendStatus=$('#extend-status'),extendResult=$('#extend-result');
+  extendBtn.onclick=async()=>{const sec=$('#extend-sec');if(!sec.reportValidity())return;extendBtn.disabled=true;extendResult.hidden=true;extendStatus.textContent='Gerando extensão com contexto adjacente…';
+    try{const r=await API.post('/api/musica/estender',{url:o.url,lado:$('#extend-side').value,segundos:Number(sec.value),estilo:$('#extend-style').value,letra:$('#extend-lyrics').value});
+      if(!r.url||!r.original_pcm_preservado)throw Error(r.erro||'Sem resultado validado.');
+      if(!extendStatus.isConnected)return;
+      extendStatus.textContent='Versão experimental · '+r.duracao_s.toFixed(2)+' s · PCM original preservado. Avalie musicalmente antes de aprovar.';
+      $('#extend-a').onclick=()=>tocar(o.url,'Original');$('#extend-b').onclick=()=>tocar(r.url,'Estendida');$('#extend-download').href=r.url;extendResult.hidden=false;
+    }catch(e){extendStatus.textContent='Falha: '+e.message;}finally{extendBtn.disabled=false;}};
   $$('[data-ed]').forEach(b=>b.onclick=async()=>{
     const op=b.dataset.ed, n=id=>{const v=$('#'+id)?.value; return v===''||v==null?undefined:Number(v);};
     const prm={ini:n('ed-ini'), fim:n('ed-fim'), manter_tom:$('#ed-tom')?.checked};

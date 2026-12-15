@@ -53,9 +53,9 @@ def pacote(ff, pistas, destino, fmt="wav32", taxa=48000, titulo="Projeto ORFEU")
             nome = str(pista.get("nome") or src.stem)[:120]
             rotulo = re.sub(r"[^a-zA-Z0-9_-]", "_", nome).strip("_")[:60] or "pista"
             dry = tmp / f"{i:02d}_dry.wav"
-            executar(ff, src, dry, f"aformat=sample_rates={taxa}:channel_layouts=stereo,atrim=end_sample={taxa*(MAX_SEGUNDOS+1)}", ["-c:a", "pcm_f32le"])
+            executar(ff, src, dry, f"aresample={taxa},atrim=end_sample={taxa*(MAX_SEGUNDOS+1)}", ["-c:a", "pcm_f32le"])
             inf = sf.info(dry)
-            if inf.frames < 1 or inf.frames > taxa*MAX_SEGUNDOS or inf.samplerate != taxa or inf.channels != 2:
+            if inf.frames < 1 or inf.frames > taxa*MAX_SEGUNDOS or inf.samplerate != taxa or inf.channels not in (1, 2):
                 raise ValueError("Pista vazia, longa demais (30 minutos) ou inválida.")
             total += dry.stat().st_size
             if total > MAX_BYTES:
@@ -86,7 +86,8 @@ def pacote(ff, pistas, destino, fmt="wav32", taxa=48000, titulo="Projeto ORFEU")
         with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_STORED, allowZip64=True) as z:
             for src, stamp, dry, meta in dados:
                 saida = tmp / meta["arquivo"]
-                executar(ff, dry, saida, f"apad=whole_len={frames},atrim=end_sample={frames}", codec)
+                upmix = "pan=stereo|c0=c0|c1=c0," if sf.info(dry).channels == 1 else ""
+                executar(ff, dry, saida, f"{upmix}apad=whole_len={frames},atrim=end_sample={frames}", codec)
                 inf = sf.info(saida)
                 subtipo = "FLOAT" if fmt == "wav32" else "PCM_24"
                 if (inf.frames, inf.samplerate, inf.channels, inf.subtype) != (frames, taxa, 2, subtipo):

@@ -2704,6 +2704,23 @@ registrar_treino(app, os.path.join(APP_DIR, "dados_aprendizado"), OUT_DIR,
 from qualidade_sonora import registrar as registrar_qualidade
 registrar_qualidade(app, _resolver_local, OUT_DIR, MV._ffmpeg, BIB.add_som)
 
+from extensao_musical import registrar as registrar_extensao
+def _gerar_extensao(contexto, inicio, fim, estilo, letra, lado):
+    if not _ace_vivo():
+        raise RuntimeError("ACE-Step indisponível. Ligue o motor de música.")
+    direcao = "Create a musical introduction" if lado == "inicio" else "Continue the song naturally"
+    corpo = {"task_type":"repaint","src_audio_path":str(contexto),
+             "repainting_start":inicio,"repainting_end":fim,"audio_format":"wav",
+             "prompt":direcao+". Match the adjacent melody, rhythm and instrumentation. "+estilo,
+             "lyrics":TAGS.traduzir_tags(letra) if TAGS else letra,
+             "batch_size":1,"thinking":False}
+    r = _ace_gerar(corpo,timeout=900)
+    p = _resolver_local(r.get("url"))
+    if not p:
+        raise RuntimeError("ACE-Step não devolveu uma candidata.")
+    return p
+registrar_extensao(app, OUT_DIR, MV._ffmpeg, _gerar_extensao, BIB.add_som)
+
 if __name__ == "__main__":
     import webbrowser
     print("ORFEU rodando em http://127.0.0.1:7860")
