@@ -21,3 +21,5 @@ Decodificação limitada de sequências de unidades em nós lexicais aprendidos,
 
 ## Aprendizado de palavras isoladas e avaliação aberta
 Rótulo confirmado de uma única palavra passa a alimentar automaticamente o córtex lexical com o som da gravação inteira. Avaliação separa gravações inéditas de identidades conhecidas e desconhecidas; a decisão experimental pode rejeitar por distância, margem insuficiente ou falta de comparação. Estatísticas por voz e por fala/canto incluem aceites corretos, falsos aceites e intervalos de Wilson; resultados antigos continuam no histórico, mas não entram no protocolo aberto. Limiares são heurísticos, não calibrados; nenhum resultado autoriza execução automática ou autenticação.
+
+A bancada de vozes também aceita gravação explícita pelo microfone (MediaRecorder local, limite de 40 s, pré-escuta, parada ao sair da bancada). Upload continua disponível caso o navegador não permita o microfone. Avaliação aberta seleciona identidade verdadeira ou marca desconhecida; resultados práticos de reconhecimento são exibidos sem JSON bruto ou estrutura cerebral. Não foi realizado teste físico de microfone no Windows.
