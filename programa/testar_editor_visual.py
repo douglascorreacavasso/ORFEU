@@ -249,12 +249,21 @@ def main():
                 assert page.locator('.rh-hit[data-instrument="bumbo"]').count()>=1
                 assert page.locator('.rh-hit[data-instrument="chimbal"]').count()>=1
                 page.locator("#rh-timbre").select_option("bumbo")
+                page.locator("#rh-bpm").fill("96")
+                page.locator("#rh-swing").fill("66")
+                page.locator("#rh-strength").fill("0")
+                with page.expect_response(lambda r:r.url.endswith("/api/editor_musical/pulsos_referencia") and r.request.post_data_json.get("acao")=="alinhar") as aligned:
+                    page.locator("#rh-quantize").click()
+                assert aligned.value.ok,aligned.value.text()
+                page.wait_for_function("!document.querySelector('#rh-preview').disabled")
                 with page.expect_response(lambda r:r.url.endswith("/api/editor_musical/pulsos_referencia") and r.request.method=="POST") as rhythm_preview:
                     page.locator("#rh-preview").click()
                 assert rhythm_preview.value.ok,rhythm_preview.value.text()
                 assert any(e[1]==75 and len(e)==3 and e[2]=="bumbo" for e in rhythm_preview.value.request.post_data_json["pulsos"])
                 assert any(len(e)==3 and e[2]=="chimbal" for e in rhythm_preview.value.request.post_data_json["pulsos"])
                 assert rhythm_preview.value.json()["timbre"]=="bumbo"
+                assert rhythm_preview.value.request.post_data_json["bpm"]==96
+                page.screenshot(path=str(dest/"30_andamento_swing_1920x1080.png"))
                 page.wait_for_function("document.querySelector('#rh-status').textContent.includes('Pré-escuta pronta')")
                 page.screenshot(path=str(dest/"27_editor_ritmico_1920x1080.png"))
                 page.screenshot(path=str(dest/"29_kit_percussivo_1920x1080.png"))
