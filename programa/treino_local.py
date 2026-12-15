@@ -74,6 +74,11 @@ class Treino:
         self.processor = processor or self.processar
         self.real_processor = processor is None
         self.cover = False
+        self.provas = False
+        self.prova_alternativas = []
+        self.prova_cantor = ''
+        self.prova_cover = None
+        self.prova_root = self.data / 'provas_clonagem'
         self.cover_fn = None
         self.prepare_cover = None
         self.library_fn = None
@@ -109,7 +114,7 @@ class Treino:
                     "resultados": [{k:v for k,v in r.items() if k!="texto"} for r in rec[-100:]],
                     "total_historico":len(rec)}
 
-    def iniciar(self, folder, continuous, retry, cover=False):
+    def iniciar(self, folder, continuous, retry, cover=False, provas=False, alternativas=(), cantor=''):
         with self.lock:
             if self.worker and self.worker.is_alive():
                 raise ValueError("Já há uma bateria em execução.")
@@ -126,6 +131,17 @@ class Treino:
             if cover and not self.cover_fn:
                 raise ValueError("Motor de cover não integrado.")
             self.cover = bool(cover)
+            self.provas=bool(provas);self.prova_cantor=str(cantor or '')[:160]
+            self.prova_alternativas=[]
+            if self.provas:
+                from provas_clonagem import digest
+                if not isinstance(alternativas,(list,tuple)) or len(alternativas)>2:raise ValueError('Selecione até duas referências alternativas.')
+                for value in alternativas:
+                    if not value:continue
+                    path=Path(value).expanduser().resolve()
+                    if not path.is_file() or path.suffix.lower() not in EXT:raise ValueError('Referência alternativa inválida.')
+                    if any(digest(path)==digest(x) for x in self.prova_alternativas):raise ValueError('As duas referências alternativas devem ser diferentes.')
+                    self.prova_alternativas.append(path)
             p = Path(folder or self.root).expanduser().resolve()
             if not p.is_dir():
                 raise ValueError("Selecione uma pasta de músicas existente.")
@@ -176,6 +192,7 @@ class Treino:
             return False
         if r.get("estado")=="erro":
             return True
+        if self.provas and not r.get("matriz"):return False
         if self.cover and not (self.output / r.get('cover','')).is_file():
             return False
         return r.get("estado")=="ok" and all(
@@ -308,6 +325,24 @@ class Treino:
                     "texto":text,"amostra_texto":snippet,"referencia":refname,
                     "clone":clonename,"tipo":"amostra falada XTTS"}
             self.partial=dict(result)
+            if self.provas:
+                from provas_clonagem import gerar_linha
+                def translate(lines,de,para):
+                    from traducao_letra import traduzir_linhas
+                    return traduzir_linhas(lines,de,para)
+                def musical(*args):
+                    MV._cache_xtts=None
+                    import gc
+                    gc.collect()
+                    if not self.prova_cover:raise RuntimeError("Motor de evidências musicais indisponível.")
+                    if self.prepare_cover:self.prepare_cover(stage)
+                    return self.prova_cover(*args)
+                start=max(0,best.start-1)
+                row=gerar_linha(self.prova_root,key,path.name,wav,vocal,ref,start,35,lang,self.model,ff,
+                                MV.gerar_clonado,musical,translate,stage,self.prova_alternativas,self.prova_cantor)
+                result["matriz"]=key
+                result["matriz_geradas"]=sum(c.get("estado") in ("original","gerado · não validado") for c in row["celulas"].values())
+                self.partial=dict(result)
             if self.cover:
                 stage("Recriando música com ACE-Step (cover, fidelidade não garantida)")
                 # Release the cached voice model before allocating the music model.
@@ -331,9 +366,23 @@ class Treino:
                 result["tipo"]="amostra falada XTTS + cover ACE-Step (não valida identidade vocal)"
             return result
 
-def registrar(app,data,output,cover_fn=None,prepare_cover=None,library_fn=None):
-    from flask import request,jsonify
+def registrar(app,data,output,cover_fn=None,prepare_cover=None,library_fn=None,prova_cover=None):
+    from flask import request,jsonify,send_from_directory
     treino=Treino(data,output)
+    treino.prova_cover=prova_cover
+    @app.get("/api/treino/matriz/")
+    def treino_matriz():
+        from provas_clonagem import render
+        render(treino.prova_root)
+        return send_from_directory(treino.prova_root,"index.html")
+    @app.get("/api/treino/matriz/musicas/<path:f>")
+    def treino_matriz_audio(f):
+        return send_from_directory(treino.prova_root/"musicas",f)
+    @app.get("/api/treino/matriz/zip")
+    def treino_matriz_zip():
+        from provas_clonagem import archive
+        path=archive(treino.prova_root)
+        return send_from_directory(path.parent,path.name,as_attachment=True)
     treino.cover_fn=cover_fn
     treino.prepare_cover=prepare_cover
     treino.library_fn=library_fn
@@ -365,7 +414,7 @@ def registrar(app,data,output,cover_fn=None,prepare_cover=None,library_fn=None):
         if d.get("autorizado") is not True:
             return jsonify(erro="Confirme autorização para usar e clonar as vozes."),400
         try:
-            treino.iniciar(d.get("pasta"), d.get("continuo") is True,d.get("repetir_falhas") is True,d.get("cover") is True)
+            treino.iniciar(d.get("pasta"), d.get("continuo") is True,d.get("repetir_falhas") is True,d.get("cover") is True,d.get("provas") is True,d.get("alternativas",[]),d.get("cantor",""))
             return jsonify(treino.status())
         except (ValueError,OSError,TypeError) as exc:
             return jsonify(erro=str(exc)),400

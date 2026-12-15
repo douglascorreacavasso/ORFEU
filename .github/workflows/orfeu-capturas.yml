@@ -19,7 +19,7 @@ jobs:
       - name: Testar checkpoints e sintaxe
         working-directory: programa
         run: |
-          python -m unittest test_treino_local test_estado_exercicios test_persistencia_galeria test_voz_fallback
+          python -m unittest test_provas_clonagem test_treino_local test_estado_exercicios test_persistencia_galeria test_voz_fallback
           python -m py_compile treino_local.py backend.py capturar_telas.py editor_musical.py
           node --check web/editor_musical.js
           node --check web/bancadas_extras.js

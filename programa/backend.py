@@ -2636,6 +2636,14 @@ def _treino_cover(audio,letra,idioma):
         raise RuntimeError("ACE-Step não devolveu um arquivo.")
     return path
 
+def _treino_prova_cover(audio,letra,idioma,ref,prompt,duration):
+    result=_ace_gerar({"task_type":"cover","src_audio_path":audio,"reference_audio_path":ref,
+        "prompt":prompt,"lyrics":letra,"vocal_language":idioma,"audio_format":"mp3",
+        "duration":duration,"batch_size":1,"audio_cover_strength":0.85,"thinking":False},timeout=900)
+    path=_resolver_local(result.get("url"))
+    if not path:raise RuntimeError("ACE-Step não devolveu uma candidata.")
+    return path
+
 def _treino_biblioteca(nome, registro):
     # The old library renders file labels as HTML; strip markup from imported names.
     import re
@@ -2650,7 +2658,7 @@ def _treino_biblioteca(nome, registro):
 
 registrar_treino(app, os.path.join(APP_DIR, "dados_aprendizado"), OUT_DIR,
                  cover_fn=_treino_cover, prepare_cover=_treino_ligar_ace,
-                 library_fn=_treino_biblioteca)
+                 library_fn=_treino_biblioteca,prova_cover=_treino_prova_cover)
 
 if __name__ == "__main__":
     import webbrowser

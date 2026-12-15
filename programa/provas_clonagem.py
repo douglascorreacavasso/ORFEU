@@ -1,0 +1,159 @@
+"""Local, portable evidence gallery. Candidates are never declared verified clones."""
+import hashlib
+import html
+import json
+import math
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import tempfile
+import threading
+import zipfile
+from persistencia_galeria import salvar_json, salvar_texto
+
+COLS=(("original","1 · Original"),("voz_a","2 · Outra voz A"),
+      ("pt","3 · Voz original em português"),("instrumentos","4 · Voz original / outros instrumentos"),
+      ("voz_b","5 · Outra voz B / outros instrumentos"),("fala","6 · Voz original falando PT + EN"))
+SPEECH={"pt":"Olá. Esta é uma amostra de voz falada em português, para comparação de timbre e pronúncia.",
+        "en":"Hello. This is a spoken voice sample in English, for comparing tone and pronunciation."}
+LOCK=threading.RLock()
+
+def digest(path):
+    h=hashlib.sha256()
+    with open(path,"rb") as f:
+        for chunk in iter(lambda:f.read(1024*1024),b""):h.update(chunk)
+    return h.hexdigest()
+
+def words(model,path,language=None):
+    # Timings belong to this actual recording, never copied from the original.
+    segs,info=model.transcribe(str(path),language=language,beam_size=3,vad_filter=True,word_timestamps=True)
+    result=[]
+    for s in segs:
+        if getattr(s,"no_speech_prob",0)>.6:continue
+        for w in s.words or []:
+            a,b=float(w.start),float(w.end);text=w.word.strip()
+            if text and math.isfinite(a) and math.isfinite(b) and 0<=a<b:
+                result.append({"inicio":a,"fim":b,"texto":text})
+    return result
+
+def render(root):
+    root=Path(root);root.mkdir(parents=True,exist_ok=True)
+    with LOCK:
+        rows=[]
+        for p in sorted((root/"musicas").glob("*/manifest.json")):
+            try:rows.append(json.loads(p.read_text(encoding="utf-8")))
+            except (OSError,ValueError):continue
+        esc=lambda x:html.escape(str(x or ""),quote=True)
+        parts=['<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ORFEU | Matriz de evidências</title><style>body{background:#0a0f1e;color:#dbeafe;font:15px system-ui;margin:22px}h1{color:#5ce1e6}p{max-width:1000px;color:#afc9df}table{border-collapse:separate;border-spacing:5px;min-width:1500px;width:100%;table-layout:fixed}th,td{background:#111a2e;border:1px solid #2f5274;border-radius:8px;padding:12px;vertical-align:top}th{color:#5ce1e6;position:sticky;top:0}audio{width:100%;height:42px}small{display:block;color:#abc4da;margin:8px 0}.lyrics{max-height:170px;overflow:auto;line-height:1.85}.lyrics span{padding:2px 3px;cursor:pointer}.lyrics .on{background:#5ce1e6;color:#0a0f1e;border-radius:4px}.pending{color:#ffc66d}a{color:#5ce1e6}.scroll{overflow:auto}caption{text-align:left;margin:8px}h3{margin:0 0 8px;color:#fff}</style><h1>ORFEU · Matriz de evidências de clonagem</h1><p>Uma linha por música, seis colunas. Os áudios e a letra reconhecida com tempos próprios ficam nesta pasta; copie a pasta inteira ou baixe o ZIP. Reprodução gerada é candidata, não comprovação de 100% de fidelidade. A identidade vocal, melodia, ritmo, instrumentação e letra exigem validação independente.</p><div class="scroll"><table><thead><tr>']
+        parts.extend("<th>"+esc(label)+"</th>" for _,label in COLS);parts.append("</tr></thead><tbody>")
+        for row in rows:
+            parts.append("<tr>")
+            for key,label in COLS:
+                cell=row.get("celulas",{}).get(key,{})
+                parts.append("<td><h3>"+esc(row.get("nome"))+"</h3><small>"+esc(row.get("cantor") or "Identidade não confirmada")+" · "+esc(label)+"</small>")
+                parts.append('<small class="pending">'+esc(cell.get("estado","pendente"))+" · "+esc(cell.get("motivo",""))+"</small>")
+                for item in cell.get("audios",[]):
+                    rel="musicas/"+row["id"]+"/"+Path(item["arquivo"]).name
+                    if not (root/rel).is_file():
+                        parts.append('<small class="pending">Arquivo ausente</small>');continue
+                    parts.append('<section><small>'+esc(item.get("rotulo"))+'</small><audio controls preload="none" src="'+esc(rel)+'"></audio><a download href="'+esc(rel)+'">Baixar áudio</a>')
+                    if item.get("texto_pedido"):parts.append("<small>Texto solicitado: "+esc(item["texto_pedido"])+"</small>")
+                    parts.append('<div class="lyrics">')
+                    for word in item.get("palavras",[]):
+                        parts.append('<span data-a="'+esc(word["inicio"])+'" data-b="'+esc(word["fim"])+'">'+esc(word["texto"])+'</span> ')
+                    if not item.get("palavras"):parts.append("Sem alinhamento de palavras confirmado.")
+                    parts.append("</div></section>")
+                parts.append("</td>")
+            parts.append("</tr>")
+        parts.append('</tbody></table></div><script>document.querySelectorAll("section").forEach(s=>{const a=s.querySelector("audio"),w=[...s.querySelectorAll("[data-a]")];let last=null;function sync(){const t=a.currentTime;let active=null;for(const x of w){const on=t>=Number(x.dataset.a)&&t<Number(x.dataset.b);x.classList.toggle("on",on);if(on)active=x}if(active&&active!==last){active.scrollIntoView({block:"nearest",inline:"nearest"});last=active}}a.addEventListener("timeupdate",sync);a.addEventListener("seeked",sync);a.addEventListener("ended",sync);a.addEventListener("play",()=>document.querySelectorAll("audio").forEach(b=>{if(a!==b)b.pause()}));w.forEach(x=>x.onclick=()=>{a.currentTime=Number(x.dataset.a);a.play().catch(()=>{})})});</script></html>')
+        salvar_texto(root/"index.html","".join(parts))
+        return len(rows)
+
+def archive(root):
+    root=Path(root);render(root)
+    with LOCK:
+        path=root/"ORFEU-matriz.zip"
+        fd,tmp=tempfile.mkstemp(dir=root,suffix=".zip");os.close(fd)
+        try:
+            with zipfile.ZipFile(tmp,"w",zipfile.ZIP_DEFLATED,compresslevel=3) as z:
+                z.write(root/"index.html","index.html")
+                for p in sorted((root/"musicas").rglob("*")):
+                    if p.is_file() and not p.is_symlink():z.write(p,p.relative_to(root).as_posix())
+            os.replace(tmp,path)
+        finally:
+            if os.path.exists(tmp):os.unlink(tmp)
+        return path
+
+def gerar_linha(root,key,nome,wav,vocal,ref,start,duration,lang,model,ff,clone,cover,translate,stage,alternates=(),cantor=""):
+    """Run one measured attempt per cell, checkpoint after each. No placeholder audio."""
+    if not re.fullmatch(r"[0-9a-f]{64}",key):raise ValueError("ID de música inválido.")
+    root=Path(root);folder=root/"musicas"/key;folder.mkdir(parents=True,exist_ok=True)
+    manifest=folder/"manifest.json"
+    row={"id":key,"nome":nome,"cantor":cantor,"inicio":start,"duracao":duration,"idioma":lang,"celulas":{}}
+    if manifest.is_file():
+        previous=json.loads(manifest.read_text(encoding="utf-8"))
+        row["celulas"]=previous.get("celulas",{})
+        if not cantor:row["cantor"]=previous.get("cantor","")
+    def save():
+        with LOCK:
+            salvar_json(manifest,row);render(root)
+    def attempt(key,fn):
+        stage("Matriz · "+dict(COLS)[key])
+        existing=row["celulas"].get(key,{})
+        if existing.get("estado") in ("original","gerado · não validado") and existing.get("audios") and all((folder/Path(x["arquivo"]).name).is_file() for x in existing["audios"]):return
+        try:
+            items=fn()
+            row["celulas"][key]={"estado":"original" if key=="original" else "gerado · não validado","audios":items}
+        except Exception as e:
+            row["celulas"][key]={"estado":"bloqueado / falhou","motivo":str(e)[:400],"audios":[]}
+        save()
+    def cut(source,target):
+        subprocess.run([ff,"-nostdin","-y","-v","error","-ss",str(start),"-i",str(source),"-t",str(duration),"-ac","2","-ar","44100",str(target)],check=True,timeout=180,capture_output=True)
+    def item(file,label,requested="",alignment=None,language=None):
+        path=Path(file)
+        if not path.is_file() or path.stat().st_size<100:raise RuntimeError("Motor não devolveu áudio válido.")
+        if path.name!="original.wav" and digest(path)==digest(folder/"original.wav"):raise RuntimeError("O arquivo é idêntico ao original; não é prova de transformação.")
+        try:timings=words(model,alignment or path,language)
+        except Exception:timings=[]
+        return {"arquivo":path.name,"rotulo":label,"texto_pedido":requested,"palavras":timings,"sha256":digest(path)}
+    original=folder/"original.wav";isolated=folder/"voz_original.wav"
+    def source():
+        cut(wav,original);cut(vocal,isolated)
+        return [item(original,"Trecho original",alignment=isolated,language=lang)]
+    attempt("original",source)
+    if row["celulas"].get("original",{}).get("estado")!="original":return row
+    if not isolated.is_file():cut(vocal,isolated)
+    original_words=row["celulas"]["original"]["audios"][0]["palavras"]
+    lyrics=" ".join(x["texto"] for x in original_words)
+    # Use the source's real spoken/ sung reference, not a generated clone of it.
+    def speech():
+        items=[]
+        for code,phrase in SPEECH.items():
+            dest=folder/("fala_"+code+".wav");clone(phrase,str(dest),str(ref),idioma=code)
+            items.append(item(dest,"Fala "+code.upper(),phrase,language=code))
+        return items
+    attempt("fala",speech)
+    def variant(key,requested,language,voice,prompt):
+        if not cover:raise RuntimeError("Motor musical não habilitado.")
+        if not lyrics:raise RuntimeError("Letra original não reconhecida neste trecho.")
+        if not voice:raise RuntimeError("Selecione uma referência vocal alternativa autorizada.")
+        out=Path(cover(str(original),requested,language,str(voice),prompt,duration))
+        dest=folder/(key+out.suffix.lower());shutil.copyfile(out,dest)
+        evidence=item(dest,"Candidata ACE-Step",requested,language=language)
+        evidence["referencia_sha256"]=digest(voice)
+        return [evidence]
+    a=alternates[0] if len(alternates)>0 else None
+    b=alternates[1] if len(alternates)>1 else None
+    attempt("voz_a",lambda:variant("voz_a",lyrics,lang,a,"different target singer, preserve the same melody, lyrics, tempo, phrasing and original instruments"))
+    def portuguese():
+        if lang=="pt":raise RuntimeError("A música já está em português; tradução para português não é um teste de mudança de idioma.")
+        if not lyrics:raise RuntimeError("Letra não reconhecida.")
+        translated=translate([lyrics],lang,"pt")[0]
+        if not translated.strip():raise RuntimeError("Tradução vazia.")
+        return variant("pt",translated,"pt",isolated,"original singer identity, same melody, rhythm and arrangement, sing the translated lyrics in Brazilian Portuguese")
+    attempt("pt",portuguese)
+    attempt("instrumentos",lambda:variant("instrumentos",lyrics,lang,isolated,"same singer and original lyrics, same melody and rhythm, replace instrumentation with acoustic strings, marimba, upright bass and brushed percussion"))
+    attempt("voz_b",lambda:variant("voz_b",lyrics,lang,b,"different target singer, exactly the same lyrics, melody and rhythm, alternate arrangement with synthesizer, electric piano, bass and percussion"))
+    return row
