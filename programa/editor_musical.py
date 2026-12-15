@@ -504,11 +504,12 @@ def registrar(app, resolver, out, ffmpeg, separar, repaint, biblioteca, transcre
         pulses=validar_pulsos([event for event in pulses if event[0]<duration],duration,timbre)
         if not pulses:raise ValueError("Nenhum ataque dentro do recorte.")
         guide=ident+"_ritmo.wav";midi=ident+".mid"
-        timbre=meta.get("timbre","click")
+        timbre=meta.get("timbre","click");bpm=float(meta.get("bpm",120))
+        if not math.isfinite(bpm) or not 30<=bpm<=300:raise ValueError("BPM entre 30 e 300.")
         if timbre not in PERCUSSAO_MIDI:raise ValueError("Timbre percussivo inválido.")
         _write_pcm(ff,refdir/guide,sintetizar_pulsos(pulses,duration,44100,timbre),44100)
-        escrever_midi(str(refdir/midi),[(e[0],min(duration,e[0]+.045),PERCUSSAO_MIDI[e[2] if len(e)==3 else timbre],e[1],9) for e in pulses],120,"ORFEU - ataques ritmicos")
-        return {**meta,"guia":guide,"pulsos":len(pulses),"eventos_pulsos":pulses,"notas":0,"timbre":timbre,"instrumentos_ritmo":sorted({e[2] if len(e)==3 else timbre for e in pulses})}
+        escrever_midi(str(refdir/midi),[(e[0],min(duration,e[0]+.045),PERCUSSAO_MIDI[e[2] if len(e)==3 else timbre],e[1],9) for e in pulses],bpm,"ORFEU - ataques ritmicos")
+        return {**meta,"guia":guide,"pulsos":len(pulses),"eventos_pulsos":pulses,"notas":0,"timbre":timbre,"bpm":bpm,"instrumentos_ritmo":sorted({e[2] if len(e)==3 else timbre for e in pulses})}
     def ref_meta(ident):
         if not isinstance(ident,str) or not re.fullmatch(r"[0-9a-f]{32}",ident):raise ValueError("ID de referência inválido.")
         meta=json.loads((refdir/(ident+".json")).read_text(encoding="utf-8"))
@@ -535,7 +536,7 @@ def registrar(app, resolver, out, ffmpeg, separar, repaint, biblioteca, transcre
                 "sourceUrl":meta.get("sourceUrl",ref.get("sourceUrl","")),"trackUrl":meta.get("trackUrl",ref.get("trackUrl","")),
                 "url":prefix+meta["audio"],"guia":prefix+meta["guia"] if meta.get("guia") else None,
                 "midi":prefix+ident+".mid" if meta.get("guia") else None,
-                "metodo":meta.get("metodo","mono") if meta["tipo"]=="melodia" else None,"pulsos":meta.get("pulsos",0),"timbre":meta.get("timbre","click") if meta["tipo"]=="ritmo" else None,"instrumentos_ritmo":meta.get("instrumentos_ritmo",[]),
+                "metodo":meta.get("metodo","mono") if meta["tipo"]=="melodia" else None,"pulsos":meta.get("pulsos",0),"timbre":meta.get("timbre","click") if meta["tipo"]=="ritmo" else None,"instrumentos_ritmo":meta.get("instrumentos_ritmo",[]),"bpm":meta.get("bpm",120) if meta["tipo"]=="ritmo" else None,
                 **{k:meta[k] for k in ("tipo","modo","duracao","pista","inicio","fim","notas")}}
     def validar_plano(refs,length=None):
         if not isinstance(refs,list) or len(refs)>12:raise ValueError("Máximo de 12 referências.")
@@ -661,11 +662,11 @@ def registrar(app, resolver, out, ffmpeg, separar, repaint, biblioteca, transcre
     def pulsos_referencia():
         d=request.get_json(silent=True) or {};created=[]
         try:
-            from midi_orfeu import sintetizar_pulsos,PERCUSSAO_MIDI,classificar_pulsos,extrair_pulsos
+            from midi_orfeu import sintetizar_pulsos,PERCUSSAO_MIDI,classificar_pulsos,extrair_pulsos,estimar_andamento,alinhar_pulsos
             ident=d.get("id");meta=ref_meta(ident)
             if meta["tipo"]!="ritmo":raise ValueError("Referência sem ritmo.")
             action=d.get("acao","abrir");duration=meta["duracao"]
-            if action=="abrir":return jsonify(pulsos=validar_pulsos(meta["eventos_pulsos"],duration,meta.get("timbre","click")),duracao=duration,timbre=meta.get("timbre","click"))
+            if action=="abrir":return jsonify(pulsos=validar_pulsos(meta["eventos_pulsos"],duration,meta.get("timbre","click")),duracao=duration,timbre=meta.get("timbre","click"),bpm=meta.get("bpm",120))
             if action=="classificar":
                 ff=ffmpeg();mono=_pcm(ff,refdir/meta["audio"],22050).mean(axis=1)
                 original=extrair_pulsos(mono,22050)
@@ -674,6 +675,12 @@ def registrar(app, resolver, out, ffmpeg, separar, repaint, biblioteca, transcre
             timbre=d.get("timbre",meta.get("timbre","click"))
             if timbre not in PERCUSSAO_MIDI:raise ValueError("Timbre percussivo inválido.")
             pulses=validar_pulsos(d.get("pulsos"),duration,timbre)
+            if action=="andamento":return jsonify(estimar_andamento(pulses))
+            bpm=float(d.get("bpm",meta.get("bpm",120)))
+            if not math.isfinite(bpm) or not 30<=bpm<=300:raise ValueError("BPM entre 30 e 300.")
+            if action=="alinhar":
+                adjusted=alinhar_pulsos(pulses,duration,bpm,d.get("divisao",4),float(d.get("swing",50)),float(d.get("forca",100)))
+                return jsonify(pulsos=validar_pulsos(adjusted,duration,timbre))
             new=uuid.uuid4().hex;prefix="/gerados/editor_referencias/"
             if action=="preescutar":
                 name=new+"_ritmo.wav";path=refdir/name;created.append(path)
@@ -681,7 +688,7 @@ def registrar(app, resolver, out, ffmpeg, separar, repaint, biblioteca, transcre
                 return jsonify(url=prefix+name,pulsos=len(pulses),timbre=timbre)
             if action!="salvar":raise ValueError("Ação inválida.")
             created.extend([refdir/(new+"_ritmo.wav"),refdir/(new+".mid"),refdir/(new+".json")])
-            updated=guia_ritmica(new,{**meta,"origem_guia":ident,"timbre":timbre},pulses)
+            updated=guia_ritmica(new,{**meta,"origem_guia":ident,"timbre":timbre,"bpm":bpm},pulses)
             atomic_json(refdir/(new+".json"),updated)
             return jsonify(plan_item({**d,"id":new}))
         except (ValueError,TypeError,KeyError,FileNotFoundError) as e:

@@ -355,15 +355,20 @@ class EditorTest(unittest.TestCase):
             self.assertEqual(r.status_code,200,r.json)
             ident=r.json["id"];old=c.post(root+"pulsos_referencia",json={"id":ident}).json["pulsos"]
             edited=[[.1,100,"bumbo"],[.1,75,"chimbal"],[.6,80,"caixa"]]
-            payload={"id":ident,"pulsos":edited,"destino":"toda","encaixe":"adaptar","ganho_db":-6,"timbre":"bumbo"}
+            payload={"id":ident,"pulsos":edited,"destino":"toda","encaixe":"adaptar","ganho_db":-6,"timbre":"bumbo","bpm":96}
             preview=c.post(root+"pulsos_referencia",json={**payload,"acao":"preescutar"})
             self.assertEqual(preview.status_code,200,preview.json)
             saved=c.post(root+"pulsos_referencia",json={**payload,"acao":"salvar"})
             self.assertEqual(saved.status_code,200,saved.json)
             self.assertNotEqual(saved.json["id"],ident)
             self.assertEqual(saved.json["timbre"],"bumbo")
+            self.assertEqual(saved.json["bpm"],96)
             self.assertEqual(saved.json["instrumentos_ritmo"],["bumbo","caixa","chimbal"])
             midi=Path(resolve(saved.json["midi"])).read_bytes()
+            self.assertIn(b"\xff\x51\x03"+int(60e6/96).to_bytes(3,"big"),midi)
+            aligned=c.post(root+"pulsos_referencia",json={**payload,"acao":"alinhar","divisao":2,"swing":66,"forca":0})
+            self.assertEqual(aligned.status_code,200,aligned.json)
+            self.assertEqual(aligned.json["pulsos"],edited)
             for key in (36,38,42):self.assertIn(bytes([0x99,key]),midi)
             classified=c.post(root+"pulsos_referencia",json={"id":ident,"acao":"classificar"})
             self.assertEqual(classified.status_code,200,classified.json)
@@ -410,4 +415,18 @@ class EditorTest(unittest.TestCase):
             x=np.arange(round(.085*sr))/sr
             i=round(at*sr);source[i:i+len(x)]=.5*np.sin(2*np.pi*hz*x)*np.exp(-x/.025)
         self.assertEqual([e[2] for e in classificar_pulsos(source,sr,[[.1,100],[.4,100],[.7,100]])],["bumbo","caixa","chimbal"])
+    def test_andamento_e_swing_preservam_instrumentos(self):
+        from midi_orfeu import estimar_andamento,alinhar_pulsos
+        events=[[i*.5,100,"bumbo"] for i in range(8)]
+        result=estimar_andamento(events)
+        self.assertEqual(result["bpm"],120)
+        self.assertEqual(result["alternativas"],[60,240])
+        self.assertIsNone(estimar_andamento(events[:2])["bpm"])
+        off=[[.245,80,"chimbal"],[.51,100,"bumbo"],[.245,90,"caixa"]]
+        swung=alinhar_pulsos(off,2,120,2,66,100)
+        self.assertAlmostEqual(swung[0][0],.33)
+        self.assertAlmostEqual(swung[1][0],.5)
+        self.assertEqual([x[1:] for x in swung],[x[1:] for x in off])
+        self.assertEqual(alinhar_pulsos(off,2,120,2,66,0),off)
+        with self.assertRaises(ValueError):alinhar_pulsos(off,2,120,2,90,100)
 if __name__=="__main__":unittest.main()

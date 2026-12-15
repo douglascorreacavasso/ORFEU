@@ -1,4 +1,3 @@
-import math
 # -*- coding: utf-8 -*-
 """
 midi_orfeu.py - exportar MIDI de uma faixa (01/12/2026; lacuna "exportar MIDI" da doc técnica, seção 11).
@@ -11,6 +10,7 @@ Feito por conta, sem modelo de fora:
   - o arquivo .mid é escrito à mão (formato padrão SMF tipo 0), com o BPM medido da faixa.
 Exportação padrão usa pYIN monofônico; modo experimental de acordes usa picos espectrais com supressão heurística de harmônicos.
 """
+import math
 import struct
 
 import numpy as np
@@ -171,6 +171,41 @@ def extrair_pulsos(y,sr):
     return pulses
 
 
+def estimar_andamento(pulsos):
+    """Estimate periodic attack spacing, not musical meter or guaranteed beat."""
+    times=sorted({round(float(x[0]),3) for x in pulsos})
+    gaps=np.diff(times)
+    gaps=gaps[(gaps>=.09)&(gaps<=2)]
+    if len(gaps)<3:return {"bpm":None,"regularidade":0.,"alternativas":[]}
+    # Median of nearest intervals, followed by octave folding. Subdivisions
+    # and half-time are inherently ambiguous; expose alternatives explicitly.
+    step=float(np.median(gaps))
+    base=60/step
+    while base<60:base*=2
+    while base>180:base/=2
+    error=np.abs(gaps/step-np.maximum(1,np.round(gaps/step)))
+    regularity=float(np.mean(error<=.12))
+    if regularity<.65:return {"bpm":None,"regularidade":round(regularity,3),"alternativas":[]}
+    return {"bpm":round(base,1),"regularidade":round(regularity,3),
+            "alternativas":[round(x,1) for x in (base/2,base*2) if 30<=x<=300]}
+
+
+def alinhar_pulsos(pulsos,duration,bpm,divisao=4,swing=50,forca=100):
+    """Move toward the nearest swung subdivision; never discard events."""
+    if not math.isfinite(bpm) or not 30<=bpm<=300 or divisao not in (1,2,4,8):raise ValueError("Grade inválida.")
+    if not math.isfinite(swing) or not 50<=swing<=75 or not math.isfinite(forca) or not 0<=forca<=100:raise ValueError("Swing ou força inválidos.")
+    step=60/bpm/divisao;pair=2*step
+    def position(i):
+        return (i//2)*pair+(pair*swing/100 if i%2 else 0.)
+    result=[]
+    for x in pulsos:
+        a=x[0];center=round(a/step)
+        candidates=[position(i) for i in range(max(0,center-3),center+4) if position(i)<duration]
+        nearest=min(candidates,key=lambda b:abs(b-a)) if candidates else a
+        result.append([a+(nearest-a)*forca/100,*x[1:]])
+    return result
+
+
 PERCUSSAO_MIDI={"click":37,"bumbo":36,"caixa":38,"chimbal":42}
 
 
@@ -225,7 +260,7 @@ def sintetizar_pulsos(pulsos,duration,sr=44100,timbre="click"):
         at,vel=event[:2];kind=event[2] if len(event)==3 else default
         if kind not in samples:raise ValueError("Timbre de batida inválido.")
         sample=samples[kind];lo=max(0,round(at*sr));hi=min(len(out),lo+len(sample))
-        if hi>lo:out[lo:hi]+=(sample[:hi-lo]*(vel/127))[:,None]
+        if hi>lo:out[lo:hi]+=(sample[:hi-lo]*(vel/127)).astype(np.float32)[:,None]
     return out
 
 
