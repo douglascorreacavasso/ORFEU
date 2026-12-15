@@ -9,6 +9,8 @@ import tempfile
 import threading
 import unicodedata
 import uuid
+import os
+import wave
 from persistencia_galeria import salvar_json
 
 LOCK=threading.RLock()
@@ -41,6 +43,22 @@ def features(y):
     seq=np.stack([np.interp(x,np.arange(len(mf)),mf[:,i]) for i in range(mf.shape[1])],axis=1)
     return {"timbre":descriptor.round(5).tolist(),"sequencia":seq.round(5).tolist()}
 
+def fingerprint(y):
+    import numpy as np
+    return hashlib.sha256(np.asarray(y,dtype="<f4").tobytes()).hexdigest()
+
+def store_audio(path,y):
+    import numpy as np
+    path.parent.mkdir(parents=True,exist_ok=True)
+    fd,tmp=tempfile.mkstemp(dir=path.parent,suffix=".wav");os.close(fd)
+    try:
+        with wave.open(tmp,"wb") as f:
+            f.setnchannels(1);f.setsampwidth(2);f.setframerate(SR)
+            f.writeframes(np.rint(np.clip(y,-1,1)*32767).astype("<i2").tobytes())
+        os.replace(tmp,path)
+    finally:
+        if os.path.exists(tmp):os.unlink(tmp)
+
 def distance(a,b):
     import numpy as np
     a=np.asarray(a,dtype=np.float32);b=np.asarray(b,dtype=np.float32)
@@ -68,8 +86,13 @@ class Graph:
         for ident,profile in g["vozes"].items():
             samples=[s for s in g["amostras"].values() if s["voz"]==ident]
             speech=sum(s["tipo"]=="fala" for s in samples);songs=sum(s["tipo"]=="canto" for s in samples)
+            trials=[v for v in g.get("avaliacoes",{}).values() if v["esperada"]==ident]
+            correct=sum(v["acertou"] for v in trials)
             result.append({"id":ident,"nome":profile["nome"],"fala":speech,"canto":songs,"amostras":len(samples),
-                           "comandos":sum(bool(s.get("comando")) for s in samples),"confianca":"não calibrada"})
+                           "comandos":sum(bool(s.get("comando")) for s in samples),"confianca":"não calibrada",
+                           "avaliacoes":len(trials),"acertos":correct,
+                           "acerto_observado":round(correct/len(trials),3) if trials else None,
+                           "audios":[{"url":"/api/treino/vozes/audio/"+k+".wav","tipo":s["tipo"],"frase":s.get("frase","")} for k,s in g["amostras"].items() if s["voz"]==ident and (self.root/"audio"/(k+".wav")).is_file()][-10:]})
         return {"vozes":result,"palavras":len(g["nos_palavras"]),"arestas":len(g["arestas"]),"tipo":"grafo acústico local experimental"}
     def add(self,nome,y,tipo="fala",phrase="",command="",source="",palavras=()):
         import numpy as np
@@ -78,7 +101,7 @@ class Graph:
         if not nome:raise ValueError("Informe a identidade confirmada da voz.")
         phrase=norm(phrase)[:200];command=norm(command)[:100]
         if command and (tipo!="fala" or not phrase):raise ValueError("Comandos exigem uma frase falada rotulada.")
-        feat=features(y);finger=hashlib.sha256(np.asarray(y,dtype="<f4").tobytes()).hexdigest()
+        feat=features(y);finger=fingerprint(y)
         ident=hashlib.sha256(nome.casefold().encode()).hexdigest()[:24]
         # Store acoustic evidence for actual time-aligned words, not fabricated text timing.
         word_data=[]
@@ -93,11 +116,14 @@ class Graph:
         with LOCK:
             g=self.load()
             # The same decoded audio is never counted twice, even under another name.
+            if finger in g.get("avaliacoes",{}):raise ValueError("Amostra de avaliação não pode entrar no treino.")
             if finger in g["amostras"]:
                 prior=g["amostras"][finger]
                 if prior["voz"]!=ident:raise ValueError("A amostra já pertence a outra voz; revise a identidade.")
+                if not (self.root/"audio"/(finger+".wav")).is_file():store_audio(self.root/"audio"/(finger+".wav"),y)
                 return {"id":ident,"duplicada":True}
             self.root.mkdir(parents=True,exist_ok=True)
+            store_audio(self.root/"audio"/(finger+".wav"),y)
             g["vozes"].setdefault(ident,{"nome":nome})
             g["amostras"][finger]={"voz":ident,"tipo":tipo,"frase":phrase,"comando":command,"origem":str(source)[:250],**feat}
             g["arestas"].append({"de":ident,"relacao":"possui_amostra","para":finger})
@@ -114,6 +140,19 @@ class Graph:
                 g["arestas"].append({"de":finger,"relacao":"contém_som_de","para":key,"amostra":clipid})
             salvar_json(self.path,g)
         return {"id":ident,"duplicada":False}
+    def evaluate(self,y,expected,tipo="fala"):
+        finger=fingerprint(y)
+        with LOCK:
+            g=self.load()
+            if expected not in g["vozes"]:raise ValueError("Selecione a voz verdadeira da amostra inédita.")
+            if finger in g["amostras"] or finger in g.get("avaliacoes",{}):raise ValueError("A avaliação exige uma gravação inédita, diferente do treino e dos testes anteriores.")
+            known={s["voz"] for s in g["amostras"].values() if s["tipo"]==tipo}
+            if expected not in known or len(known)<2:raise ValueError("Cadastre exemplos de pelo menos duas vozes do mesmo tipo antes de avaliar.")
+            result=self.recognize(y,expected,tipo)
+            predicted=result["vozes_candidatas"][0]["id"] if result["vozes_candidatas"] else None
+            record={"esperada":expected,"prevista":predicted,"acertou":predicted==expected,"tipo":tipo}
+            g.setdefault("avaliacoes",{})[finger]=record;salvar_json(self.path,g)
+            return {**result,"avaliacao":record,"aviso":"Acerto observado em amostra inédita; não é probabilidade de identidade nem autenticação."}
     def recognize(self,y,voice=None,tipo="fala"):
         f=features(y)
         with LOCK:g=self.load()
@@ -134,8 +173,12 @@ class Graph:
                 "executado":False,"aviso":"Comparação acústica direta, sem ASR. Distância menor indica maior semelhança nesta régua experimental; não comprova identidade nem autoriza comandos."}
 
 def registrar(app,root,ffmpeg):
-    from flask import request,jsonify
+    from flask import request,jsonify,send_from_directory
     graph=Graph(root)
+    @app.get("/api/treino/vozes/audio/<name>")
+    def audio(name):
+        if not re.fullmatch(r"[0-9a-f]{64}\.wav",name):return jsonify(erro="Arquivo inválido."),404
+        return send_from_directory(graph.root/"audio",name)
     @app.get("/api/treino/vozes")
     def listar():return jsonify(graph.summary())
     @app.post("/api/treino/vozes/amostra")
@@ -148,6 +191,8 @@ def registrar(app,root,ffmpeg):
                 path=Path(tmp)/"audio";f.save(path)
                 if path.stat().st_size>20*1024*1024:raise ValueError("Use um arquivo de até 20 MB.")
                 y=decode(ffmpeg(),path)
+                if request.form.get("acao")=="avaliar":
+                    return jsonify(graph.evaluate(y,request.form.get("voz"),request.form.get("tipo","fala")))
                 if request.form.get("acao")=="reconhecer":
                     return jsonify(graph.recognize(y,request.form.get("voz"),request.form.get("tipo","fala")))
                 result=graph.add(request.form.get("nome",""),y,request.form.get("tipo","fala"),request.form.get("frase",""),request.form.get("comando",""),f.filename)

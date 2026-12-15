@@ -6,3 +6,6 @@ Próxima etapa: comparar voz por exemplos reais rotulados, inclusive amostras de
 
 ## Primeira implementação do grafo acústico
 Perfis por nome confirmado, deduplicação SHA-256 do PCM, separação fala/canto, amostras por voz, nós de palavras e frases ligados a vetores acústicos MFCC. As palavras da matriz são aprendidas do recorte vocal original com os tempos reconhecidos; comando falado recebe rótulo humano. Na inferência, comparação direta de descritores de timbre e DTW de sequências acústicas, sem conversão do áudio em texto. A saída é um ranking experimental, não autenticação e não dispara ações. Confiança continua não calibrada até validação com amostras de pessoas distintas e gravações inéditas. O nome não é inferido automaticamente de metadados.
+
+## Amostras e avaliação separada
+A biblioteca preserva WAV mono 16 kHz das amostras autorizadas, permite ouvir novamente e separa treino de avaliações inéditas pelo hash PCM. Avaliação com pelo menos duas vozes cadastradas do mesmo tipo registra acerto observado do ranking. Não é probabilidade calibrada nem autenticação. Repetir falhas também reabre matrizes incompletas, reutilizando células existentes.

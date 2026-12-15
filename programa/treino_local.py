@@ -152,7 +152,7 @@ class Treino:
             self.root = str(p)
             if retry:
                 self.records = {k:r for k,r in self.records.items()
-                                if not (r.get("pasta")==self.root and r.get("estado")=="erro")}
+                                if not (r.get("pasta")==self.root and (r.get("estado")=="erro" or (self.provas and r.get("matriz") and r.get("matriz_geradas",0)<6)))}
             self.stop.clear()
             self.pause.clear()
             self.state.update(estado="rodando", etapa="Inventário", atual="", total=0,
