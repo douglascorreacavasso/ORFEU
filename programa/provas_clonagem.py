@@ -46,7 +46,7 @@ def render(root):
         for p in sorted((root/"musicas").glob("*/manifest.json")):
             try:rows.append(json.loads(p.read_text(encoding="utf-8")))
             except (OSError,ValueError):continue
-        esc=lambda x:html.escape(str(x or ""),quote=True)
+        esc=lambda x:html.escape(str(x if x is not None else ""),quote=True)
         parts=['<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ORFEU | Matriz de evidências</title><style>body{background:#0a0f1e;color:#dbeafe;font:15px system-ui;margin:22px}h1{color:#5ce1e6}p{max-width:1000px;color:#afc9df}table{border-collapse:separate;border-spacing:5px;min-width:1500px;width:100%;table-layout:fixed}th,td{background:#111a2e;border:1px solid #2f5274;border-radius:8px;padding:12px;vertical-align:top}th{color:#5ce1e6;position:sticky;top:0}audio{width:100%;height:42px}small{display:block;color:#abc4da;margin:8px 0}.lyrics{max-height:170px;overflow:auto;line-height:1.85}.lyrics span{padding:2px 3px;cursor:pointer}.lyrics .on{background:#5ce1e6;color:#0a0f1e;border-radius:4px}.pending{color:#ffc66d}a{color:#5ce1e6}.scroll{overflow:auto}caption{text-align:left;margin:8px}h3{margin:0 0 8px;color:#fff}</style><h1>ORFEU · Matriz de evidências de clonagem</h1><p>Uma linha por música, seis colunas. Os áudios e a letra reconhecida com tempos próprios ficam nesta pasta; copie a pasta inteira ou baixe o ZIP. Reprodução gerada é candidata, não comprovação de 100% de fidelidade. A identidade vocal, melodia, ritmo, instrumentação e letra exigem validação independente.</p><div class="scroll"><table><thead><tr>']
         parts.extend("<th>"+esc(label)+"</th>" for _,label in COLS);parts.append("</tr></thead><tbody>")
         for row in rows:
@@ -55,10 +55,13 @@ def render(root):
                 cell=row.get("celulas",{}).get(key,{})
                 parts.append("<td><h3>"+esc(row.get("nome"))+"</h3><small>"+esc(row.get("cantor") or "Identidade não confirmada")+" · "+esc(label)+"</small>")
                 parts.append('<small class="pending">'+esc(cell.get("estado","pendente"))+" · "+esc(cell.get("motivo",""))+"</small>")
+                if key=="original":parts.append('<button hidden class="audit" data-id="'+esc(row["id"])+'">Reavaliar arquivos desta linha</button><small class="audit-status" role="status"></small>')
                 for item in cell.get("audios",[]):
                     rel="musicas/"+row["id"]+"/"+Path(item["arquivo"]).name
                     if not (root/rel).is_file():
                         parts.append('<small class="pending">Arquivo ausente</small>');continue
+                    if item.get("integridade"):parts.append("<small>Integridade: "+esc(item["integridade"])+"</small>")
+                    if item.get("duplicado_de"):parts.append("<small class=\"pending\">PCM repetido de "+esc(item["duplicado_de"])+"; transformação não demonstrada.</small>")
                     parts.append('<section><small>'+esc(item.get("rotulo"))+'</small><audio controls preload="none" src="'+esc(rel)+'"></audio><a download href="'+esc(rel)+'">Baixar áudio</a>')
                     if item.get("texto_pedido"):parts.append("<small>Texto solicitado: "+esc(item["texto_pedido"])+"</small>")
                     if item.get("similaridade_texto") is not None:parts.append("<small>Similaridade do texto reconhecido: "+esc(round(100*item["similaridade_texto"]))+"% (não mede identidade vocal)</small>")
@@ -80,13 +83,14 @@ def render(root):
                     parts.append("</div></section>")
                 parts.append("</td>")
             parts.append("</tr>")
-        parts.append('</tbody></table></div><script>document.querySelectorAll("section").forEach(s=>{const a=s.querySelector("audio"),w=[...s.querySelectorAll("[data-a]")];let last=null;function sync(){const t=a.currentTime;let active=null;for(const x of w){const on=t>=Number(x.dataset.a)&&t<Number(x.dataset.b);x.classList.toggle("on",on);if(on)active=x}if(active&&active!==last){active.scrollIntoView({block:"nearest",inline:"nearest"});last=active}}a.addEventListener("timeupdate",sync);a.addEventListener("seeked",sync);a.addEventListener("ended",sync);a.addEventListener("play",()=>document.querySelectorAll("audio").forEach(b=>{if(a!==b)b.pause()}));w.forEach(x=>x.onclick=()=>{a.currentTime=Number(x.dataset.a);a.play().catch(()=>{})})});</script></html>')
+        parts.append('</tbody></table></div><script>if(location.pathname==="/api/treino/matriz/"){document.querySelectorAll(".audit").forEach(b=>{b.hidden=false;b.onclick=async()=>{const status=b.nextElementSibling;b.disabled=true;status.textContent="Reavaliando…";try{const res=await fetch("/api/treino/matriz/reavaliar",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:b.dataset.id})});const data=await res.json();if(!res.ok)throw Error(data.erro);location.reload()}catch(e){status.textContent=e.message;b.disabled=false}}})}document.querySelectorAll("section").forEach(s=>{const a=s.querySelector("audio"),w=[...s.querySelectorAll("[data-a]")];let last=null;function sync(){const t=a.currentTime;let active=null;for(const x of w){const on=t>=Number(x.dataset.a)&&t<Number(x.dataset.b);x.classList.toggle("on",on);if(on)active=x}if(active&&active!==last){active.scrollIntoView({block:"nearest",inline:"nearest"});last=active}}a.addEventListener("timeupdate",sync);a.addEventListener("seeked",sync);a.addEventListener("ended",sync);a.addEventListener("play",()=>document.querySelectorAll("audio").forEach(b=>{if(a!==b)b.pause()}));w.forEach(x=>x.onclick=()=>{a.currentTime=Number(x.dataset.a);a.play().catch(()=>{})})});</script></html>')
         salvar_texto(root/"index.html","".join(parts))
         return len(rows)
 
 def archive(root):
-    root=Path(root);render(root)
+    root=Path(root)
     with LOCK:
+        render(root)
         path=root/"ORFEU-matriz.zip"
         fd,tmp=tempfile.mkstemp(dir=root,suffix=".zip");os.close(fd)
         try:
@@ -98,6 +102,39 @@ def archive(root):
         finally:
             if os.path.exists(tmp):os.unlink(tmp)
         return path
+
+def audit_row(root,key,ff):
+    """Audit archived files in place without regeneration, changing no audio."""
+    if not re.fullmatch(r"[0-9a-f]{64}",key):raise ValueError("ID inválido.")
+    root=Path(root);folder=root/"musicas"/key;manifest=folder/"manifest.json"
+    with LOCK:
+        row=json.loads(manifest.read_text(encoding="utf-8"))
+        if row.get("id")!=key:raise ValueError("Manifesto incompatível.")
+        seen={};source=None;counts={"integridade_ok":0,"falhas":0,"repetidos":0}
+        for kind,_ in COLS:
+            for item in row.get("celulas",{}).get(kind,{}).get("audios",[]):
+                item.pop("duplicado_de",None)
+                item.pop("medidas",None)
+                path=folder/Path(item["arquivo"]).name
+                try:
+                    if not item.get("sha256"):raise ValueError("Sem hash registrado na geração.")
+                    if path.is_symlink() or not path.is_file():raise ValueError("Arquivo ausente ou inválido.")
+                    if digest(path)!=item["sha256"]:raise ValueError("Hash divergente do manifesto.")
+                    sig=describe(read_pcm(ff,path));item["integridade"]="hash e áudio válidos"
+                    item["pcm_sha256"]=sig["pcm_sha256"];item["duracao_s"]=round(sig["duracao"],3)
+                    counts["integridade_ok"]+=1
+                    if kind=="original":source=sig
+                    else:
+                        fingerprint=sig["pcm_sha256"]
+                        if fingerprint in seen:
+                            item["duplicado_de"]=seen[fingerprint];counts["repetidos"]+=1
+                        if kind!="fala":
+                            item["medidas"]=compare(source,sig) if source else {"erro":"Original sem integridade confirmada."}
+                    seen.setdefault(sig["pcm_sha256"],kind+":"+path.name)
+                except Exception as exc:
+                    item["integridade"]="falha: "+str(exc)[:200];counts["falhas"]+=1
+        row["auditoria"]=counts;salvar_json(manifest,row);render(root)
+        return counts
 
 def gerar_linha(root,key,nome,wav,vocal,ref,start,duration,lang,model,ff,clone,cover,translate,stage,alternates=(),cantor=""):
     """Run one measured attempt per cell, checkpoint after each. No placeholder audio."""

@@ -392,6 +392,14 @@ def registrar(app,data,output,cover_fn=None,prepare_cover=None,library_fn=None,p
     @app.get("/api/treino/matriz/musicas/<path:f>")
     def treino_matriz_audio(f):
         return send_from_directory(treino.prova_root/"musicas",f)
+    @app.post("/api/treino/matriz/reavaliar")
+    def treino_matriz_reavaliar():
+        from provas_clonagem import audit_row
+        with treino.lock:
+            if treino.worker and treino.worker.is_alive():
+                return jsonify(erro="Pare a bateria antes de reavaliar os arquivos."),409
+            try:return jsonify(audit_row(treino.prova_root,str((request.get_json(silent=True) or {}).get("id","")),_ff()))
+            except (OSError,ValueError,TypeError,KeyError) as exc:return jsonify(erro=str(exc)[:300]),400
     @app.get("/api/treino/matriz/zip")
     def treino_matriz_zip():
         from provas_clonagem import archive
