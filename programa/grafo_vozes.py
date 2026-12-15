@@ -43,6 +43,37 @@ def features(y):
     seq=np.stack([np.interp(x,np.arange(len(mf)),mf[:,i]) for i in range(mf.shape[1])],axis=1)
     return {"timbre":descriptor.round(5).tolist(),"sequencia":seq.round(5).tolist()}
 
+def vocal_decision(ranked):
+    """Fixed conservative experimental gate; not biometric authentication."""
+    if not ranked:return {"voz":None,"motivo":"Nenhuma correspondência."}
+    best=ranked[0]
+    if best["distancia"]>.20:return {"voz":None,"motivo":"Distância acima do limite experimental."}
+    if len(ranked)<2:return {"voz":None,"motivo":"Não há segunda voz comparável."}
+    if ranked[1]["distancia"]-best["distancia"]<.05:return {"voz":None,"motivo":"Vozes candidatas muito próximas."}
+    return {"voz":best["id"],"motivo":"Correspondência experimental; não autentica identidade."}
+
+def wilson(k,n):
+    if not n:return None
+    z=1.96;p=k/n;den=1+z*z/n
+    center=(p+z*z/(2*n))/den
+    radius=z*math.sqrt(p*(1-p)/n+z*z/(4*n*n))/den
+    return [round(max(0,center-radius),3),round(min(1,center+radius),3)]
+
+def validation_stats(g,ident,tipo):
+    # Only trials performed with this protocol and with the profile in the
+    # candidate universe count; older closed-set scores remain intact.
+    trials=[v for v in g.get("avaliacoes",{}).values()
+            if v.get("protocolo")==1 and v.get("tipo")==tipo and ident in v.get("universo",[])]
+    pos=[v for v in trials if v["esperada"]==ident]
+    neg=[v for v in trials if v["esperada"]!=ident]
+    tp=sum(v.get("aceita")==ident for v in pos)
+    fp=sum(v.get("aceita")==ident for v in neg)
+    return {"positivos":len(pos),"negativos":len(neg),"aceitos_corretos":tp,"falsos_aceites":fp,
+            "taxa_aceite_correto":round(tp/len(pos),3) if pos else None,
+            "taxa_falso_aceite":round(fp/len(neg),3) if neg else None,
+            "intervalo_aceite_correto":wilson(tp,len(pos)),"intervalo_falso_aceite":wilson(fp,len(neg)),
+            "evidencia":"amostra inicial" if min(len(pos),len(neg))<10 else "avaliação experimental; não calibrada"}
+
 def fingerprint(y):
     import numpy as np
     return hashlib.sha256(np.asarray(y,dtype="<f4").tobytes()).hexdigest()
@@ -91,6 +122,7 @@ class Graph:
                            "comandos":sum(bool(s.get("comando")) for s in samples),"confianca":"não calibrada",
                            "avaliacoes":len(trials),"acertos":correct,
                            "acerto_observado":round(correct/len(trials),3) if trials else None,
+                           "validacao":{tipo:validation_stats(g,ident,tipo) for tipo in ("fala","canto")},
                            "audios":[{"url":"/api/treino/vozes/audio/"+k+".wav","tipo":s["tipo"],"frase":s.get("frase","")} for k,s in g["amostras"].items() if s["voz"]==ident and (self.root/"audio"/(k+".wav")).is_file()][-10:]})
         return {"vozes":result}
     def add(self,nome,y,tipo="fala",phrase="",command="",source="",palavras=()):
@@ -112,6 +144,9 @@ class Graph:
                 if len(clip)<SR*.20:continue
                 word_data.append((word,features(clip)["sequencia"]))
             except (ValueError,TypeError,KeyError):continue
+        # A confirmed single-word recording is itself an aligned lexical example.
+        if not word_data and phrase and len(phrase.split())==1:
+            word_data.append((phrase,feat["sequencia"]))
         with LOCK:
             g=self.load()
             # The same decoded audio is never counted twice, even under another name.
@@ -143,13 +178,16 @@ class Graph:
         finger=fingerprint(y)
         with LOCK:
             g=self.load()
-            if expected not in g["vozes"]:raise ValueError("Selecione a voz verdadeira da amostra inédita.")
+            if tipo not in ("fala","canto"):raise ValueError("Tipo inválido.")
+            if expected is not None and expected not in g["vozes"]:raise ValueError("Selecione a voz verdadeira da amostra inédita ou marque desconhecida.")
             if finger in g["amostras"] or finger in g.get("avaliacoes",{}):raise ValueError("A avaliação exige uma gravação inédita, diferente do treino e dos testes anteriores.")
             known={s["voz"] for s in g["amostras"].values() if s["tipo"]==tipo}
-            if expected not in known or len(known)<2:raise ValueError("Cadastre exemplos de pelo menos duas vozes do mesmo tipo antes de avaliar.")
+            if (expected is not None and expected not in known) or len(known)<2:raise ValueError("Cadastre exemplos de pelo menos duas vozes do mesmo tipo antes de avaliar.")
             result=self.recognize(y,expected,tipo)
             predicted=result["vozes_candidatas"][0]["id"] if result["vozes_candidatas"] else None
-            record={"esperada":expected,"prevista":predicted,"acertou":predicted==expected,"tipo":tipo}
+            accepted=result["decisao_experimental"]["voz"]
+            record={"esperada":expected,"prevista":predicted,"acertou":predicted==expected if expected is not None else accepted is None,
+                    "tipo":tipo,"protocolo":1,"universo":sorted(known),"aceita":accepted,"decisao_correta":accepted==expected}
             g.setdefault("avaliacoes",{})[finger]=record;self.cortex.save(g)
             return {**result,"avaliacao":record,"aviso":"Acerto observado em amostra inédita; não é probabilidade de identidade nem autenticação."}
     def recognize(self,y,voice=None,tipo="fala"):
@@ -164,6 +202,7 @@ class Graph:
         ranked.sort(key=lambda x:x["distancia"])
         candidates=sorted(({"comando":k,"distancia":round(-math.log(max(v,1e-9))/4,5)} for k,v in commands.items()),key=lambda x:x["distancia"])
         return {"vozes_candidatas":ranked[:5],"comandos_candidatos":candidates[:5],"confianca":"não calibrada",
+                "decisao_experimental":vocal_decision(ranked),
                 "executado":False,"aviso":"Comparação acústica direta, sem ASR. Distância menor indica maior semelhança nesta régua experimental; não comprova identidade nem autoriza comandos."}
 
 def registrar(app,root,ffmpeg):
@@ -186,9 +225,10 @@ def registrar(app,root,ffmpeg):
                 if path.stat().st_size>20*1024*1024:raise ValueError("Use um arquivo de até 20 MB.")
                 y=decode(ffmpeg(),path)
                 if request.form.get("acao")=="avaliar":
-                    return jsonify(graph.evaluate(y,request.form.get("voz"),request.form.get("tipo","fala")))
+                    return jsonify(graph.evaluate(y,None if request.form.get("desconhecida")=="true" else request.form.get("voz"),request.form.get("tipo","fala")))
                 if request.form.get("acao")=="reconhecer":
                     return jsonify(graph.recognize(y,request.form.get("voz"),request.form.get("tipo","fala")))
+                if request.form.get("acao")!="aprender":raise ValueError("Ação inválida.")
                 result=graph.add(request.form.get("nome",""),y,request.form.get("tipo","fala"),request.form.get("frase",""),request.form.get("comando",""),f.filename)
                 return jsonify(**result,**graph.summary())
         except Exception as exc:return jsonify(erro=str(exc)[:400]),400

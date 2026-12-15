@@ -92,4 +92,27 @@ class GrafoTest(unittest.TestCase):
                 db.execute("DELETE FROM edges WHERE tipo='significado'")
                 db.commit()
                 self.assertEqual(brain.composed_commands(db,first+second,"v"),{})
+    def test_avaliacao_aberta_e_palavra_isolada(self):
+        from grafo_vozes import vocal_decision,validation_stats
+        from cortex_acustico import code
+        with tempfile.TemporaryDirectory() as tmp:
+            g=Graph(tmp);x=np.arange(SR)/SR
+            a=(.4*np.sin(2*np.pi*220*x)).astype(np.float32)
+            b=(.4*np.sin(2*np.pi*660*x)).astype(np.float32)
+            one=g.add("A",a,phrase="abrir")["id"]
+            two=g.add("B",b,phrase="fechar")["id"]
+            self.assertIn("palavra:abrir",g.load()["nos_palavras"])
+            self.assertIn("palavra:"+code("abrir"),g.cortex.lexical_candidates(g.load()["amostras"][next(iter(g.load()["amostras"]))]["sequencia"]))
+            novel=(.3*np.sin(2*np.pi*221*x)).astype(np.float32)
+            other=(.25*np.sin(2*np.pi*1800*x)).astype(np.float32)
+            g.evaluate(novel,one)
+            g.evaluate(other,None)
+            stats=validation_stats(g.load(),one,"fala")
+            self.assertEqual((stats["positivos"],stats["negativos"]),(1,1))
+            self.assertEqual(stats["evidencia"],"amostra inicial")
+            self.assertEqual(validation_stats(g.load(),two,"canto")["positivos"],0)
+            with self.assertRaises(ValueError):g.add("C",other)
+            self.assertIsNone(vocal_decision([{"id":"a","distancia":.08}])["voz"])
+            self.assertIsNone(vocal_decision([{"id":"a","distancia":.08},{"id":"b","distancia":.10}])["voz"])
+            self.assertEqual(vocal_decision([{"id":"a","distancia":.08},{"id":"b","distancia":.30}])["voz"],"a")
 if __name__=="__main__":unittest.main()
