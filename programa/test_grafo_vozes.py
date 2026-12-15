@@ -20,6 +20,17 @@ class GrafoTest(unittest.TestCase):
             self.assertEqual(result["confianca"],"não calibrada")
             self.assertEqual(Graph(tmp).summary()["vozes"][0]["amostras"],1)
             self.assertTrue(Graph(tmp).summary()["vozes"][0]["audios"])
+            self.assertNotIn("arestas",g.summary())
+            import sqlite3
+            with sqlite3.connect(g.cortex.path) as c:
+                self.assertEqual(c.execute("SELECT value FROM meta WHERE key='formato'").fetchone()[0],"ORFEU-NGB-1")
+                self.assertEqual(c.execute("SELECT count(*) FROM episodes").fetchone()[0],2)
+                self.assertGreater(c.execute("SELECT max(hebb_count) FROM edges").fetchone()[0],1)
+                self.assertTrue(c.execute("SELECT 1 FROM nodes WHERE camada='motora'").fetchone())
+                # Disable the actual sensory route: ranking must change, proving inference uses the graph.
+                c.execute("UPDATE nodes SET threshold=2 WHERE key LIKE 'timbre:%'")
+            self.assertEqual(g.recognize(a,one["id"])["vozes_candidatas"],[])
+            with sqlite3.connect(g.cortex.path) as c:c.execute("UPDATE nodes SET threshold=.025 WHERE key LIKE 'timbre:%'")
             with self.assertRaises(ValueError):g.evaluate(a,one["id"])
             novel=(.35*np.sin(2*np.pi*221*x)).astype(np.float32)
             evaluation=g.evaluate(novel,one["id"])

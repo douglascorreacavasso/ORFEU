@@ -11,7 +11,7 @@ import unicodedata
 import uuid
 import os
 import wave
-from persistencia_galeria import salvar_json
+from cortex_acustico import Cortex
 
 LOCK=threading.RLock()
 SR=16000
@@ -76,10 +76,9 @@ def dtw(a,b):
 
 class Graph:
     def __init__(self,root):
-        self.root=Path(root);self.path=self.root/"grafo.json"
+        self.root=Path(root);self.path=self.root/"grafo.json";self.cortex=Cortex(self.root/"cerebro_acustico.ngb")
     def load(self):
-        if not self.path.is_file():return {"vozes":{},"amostras":{},"nos_palavras":{},"arestas":[]}
-        return json.loads(self.path.read_text(encoding="utf-8"))
+        return self.cortex.load(self.path)
     def summary(self):
         with LOCK:g=self.load()
         result=[]
@@ -93,7 +92,7 @@ class Graph:
                            "avaliacoes":len(trials),"acertos":correct,
                            "acerto_observado":round(correct/len(trials),3) if trials else None,
                            "audios":[{"url":"/api/treino/vozes/audio/"+k+".wav","tipo":s["tipo"],"frase":s.get("frase","")} for k,s in g["amostras"].items() if s["voz"]==ident and (self.root/"audio"/(k+".wav")).is_file()][-10:]})
-        return {"vozes":result,"palavras":len(g["nos_palavras"]),"arestas":len(g["arestas"]),"tipo":"grafo acústico local experimental"}
+        return {"vozes":result}
     def add(self,nome,y,tipo="fala",phrase="",command="",source="",palavras=()):
         import numpy as np
         if tipo not in ("fala","canto"):raise ValueError("Tipo inválido.")
@@ -138,7 +137,7 @@ class Graph:
                 clipid=f"{finger}:{i}"
                 node["exemplos"].append({"id":clipid,"sequencia":seq,"voz":ident})
                 g["arestas"].append({"de":finger,"relacao":"contém_som_de","para":key,"amostra":clipid})
-            salvar_json(self.path,g)
+            self.cortex.save(g)
         return {"id":ident,"duplicada":False}
     def evaluate(self,y,expected,tipo="fala"):
         finger=fingerprint(y)
@@ -151,24 +150,19 @@ class Graph:
             result=self.recognize(y,expected,tipo)
             predicted=result["vozes_candidatas"][0]["id"] if result["vozes_candidatas"] else None
             record={"esperada":expected,"prevista":predicted,"acertou":predicted==expected,"tipo":tipo}
-            g.setdefault("avaliacoes",{})[finger]=record;salvar_json(self.path,g)
+            g.setdefault("avaliacoes",{})[finger]=record;self.cortex.save(g)
             return {**result,"avaliacao":record,"aviso":"Acerto observado em amostra inédita; não é probabilidade de identidade nem autenticação."}
     def recognize(self,y,voice=None,tipo="fala"):
         f=features(y)
         with LOCK:g=self.load()
-        ranked=[];commands={}
-        for ident,profile in g["vozes"].items():
-            samples=[s for s in g["amostras"].values() if s["voz"]==ident and s["tipo"]==tipo]
-            if samples:
-                distances=sorted(distance(f["timbre"],s["timbre"]) for s in samples)
-                ranked.append({"id":ident,"nome":profile["nome"],"distancia":round(sum(distances[:3])/min(3,len(distances)),5),"amostras":len(samples)})
-            if voice==ident:
-                for s in samples:
-                    if s.get("comando"):
-                        v=dtw(f["sequencia"],s["sequencia"]);key=s["comando"]
-                        commands[key]=min(v,commands.get(key,float("inf")))
+        activation,commands=self.cortex.activate(g,f,voice,tipo,dtw)
+        ranked=[]
+        for ident,energy in activation.items():
+            profile=g["vozes"][ident]
+            count=sum(s["voz"]==ident and s["tipo"]==tipo for s in g["amostras"].values())
+            ranked.append({"id":ident,"nome":profile["nome"],"distancia":round(-math.log(max(energy,1e-9))/4,5),"amostras":count})
         ranked.sort(key=lambda x:x["distancia"])
-        candidates=sorted(({"comando":k,"distancia":round(v,5)} for k,v in commands.items()),key=lambda x:x["distancia"])
+        candidates=sorted(({"comando":k,"distancia":round(-math.log(max(v,1e-9))/4,5)} for k,v in commands.items()),key=lambda x:x["distancia"])
         return {"vozes_candidatas":ranked[:5],"comandos_candidatos":candidates[:5],"confianca":"não calibrada",
                 "executado":False,"aviso":"Comparação acústica direta, sem ASR. Distância menor indica maior semelhança nesta régua experimental; não comprova identidade nem autoriza comandos."}
 
