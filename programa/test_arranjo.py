@@ -146,6 +146,59 @@ class TestArranjo(unittest.TestCase):
         with self.assertRaises(ValueError):renderizar(self.ff,self.out,self.p,self.out/"invalid.wav")
         self.assertFalse((self.out/"invalid.wav").exists())
 
+    def test_fx_bus_routing_gain_and_bypass(self):
+        self.p["buses"]=[{"id":"bus1","nome":"Grupo","ganho_db":-6}]
+        self.p["pistas"][0].update(bus="bus1",fx=[{"tipo":"eq","ativo":False,"params":{"db":12}}])
+        renderizar(self.ff,self.out,self.p,self.out/"bus.wav")
+        y,_=sf.read(self.out/"bus.wav")
+        g=10**(-6/20)
+        np.testing.assert_allclose(y[100],[.2*g,.2*g],atol=1e-6)
+        np.testing.assert_allclose(y[14000],[.4+.2*g,.1+.2*g],atol=1e-6)
+        a=Projetos(self.out).salvar(self.p)
+        self.assertEqual(a["projeto"]["pistas"][0]["bus"],"bus1")
+        self.assertFalse(a["projeto"]["pistas"][0]["fx"][0]["ativo"])
+
+    def test_fx_sidechain_and_delay(self):
+        self.p["pistas"][0]["fx"]=[{"tipo":"compressor","chave":"b","params":{"threshold_db":-30,"ratio":10,"attack_ms":1,"release_ms":50}}]
+        renderizar(self.ff,self.out,self.p,self.out/"duck.wav")
+        y,_=sf.read(self.out/"duck.wav")
+        self.assertAlmostEqual(y[6000,0],.2,places=5)
+        self.assertLess(y[21000,0]-.4,.08)
+        self.p["pistas"][1]["mudo"]=True
+        renderizar(self.ff,self.out,self.p,self.out/"key_muted.wav")
+        z,_=sf.read(self.out/"key_muted.wav")
+        self.assertAlmostEqual(z[21000,0],.2,places=5)
+        self.p["pistas"][0]["fx"]=[{"tipo":"delay","params":{"ms":100,"feedback":0,"mix":1}}]
+        self.p["clips"]=self.p["clips"][:1];self.p["tail_ms"]=200
+        renderizar(self.ff,self.out,self.p,self.out/"delay.wav")
+        z,_=sf.read(self.out/"delay.wav")
+        self.assertEqual(len(z),33600)
+        self.assertTrue(np.all(z[:4800]==0))
+        np.testing.assert_allclose(z[4800:28800],.2,atol=1e-6)
+        self.assertTrue(np.all(z[28800:]==0))
+
+    def test_fx_rejeita_roteamento_invalido(self):
+        self.p["pistas"][0]["bus"]="inexistente"
+        with self.assertRaises(ValueError):validar(self.out,self.p)
+        self.p["pistas"][0]["bus"]=""
+        for e in ({"tipo":"compressor","chave":"a"},{"tipo":"compressor","chave":"x"},{"tipo":"eq","params":{"q":0}},
+                  {"tipo":"delay","params":{"feedback":1}},{"tipo":"inexistente"}):
+            self.p["pistas"][0]["fx"]=[e]
+            with self.assertRaises(ValueError):validar(self.out,self.p)
+
+    def test_fx_dsp(self):
+        import efeitos_arranjo as fx
+        sr=48000;t=np.arange(sr)/sr
+        x=np.column_stack((.2*np.sin(2*np.pi*1000*t),.2*np.sin(2*np.pi*1000*t))).astype("float32")
+        y=fx.cadeia(x.copy(),fx.validar_cadeia([{"tipo":"eq","params":{"hz":1000,"db":6}}],set()))
+        self.assertAlmostEqual(float(np.std(y[10000:])/np.std(x[10000:])),10**(6/20),places=2)
+        z=fx.cadeia(x.copy()*10,fx.validar_cadeia([{"tipo":"limiter","params":{"ceiling_db":-6}}],set()))
+        self.assertLessEqual(float(np.max(np.abs(z))),10**(-6/20)+1e-6)
+        for t in ("gate","deesser","reverb"):
+            y=fx.cadeia(x.copy(),fx.validar_cadeia([{"tipo":t}],set()))
+            self.assertEqual(y.shape,x.shape)
+            self.assertTrue(np.isfinite(y).all())
+
     def test_api(self):
         from flask import Flask
         app=Flask(__name__);saved=[]

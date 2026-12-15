@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 def main():
-    for mod in ("flask","numpy","soundfile","imageio_ffmpeg","librosa","psutil","webview","mido","arranjo","warp_musical","midi_studio","sintetizador"):
+    for mod in ("flask","numpy","soundfile","imageio_ffmpeg","librosa","psutil","webview","mido","arranjo","warp_musical","midi_studio","sintetizador","efeitos_arranjo"):
         importlib.import_module(mod)
     import imageio_ffmpeg
     r=subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(),"-hide_banner","-filters"],capture_output=True,text=True,timeout=30,check=True)
@@ -14,7 +14,7 @@ def main():
         if f not in r.stdout:raise RuntimeError("FFmpeg sem filtro "+f)
     from backend import app
     c=app.test_client()
-    for url in ("/","/web/arranjo.js","/web/midi_studio.js","/api/treino/status","/api/arranjo/projetos","/api/midi_studio/patches","/api/biblioteca","/api/qualidade/historico"):
+    for url in ("/","/web/arranjo.js","/web/midi_studio.js","/api/treino/status","/api/arranjo/projetos","/api/arranjo/fx_catalogo","/api/midi_studio/patches","/api/biblioteca","/api/qualidade/historico"):
         response=c.get(url)
         if response.status_code!=200:raise RuntimeError(f"{url}: HTTP {response.status_code}")
         response.close()
@@ -29,6 +29,9 @@ def main():
     from midi_studio import validar
     y,meta=synth(validar({"notas":[{"inicio":0,"duracao":480,"nota":69}]}),{})
     assert y.shape==(28800,2)
-    print("ORFEU: núcleo, backend, FFmpeg, MIDI e sintetizador verificados.")
+    import efeitos_arranjo as fx
+    z=fx.cadeia(y.copy(),fx.validar_cadeia([{"tipo":"limiter","params":{"ceiling_db":-6}}],set()))
+    assert z.shape==y.shape
+    print("ORFEU: núcleo, backend, FFmpeg, MIDI, sintetizador e FX verificados.")
 if __name__=="__main__":
     main()

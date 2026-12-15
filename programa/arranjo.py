@@ -13,6 +13,7 @@ from pathlib import Path
 
 import numpy as np
 import soundfile as sf
+import efeitos_arranjo as FX
 from warp_musical import validar_warp, aplicar as aplicar_warp
 
 SR = 48000
@@ -151,6 +152,21 @@ def validar(out,projeto):
         ts.append({"id":tid,"nome":texto(t.get("nome","Pista")) or "Pista","ganho_db":numero(t.get("ganho_db",0),-60,12),
                    "balanco":numero(t.get("balanco",0),-1,1),"mudo":flag(t.get("mudo",False)),"solo":flag(t.get("solo",False)),
                    "automacao":validar_automacao(t.get("automacao",{}))})
+    buses=projeto.get("buses",[])
+    if not isinstance(buses,list) or len(buses)>4:raise ValueError("Até quatro buses de grupo.")
+    bs=[];bids=set()
+    for bus in buses:
+        if not isinstance(bus,dict):raise ValueError("Bus inválido.")
+        bid=ident(bus.get("id"))
+        if bid in bids or bid in ids:raise ValueError("Identificador de bus duplicado.")
+        bids.add(bid)
+        bs.append({"id":bid,"nome":texto(bus.get("nome","Bus")) or "Bus","ganho_db":numero(bus.get("ganho_db",0),-60,12),
+                   "fx":FX.validar_cadeia(bus.get("fx",[]),ids)})
+    for t,raw in zip(ts,tracks):
+        route=raw.get("bus","")
+        if not isinstance(route,str) or (route and route not in bids):raise ValueError("Bus de destino inexistente.")
+        t.update(bus=route,fx=FX.validar_cadeia(raw.get("fx",[]),ids,t["id"]))
+    tail=integer(projeto.get("tail_ms",0),0,5000)
     for c in clips:
         if not isinstance(c,dict):raise ValueError("Clip inválido.")
         cid=ident(c.get("id"));tid=ident(c.get("pista"))
@@ -171,7 +187,7 @@ def validar(out,projeto):
         cs.append({"id":cid,"pista":tid,"nome":texto(c.get("nome","Clip")) or "Clip","url":url,"identidade":identity,
                    "inicio_ms":start,"recorte_ms":offset,"duracao_ms":length,"fade_in_ms":fi,"fade_out_ms":fo,
                    "ganho_db":numero(c.get("ganho_db",0),-60,12),"warp":warp})
-    return {"titulo":title,"pistas":ts,"clips":cs}
+    return {"titulo":title,"pistas":ts,"clips":cs,"buses":bs,"tail_ms":tail}
 
 
 class Projetos:
@@ -238,7 +254,8 @@ def renderizar(ff,out,projeto,destino):
     active=[c for c in p["clips"] if not tracks[c["pista"]]["mudo"] and (not solo or tracks[c["pista"]]["solo"])]
     if not active:raise ValueError("Nenhum clip audível (mudo/solo).")
     # Posição em milissegundos => exatamente 48 amostras por ms.
-    length=max(c["inicio_ms"]+c["duracao_ms"] for c in p["clips"])*48
+    length=(max(c["inicio_ms"]+c["duracao_ms"] for c in p["clips"])+p["tail_ms"])*48
+    routed=any(t["bus"] or any(e["ativo"] for e in t["fx"]) for t in tracks.values())
     sources={}
     for c in p["clips"]:
         if c["url"] not in sources:sources[c["url"]]=fonte(out,c["url"])
@@ -251,25 +268,57 @@ def renderizar(ff,out,projeto,destino):
     with tempfile.TemporaryDirectory(dir=dst.parent,prefix=".arranjo-") as tmp:
         tmp=Path(tmp);mix=np.zeros((length,2),dtype=np.float32)
         segment=tmp/"clip.wav"
-        for c in active:
-            src=source_path(out,c["url"]);t=tracks[c["pista"]]
-            n=c["duracao_ms"]*48;offset=c["recorte_ms"]*48
-            source_n=(c["warp"][-1]["fonte_ms"]*48) if c["warp"] else n
-            r=subprocess.run([ff,"-nostdin","-v","error","-y","-i",str(src),"-map","0:a:0","-vn",
-                              "-af",f"aresample={SR},atrim=start_sample={offset}:end_sample={offset+source_n}",
-                              "-c:a","pcm_f32le",str(segment)],capture_output=True,text=True,errors="replace",timeout=300)
-            if r.returncode:raise RuntimeError("Falha de decodificação: "+r.stderr[-300:])
-            x,sr=sf.read(segment,dtype="float32",always_2d=True)
-            if sr!=SR or len(x)!=source_n or x.shape[1] not in (1,2) or not np.isfinite(x).all():
-                raise RuntimeError("Recorte não corresponde às amostras solicitadas: "+c["nome"])
-            x=aplicar_warp(ff,x,c["warp"],c["duracao_ms"])
-            if x.shape[1]==1:x=np.repeat(x,2,axis=1)
-            fi=c["fade_in_ms"]*48;fo=c["fade_out_ms"]*48
-            if fi:x[:fi]*=np.linspace(0,1,fi,dtype=np.float32)[:,None]
-            if fo:x[-fo:]*=np.linspace(1,0,fo,dtype=np.float32)[:,None]
-            start=c["inicio_ms"]*48
-            aplicar_fader(x,t,c["ganho_db"],start)
-            mix[start:start+n]+=x
+        groups=[(tid,[c for c in active if c["pista"]==tid]) for tid in tracks] if routed else [("",active)]
+        dry_files={};keys={}
+        for tid,clips_group in groups:
+            if not clips_group:continue
+            dry=np.zeros_like(mix) if routed else mix
+            for c in clips_group:
+                src=source_path(out,c["url"]);t=tracks[c["pista"]]
+                n=c["duracao_ms"]*48;offset=c["recorte_ms"]*48
+                source_n=(c["warp"][-1]["fonte_ms"]*48) if c["warp"] else n
+                r=subprocess.run([ff,"-nostdin","-v","error","-y","-i",str(src),"-map","0:a:0","-vn",
+                                  "-af",f"aresample={SR},atrim=start_sample={offset}:end_sample={offset+source_n}",
+                                  "-c:a","pcm_f32le",str(segment)],capture_output=True,text=True,errors="replace",timeout=300)
+                if r.returncode:raise RuntimeError("Falha de decodificação: "+r.stderr[-300:])
+                x,sr=sf.read(segment,dtype="float32",always_2d=True)
+                if sr!=SR or len(x)!=source_n or x.shape[1] not in (1,2) or not np.isfinite(x).all():
+                    raise RuntimeError("Recorte não corresponde às amostras solicitadas: "+c["nome"])
+                x=aplicar_warp(ff,x,c["warp"],c["duracao_ms"])
+                if x.shape[1]==1:x=np.repeat(x,2,axis=1)
+                fi=c["fade_in_ms"]*48;fo=c["fade_out_ms"]*48
+                if fi:x[:fi]*=np.linspace(0,1,fi,dtype=np.float32)[:,None]
+                if fo:x[-fo:]*=np.linspace(1,0,fo,dtype=np.float32)[:,None]
+                start=c["inicio_ms"]*48
+                if routed:
+                    x*=10**(c["ganho_db"]/20)
+                else:
+                    aplicar_fader(x,t,c["ganho_db"],start)
+                dry[start:start+n]+=x
+            if routed:
+                path=tmp/(tid+".npy")
+                np.save(path,dry,allow_pickle=False)
+                dry_files[tid]=path
+                keys[tid]=FX.detector(dry)
+                del dry
+        if routed:
+            # Each track is rendered once. Buses have no recursive routing.
+            for route in [""]+[b["id"] for b in p["buses"]]:
+                members=[tid for tid in dry_files if tracks[tid]["bus"]==route]
+                if not members:continue
+                dest=np.zeros_like(mix) if route else mix
+                for tid in members:
+                    dry=np.load(dry_files[tid],allow_pickle=False)
+                    FX.cadeia(dry,tracks[tid]["fx"],keys)
+                    aplicar_fader(dry,tracks[tid],0,0)
+                    dest+=dry
+                    del dry
+                if route:
+                    bus=next(b for b in p["buses"] if b["id"]==route)
+                    FX.cadeia(dest,bus["fx"],keys)
+                    dest*=10**(bus["ganho_db"]/20)
+                    mix+=dest
+                    del dest
         for url,info in sources.items():
             if stamp(source_path(out,url))!=info["identidade"]:raise RuntimeError("Fonte alterada durante render.")
         if not np.isfinite(mix).all():raise RuntimeError("Mix contém amostras não finitas.")
@@ -290,6 +339,9 @@ def registrar(app,out_dir,ffmpeg,cadastrar):
         return d
     def error(e):
         return jsonify(erro=str(e)),409 if isinstance(e,Conflito) else 404 if isinstance(e,FileNotFoundError) else 422
+
+    @app.get("/api/arranjo/fx_catalogo")
+    def arranjo_fx_catalogo():return jsonify(efeitos=FX.CATALOGO,max_fx=FX.MAX_FX)
 
     @app.get("/api/arranjo/projetos")
     def arranjo_listar():return jsonify(projetos=store.listar())

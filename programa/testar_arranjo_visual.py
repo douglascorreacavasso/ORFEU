@@ -68,6 +68,15 @@ def main():
                 page.wait_for_function("!document.querySelector('.ar-clip').textContent.includes('WARP')")
                 page.locator("#ar-redo").click()
                 page.wait_for_function("document.querySelector('.ar-clip').textContent.includes('WARP')")
+                page.locator("#ar-fx-box summary").click()
+                page.locator("#ar-fx-bus-add").click()
+                page.locator("#ar-fx-type").select_option("limiter")
+                page.locator("#ar-fx-add").click()
+                page.locator("#ar-fx-target").select_option(index=0)
+                page.locator("#ar-fx-route").select_option(index=1)
+                page.locator("#ar-fx-type").select_option("eq")
+                page.locator("#ar-fx-add").click()
+                assert page.locator("#ar-fx-chain input[type=checkbox]").count()==1
                 page.locator("#ar-title").fill("Teste sintético");page.locator("#ar-title").dispatch_event("change")
                 page.locator("#ar-save").click()
                 page.wait_for_function("document.querySelector('#ar-status').textContent.includes('salvo em disco')")
@@ -77,6 +86,9 @@ def main():
                 page.wait_for_function("document.querySelectorAll('.ar-clip').length===2")
                 assert page.locator("#ar-auto-svg circle").count()==2
                 assert "WARP" in page.locator(".ar-clip").first.inner_text()
+                page.locator("#ar-fx-box summary").click()
+                assert page.locator("#ar-fx-route").input_value()
+                assert page.locator("#ar-fx-chain input[type=checkbox]").count()==1
                 page.locator(".ar-clip").first.press("Enter")
                 page.locator("#ar-warp-box summary").click()
                 assert page.locator("#ar-warp-rows tr").last.locator('[data-warp-key="destino_ms"]').input_value()=="1.5"
