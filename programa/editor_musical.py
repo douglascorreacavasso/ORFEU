@@ -682,10 +682,26 @@ def registrar(app, resolver, out, ffmpeg, separar, repaint, biblioteca, transcre
                 adjusted=alinhar_pulsos(pulses,duration,bpm,d.get("divisao",4),float(d.get("swing",50)),float(d.get("forca",100)))
                 return jsonify(pulsos=validar_pulsos(adjusted,duration,timbre))
             new=uuid.uuid4().hex;prefix="/gerados/editor_referencias/"
+            if action=="pistas":
+                import zipfile
+                ff=ffmpeg();tracks=[]
+                archive=refdir/(new+"_kit.zip");created.append(archive)
+                with zipfile.ZipFile(archive,"w",compression=zipfile.ZIP_DEFLATED,compresslevel=3) as z:
+                    for kind in PERCUSSAO_MIDI:
+                        events=[e for e in pulses if (e[2] if len(e)==3 else timbre)==kind]
+                        if not events:continue
+                        name=new+"_"+kind+".wav";path=refdir/name;created.append(path)
+                        _write_pcm(ff,path,sintetizar_pulsos(events,duration,44100,timbre),44100)
+                        z.write(path,kind+".wav");tracks.append({"instrumento":kind,"url":prefix+name,"batidas":len(events)})
+                return jsonify(pistas=tracks,zip=prefix+archive.name,duracao=duration)
             if action=="preescutar":
                 name=new+"_ritmo.wav";path=refdir/name;created.append(path)
+                only=d.get("instrumento")
+                if only is not None:
+                    if only not in PERCUSSAO_MIDI:raise ValueError("Instrumento inválido.")
+                    pulses=[e for e in pulses if (e[2] if len(e)==3 else timbre)==only]
                 _write_pcm(ffmpeg(),path,sintetizar_pulsos(pulses,duration,44100,timbre),44100)
-                return jsonify(url=prefix+name,pulsos=len(pulses),timbre=timbre)
+                return jsonify(url=prefix+name,pulsos=len(pulses),timbre=timbre,instrumento=only)
             if action!="salvar":raise ValueError("Ação inválida.")
             created.extend([refdir/(new+"_ritmo.wav"),refdir/(new+".mid"),refdir/(new+".json")])
             updated=guia_ritmica(new,{**meta,"origem_guia":ident,"timbre":timbre,"bpm":bpm},pulses)

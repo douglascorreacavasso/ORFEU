@@ -59,3 +59,6 @@ Cada batida pode selecionar clique, bumbo, caixa ou chimbal, inclusive simultane
 
 ## Precisão da mixagem, andamento e swing
 Soma de batidas em PCM float32 com conversão explícita antes de acumular cada evento (corrige diferenças de arredondamento em comparação à soma das pistas). Estimativa opcional de andamento por espaçamento de ataques, com alternativas metade/dobro e indicação de regularidade; não infere compasso nem garante o BPM musical. Quantização com swing de 50–75% e força de 0–100%, sem descartar eventos; validações por instrumento rejeitam colisões. BPM escolhido é salvo na nova versão e escrito no evento de tempo do MIDI, sem modificar automaticamente o áudio. Testes com ataques sintéticos regulares, swing e compatibilidade PCM/MIDI.
+
+## Exportação de pistas do kit
+Pré-escuta isolada por instrumento e exportação de WAVs estéreo float 44,1 kHz alinhados do início ao fim do recorte. Apenas instrumentos usados são exportados, individualmente e em ZIP. O resultado representa a guia sintetizada editada, não stems separados do áudio original. Teste confere o conteúdo do ZIP, equivalência solo/pista e soma das pistas dentro da tolerância float32.
