@@ -267,6 +267,16 @@ def main():
                 page.wait_for_function("document.querySelector('#rh-status').textContent.includes('Pré-escuta pronta')")
                 page.screenshot(path=str(dest/"27_editor_ritmico_1920x1080.png"))
                 page.screenshot(path=str(dest/"29_kit_percussivo_1920x1080.png"))
+                page.locator("#rh-solo").select_option("chimbal")
+                with page.expect_response(lambda r:r.url.endswith("/api/editor_musical/pulsos_referencia") and r.request.post_data_json.get("acao")=="preescutar") as solo_preview:
+                    page.locator("#rh-preview").click()
+                assert solo_preview.value.ok and solo_preview.value.json()["instrumento"]=="chimbal"
+                page.wait_for_function("!document.querySelector('#rh-export').disabled")
+                with page.expect_response(lambda r:r.url.endswith("/api/editor_musical/pulsos_referencia") and r.request.post_data_json.get("acao")=="pistas") as exported:
+                    page.locator("#rh-export").click()
+                assert exported.value.ok,exported.value.text()
+                page.wait_for_function("document.querySelectorAll('#rh-downloads a').length>=3")
+                page.screenshot(path=str(dest/"31_pistas_percussao_1920x1080.png"))
                 page.locator("#rh-save").click()
                 page.wait_for_function("!document.querySelector('#overlay').classList.contains('show')")
                 page.locator("#cmp-ref-arrangement").click()
