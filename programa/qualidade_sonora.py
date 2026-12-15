@@ -7,6 +7,7 @@ import tempfile
 import uuid
 from pathlib import Path
 from masterizacao import exportar, VINIL_HIFI, VINIL_VINTAGE
+from qualidade_diagnostico import curva, salvar_historico, historico, identidade
 
 PERFIS = {"original": "anull", "hifi": VINIL_HIFI, "vintage": VINIL_VINTAGE}
 MODOS = ("nenhum", "uniformizar", "nivelar", "nivelar_forte")
@@ -92,13 +93,30 @@ def processar(ff, src, dst, modo="uniformizar", alvo=-16, teto=-1.5, perfil="ori
 def registrar(app, resolver, out_dir, ffmpeg, cadastrar):
     from flask import request, jsonify
     out = Path(out_dir).resolve()
+    pasta_hist = out / ".qualidade_historico"
     def fonte(url):
         if not isinstance(url, str) or not url.startswith("/gerados/"):
             raise ValueError("Selecione um audio local da biblioteca.")
+        rel = url.removeprefix("/gerados/")
+        if not rel or "\\" in rel or any(x in ("", ".", "..") or x.startswith(".") for x in rel.split("/")):
+            raise ValueError("Caminho de audio invalido.")
         p = resolver(url)
-        if not p or not Path(p).is_file() or not Path(p).resolve().is_relative_to(out):
+        esperado = (out / rel).resolve()
+        if not p or not Path(p).is_file() or Path(p).resolve() != esperado or not esperado.is_relative_to(out):
             raise ValueError("Audio nao encontrado.")
         return p
+    @app.get("/api/qualidade/historico")
+    def qualidade_historico():
+        return jsonify(registros=historico(pasta_hist, fonte))
+    @app.post("/api/qualidade/curva")
+    def qualidade_curva():
+        try:
+            d = request.get_json(silent=True) or {}
+            a = curva(ffmpeg(), fonte(d.get("url")))
+            b = curva(ffmpeg(), fonte(d["resultado"])) if d.get("resultado") else None
+            return jsonify(antes=a, depois=b)
+        except (ValueError, RuntimeError, OSError, subprocess.TimeoutExpired, AttributeError) as e:
+            return jsonify(erro=str(e)), 422
     @app.post("/api/qualidade/analisar")
     def qualidade_analisar():
         try:
@@ -116,10 +134,19 @@ def registrar(app, resolver, out_dir, ffmpeg, cadastrar):
             src = fonte(d.get("url"))
             nome = "qualidade_" + uuid.uuid4().hex + "." + formato
             rel = "/gerados/" + nome
+            assinatura = identidade(src)
             resultado = processar(ffmpeg(), src, out / nome, d.get("modo", "uniformizar"),
                                   d.get("alvo", -16), d.get("teto", -1.5), d.get("perfil", "original"))
+            if identidade(src) != assinatura:
+                (out / nome).unlink(missing_ok=True)
+                raise RuntimeError("A origem mudou durante o processamento; repita a conversao.")
+            try:
+                registro = salvar_historico(pasta_hist, d["url"], src, rel, out / nome, {"formato": formato, **resultado})
+            except (OSError, ValueError):
+                (out / nome).unlink(missing_ok=True)
+                raise
             cadastrar("Qualidade: " + Path(src).stem, rel, tags=["qualidade", resultado["modo"], resultado["perfil"]], tipo="master")
-            return jsonify(url=rel, formato=formato, **resultado)
+            return jsonify(**registro)
         except (ValueError, RuntimeError, OSError, subprocess.TimeoutExpired, AttributeError) as e:
             return jsonify(erro=str(e)), 422
     @app.post("/api/qualidade/importar")

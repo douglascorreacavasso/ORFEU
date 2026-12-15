@@ -715,11 +715,12 @@ SCREENS.mixer={ icon:'🎚', nome:'Estúdio',
      const d=buf.getChannelData(0),passo=Math.max(1,Math.floor(d.length/w)); g.clearRect(0,0,w,h); g.fillStyle='rgba(120,140,170,.85)';
      for(let x=0;x<w;x++){let m=0;for(let i=0;i<passo;i+=8){const v=Math.abs(d[x*passo+i]||0);if(v>m)m=v;} const a=m*h*.95; g.fillRect(x,(h-a)/2,1,Math.max(1,a));} }
    function ganhos(){ const solo=faixas.some(f=>f.solo); faixas.forEach(f=>{ const on=!f.mudo&&(!solo||f.solo); f.g.gain.value=on?Math.pow(10,f.db/20):0; f.p.pan.value=f.pan; }); }
-   function parar(){ fontes.forEach(s=>{try{s.stop();}catch(_){}}); fontes=[]; tocando=false; cancelAnimationFrame(raf); $('#st-play').textContent='▶ Tocar'; }
-   function tocarDe(t){ parar(); fontes=faixas.map(f=>{const s=ctx.createBufferSource(); s.buffer=f.buf; s.connect(f.g); s.start(0,t); return s;});
+   function parar(){ fontes.forEach(s=>{try{s.stop();s.disconnect();}catch(_){}}); fontes=[]; tocando=false; cancelAnimationFrame(raf); $('#st-play').textContent='▶ Tocar'; faixas.forEach((f,i)=>{const m=$(`[data-st-peak="${i}"]`);if(m)m.textContent='— dBFS';}); }
+   window.ORFEUStopMixer=()=>{if(tocando){desloc=Math.min(dur,desloc+ctx.currentTime-inicio);parar();}};
+   function tocarDe(t){ parar(); fontes=faixas.map(f=>{const s=ctx.createBufferSource(); s.buffer=f.buf; s.connect(f.g); if(t<f.buf.duration)s.start(0,t); return s;});
      inicio=ctx.currentTime; desloc=t; tocando=true; $('#st-play').textContent='⏸ Pausar';
      const passo=()=>{ const agora=desloc+ctx.currentTime-inicio; if(agora>=dur){parar();desloc=0;} $('#st-tempo').textContent=fmt(Math.min(agora,dur))+' / '+fmt(dur);
-       $('#st-pos').value=Math.round(1000*Math.min(agora,dur)/dur); if(tocando) raf=requestAnimationFrame(passo); }; passo(); }
+       $('#st-pos').value=Math.round(1000*Math.min(agora,dur)/dur); if(tocando){faixas.forEach((f,i)=>{f.analyser.getFloatTimeDomainData(f.samples);let pk=0;for(const v of f.samples)pk=Math.max(pk,Math.abs(v));const m=$(`[data-st-peak="${i}"]`);if(m)m.textContent=pk>0?Math.max(-90,20*Math.log10(pk)).toFixed(1)+' dBFS':'— dBFS';});raf=requestAnimationFrame(passo);} }; passo(); }
    $('#st-play').onclick=()=>{ if(ctx.state==='suspended')ctx.resume(); if(tocando){ desloc+=ctx.currentTime-inicio; parar(); } else tocarDe(desloc); };
    $('#st-stop').onclick=()=>{ parar(); desloc=0; $('#st-pos').value=0; $('#st-tempo').textContent=fmt(0)+' / '+fmt(dur); };
    $('#st-pos').oninput=e=>{ const t=dur*e.target.value/1000; if(tocando) tocarDe(t); else { desloc=t; $('#st-tempo').textContent=fmt(t)+' / '+fmt(dur);} };
@@ -728,15 +729,16 @@ SCREENS.mixer={ icon:'🎚', nome:'Estúdio',
      parar(); $('#st-separar').disabled=true; $('#st-status').textContent='⏳ Separando as faixas...';
      try{ const r=await API.post('/api/extrair_url',{url}); if(r.erro) throw new Error(r.erro);
        $('#st-status').textContent='⏳ Carregando '+r.faixas.length+' faixas...';
+       faixas.forEach(f=>{f.g.disconnect();f.p.disconnect();f.analyser.disconnect();});faixas=[];desloc=0;dur=0;['#st-play','#st-stop','#st-export','#st-pos'].forEach(id=>$(id).disabled=true);
        faixas=await Promise.all(r.faixas.map(async f=>{ const ab=await (await fetch(f.url)).arrayBuffer(); const buf=await ctx.decodeAudioData(ab);
-         const g=ctx.createGain(), p=ctx.createStereoPanner(); g.connect(p); p.connect(ctx.destination); return {nome:f.nome,url:f.url,buf,g,p,db:0,pan:0,mudo:false,solo:false}; }));
+         const g=ctx.createGain(), p=ctx.createStereoPanner(), analyser=ctx.createAnalyser();analyser.fftSize=2048;g.connect(p);p.connect(analyser);analyser.connect(ctx.destination);return {nome:f.nome,url:f.url,buf,g,p,analyser,samples:new Float32Array(analyser.fftSize),db:0,pan:0,mudo:false,solo:false}; }));
        dur=Math.max(...faixas.map(f=>f.buf.duration));
        $('#st-faixas').innerHTML=faixas.map((f,i)=>`<div class="panel" style="padding:8px 10px"><div class="row" style="gap:10px;align-items:center;flex-wrap:wrap">
           <b style="min-width:110px">${NOMES[f.nome]||f.nome}</b>
           <button class="btn sm" data-m="${i}" title="mudo">M</button><button class="btn sm" data-s="${i}" title="solo (só esta)">S</button>
           <label class="lbl">volume <input type="range" min="-30" max="6" step="0.5" value="0" data-v="${i}"> <span data-vv="${i}">0 dB</span></label>
           <label class="lbl">pan <input type="range" min="-1" max="1" step="0.05" value="0" data-p="${i}"></label>
-          <button class="btn sm" data-midi="${i}" title="baixa as notas desta faixa em MIDI (abre em programa de partitura ou de música)">🎼 MIDI</button></div>
+          <span class="val" title="Pico de amostra medido após ganho e pan (não true peak)" data-st-peak="${i}">— dBFS</span><button class="btn sm" data-midi="${i}" title="baixa as notas desta faixa em MIDI (abre em programa de partitura ou de música)">🎼 MIDI</button></div>
           <canvas data-c="${i}" style="width:100%;height:40px;margin-top:6px"></canvas></div>`).join('');
        faixas.forEach((f,i)=>desenhar($(`[data-c="${i}"]`),f.buf));
        $$('[data-v]').forEach(x=>x.oninput=()=>{const i=+x.dataset.v; faixas[i].db=+x.value; $(`[data-vv="${i}"]`).textContent=x.value+' dB'; ganhos();});
@@ -2300,6 +2302,8 @@ SCREENS.qualidade=window.ORFEUQualidade;
 SCREENS.clonagem={icon:'🧬',nome:'Clonagem'};
 const ORDEM=['inicio','treino','compositor','voz','clonagem','dj','beatbox','mixer'].concat(window.BANCADA_CODIGO?['codigo']:[]).concat(['lab','qualidade','video','biblioteca','motores','orquestrador']);
 function irPara(id){
+  if(id!=='mixer')window.ORFEUStopMixer?.();
+  if(id!=='qualidade')window.ORFEUQualidade?.stopAudio();
   if(id!=='compositor')window.ORFEditor?.stop();
   if(!SCREENS[id] && id!=='clonagem')return;
   const navId=id;

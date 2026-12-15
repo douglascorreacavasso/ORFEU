@@ -29,7 +29,7 @@ jobs:
         run: |
           python -m pip install flask playwright numpy imageio-ffmpeg librosa
           python -m playwright install --with-deps chromium
-          cd programa && python -m unittest test_editor_musical test_grafo_vozes test_medir_evidencias test_medir_vozes_e_faixas test_masterizacao test_qualidade_sonora
+          cd programa && python -m unittest test_editor_musical test_grafo_vozes test_medir_evidencias test_medir_vozes_e_faixas test_masterizacao test_qualidade_sonora test_qualidade_diagnostico
       - name: Executar backend real e capturar telas
         working-directory: programa
         run: |

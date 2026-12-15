@@ -1,7 +1,7 @@
 /* Bancada de masterizacao: a interface so exibe medicoes devolvidas pela API. */
 (function(){
 'use strict';
-const state={items:new Map(),selected:new Set(),busy:false,stop:false};
+const state={items:new Map(),selected:new Set(),busy:false,stop:false,versions:[],resume:null};
 const q=id=>document.getElementById('qs-'+id);
 const audioExt=/\.(wav|flac|mp3|m4a|aac|ogg|opus|aiff|aif|wma)$/i;
 const isAudio=x=>typeof x?.url==='string'&&x.url.startsWith('/gerados/')&&audioExt.test(x.url);
@@ -16,6 +16,12 @@ function add(x,select=true,redraw=true){
 function visible(){const term=(q('search')?.value||'').toLocaleLowerCase();return [...state.items.values()].filter(x=>x.nome.toLocaleLowerCase().includes(term));}
 function button(label,action){const b=document.createElement('button');b.type='button';b.className='btn sm';b.textContent=label;b.onclick=action;return b;}
 function td(tr,value){const c=tr.insertCell();if(value instanceof Node)c.append(value);else c.textContent=value;return c;}
+const prefKey='orfeu_qualidade_preferencias_v2', batchKey='orfeu_qualidade_lote_v2';
+const fields=['profile','mode','target','peak','format'];
+function store(key,value){try{localStorage.setItem(key,JSON.stringify(value));}catch(_){}}
+function load(key){try{return JSON.parse(localStorage.getItem(key)||'null')}catch(_){return null}}
+function prefs(){return Object.fromEntries(fields.map(k=>[k,q(k).value]));}
+function applyPrefs(p){if(!p)return;for(const k of fields)if(typeof p[k]==='string')q(k).value=p[k];}
 function draw(){
   const rows=q('rows');if(!rows)return;rows.replaceChildren();
   for(const item of visible()){
@@ -26,32 +32,68 @@ function draw(){
     const actions=document.createElement('div');actions.style.display='flex';actions.style.flexWrap='wrap';actions.style.gap='4px';
     actions.append(button('▶ A',()=>window.__ORFEU.tocar(item.url,item.nome)));
     if(item.result){actions.append(button('▶ B',()=>window.__ORFEU.tocar(item.result,item.nome+' · tratado')));const dl=document.createElement('a');dl.className='btn sm';dl.href=item.result;dl.download='';dl.textContent='⬇';dl.setAttribute('aria-label','Baixar versão de '+item.nome);actions.append(dl);}
+    actions.append(button('Curva / histórico',()=>inspect(item)));
     td(tr,actions);
   }
   if(!rows.rows.length){const tr=rows.insertRow(),c=tr.insertCell();c.colSpan=7;c.textContent='Nenhum áudio nesta lista. Importe arquivos ou carregue a Biblioteca.';}
   count();
 }
 function count(){q('count').textContent=state.selected.size+' selecionada(s) · '+state.items.size+' na lista';}
-function lock(busy){state.busy=busy;for(const id of ['import','reload','all','none','run','measure','clear','profile','mode','target','peak','format'])q(id).disabled=busy;q('stop').disabled=!busy;draw();}
-async function reload(){const r=await window.__ORFEU.API.get('/api/biblioteca');for(const x of r.sons||[])if(isAudio(x)&&!state.items.has(x.url))add(x,false,false);draw();}
-async function run(measureOnly){
-  if(state.busy)return;const urls=[...state.selected];if(!urls.length){q('status').textContent='Selecione pelo menos um áudio.';return;}
+function lock(busy){state.busy=busy;for(const id of ['import','reload','all','none','run','measure','clear','profile','mode','target','peak','format'])q(id).disabled=busy;q('stop').disabled=!busy;q('resume').disabled=busy||!state.resume?.pending?.length;draw();}
+async function reload(){const r=await window.__ORFEU.API.get('/api/biblioteca');for(const x of r.sons||[])if(isAudio(x)&&!state.items.has(x.url))add(x,false,false);const h=await window.__ORFEU.API.get('/api/qualidade/historico');state.versions=h.registros||[];for(const v of [...state.versions].reverse()){const x=state.items.get(v.fonte);if(x){x.before=v.antes;x.after=v.depois;x.result=v.url;x.status='Recuperada do histórico';}}draw();}
+async function run(measureOnly,resuming=false){
+  if(state.busy)return;const urls=resuming?[...state.resume.pending]:[...state.selected];if(!urls.length){q('status').textContent='Selecione pelo menos um áudio.';return;}
   const target=Number(q('target').value),peak=Number(q('peak').value);
   if(!measureOnly&&(!q('target').reportValidity()||!q('peak').reportValidity()))return;
   const params={modo:q('mode').value,perfil:q('profile').value,alvo:target,teto:peak,formato:q('format').value};
+  if(!measureOnly){state.resume={pending:[...urls],prefs:prefs()};store(batchKey,state.resume);}
   state.stop=false;lock(true);let ok=0,errors=0,done=0;
   q('progress').max=urls.length;q('progress').value=0;
-  try{for(const url of urls){if(state.stop)break;const item=state.items.get(url);item.status=measureOnly?'Medindo…':'Processando…';draw();q('status').textContent='Faixa '+(done+1)+' de '+urls.length+': '+item.nome;
+  try{for(const url of urls){if(state.stop)break;const item=state.items.get(url);if(!item){errors++;done++;q('progress').value=done;continue;}item.status=measureOnly?'Medindo…':'Processando…';draw();q('status').textContent='Faixa '+(done+1)+' de '+urls.length+': '+item.nome;
     try{const r=await window.__ORFEU.API.post('/api/qualidade/'+(measureOnly?'analisar':'processar'),{url,...params});
-      if(measureOnly){item.before=r;item.status='Medida';}else{item.before=r.antes;item.after=r.depois;item.result=r.url;item.status=r.avisos?.length?'Concluída com aviso: '+r.avisos.join(' '):'Concluída';}ok++;
+      if(measureOnly){item.before=r;item.status='Medida';}else{item.before=r.antes;item.after=r.depois;item.result=r.url;state.versions.unshift({...r,fonte:url,quando:r.quando||Date.now()/1000});state.resume.pending=state.resume.pending.filter(x=>x!==url);store(batchKey,state.resume);item.status=r.avisos?.length?'Concluída com aviso: '+r.avisos.join(' '):'Concluída';}ok++;
     }catch(e){item.status='Falha: '+e.message+(item.result?' (B anterior preservado)':'');errors++;}
     done++;q('progress').value=done;draw();
-  }}finally{lock(false);q('status').textContent=(state.stop?'Interrompido entre faixas. ':'')+done+' de '+urls.length+' contabilizadas · '+ok+' OK · '+errors+' falhas.';}
+  }}finally{if(!measureOnly&&!state.resume.pending.length){state.resume=null;store(batchKey,null);}lock(false);q('status').textContent=(state.stop?'Interrompido entre faixas. ':'')+done+' de '+urls.length+' contabilizadas · '+ok+' OK · '+errors+' falhas.';}
 }
 async function importFiles(files){if(state.busy||!files.length)return;lock(true);state.stop=false;let ok=0,errors=0,done=0;q('progress').max=files.length;q('progress').value=0;
   try{for(const f of files){if(state.stop)break;q('status').textContent='Importando original: '+f.name;const fd=new FormData();fd.append('arquivo',f);
     try{const response=await fetch('/api/qualidade/importar',{method:'POST',body:fd}),r=await response.json();if(!response.ok||!r.url)throw Error(r.erro||'Falha na importação');add({...r,before:r,status:'Original preservado'});ok++;}catch(e){errors++;q('imports').textContent+=f.name+': '+e.message+'\n';}done++;q('progress').value=done;
   }}finally{lock(false);q('status').textContent=done+' de '+files.length+' importações contabilizadas · '+ok+' OK · '+errors+' falhas.';}}
+let inspectEpoch=0, comparison=null;
+function svgNode(tag, attrs){const el=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [k,v] of Object.entries(attrs))el.setAttribute(k,v);return el;}
+function chart(data,target){
+  const svg=q('chart');svg.replaceChildren();const w=800,h=240,p=40;
+  const maxT=Math.max(data.antes.duracao_medida,data.depois?.duracao_medida||0,.1);
+  const x=t=>p+t/maxT*(w-p-10),y=v=>10+(0-Math.max(-70,Math.min(0,v)))/70*(h-35);
+  for(const v of [0,-10,-20,-30,-40,-50,-60,-70]){svg.append(svgNode('line',{x1:p,y1:y(v),x2:w-10,y2:y(v),stroke:'var(--line2)'}));const text=svgNode('text',{x:3,y:y(v)+4,fill:'var(--dim)','font-size':11});text.textContent=v;svg.append(text);}
+  if(Number.isFinite(target))svg.append(svgNode('line',{x1:p,x2:w-10,y1:y(target),y2:y(target),stroke:'var(--amber)','stroke-dasharray':'6 4'}));
+  for(const [curve,color] of [[data.antes,'var(--cyan)'],[data.depois,'var(--green)']]){
+    if(!curve)continue;let d='',connected=false,last=0;
+    for(const [t,m] of curve.pontos){if(!Number.isFinite(m)){connected=false;continue;}if(t-last>curve.passo_max_s*2+.2)connected=false;d+=(connected?' L':' M')+x(t)+' '+y(m);connected=true;last=t;}
+    svg.append(svgNode('path',{d,fill:'none',stroke:color,'stroke-width':1.6}));
+  }
+  for(const t of [0,maxT/2,maxT]){const label=svgNode('text',{x:x(t),y:h-4,fill:'var(--dim)','font-size':11,'text-anchor':t===0?'start':t===maxT?'end':'middle'});label.textContent=t.toFixed(1)+'s';svg.append(label);}
+}
+async function inspect(item){
+  const epoch=++inspectEpoch;q('detail').hidden=false;q('detail-name').textContent=item.nome;q('chart').replaceChildren();q('detail-status').textContent='Medindo curva real…';
+  const a=q('player');a.pause();comparison=null;
+  const versions=state.versions.filter(v=>v.fonte===item.url);
+  const sel=q('version');sel.replaceChildren();const opt=document.createElement('option');opt.value='';opt.textContent='Somente original';sel.append(opt);
+  for(const v of versions){const o=document.createElement('option');o.value=v.url;o.textContent=new Date(v.quando*1000).toLocaleString()+' · '+v.perfil+' · '+v.modo+' · '+fmt(v.depois?.lufs,'LUFS');sel.append(o);}
+  if(item.result&&!versions.some(v=>v.url===item.result)){const o=document.createElement('option');o.value=item.result;o.textContent='Última versão desta sessão';sel.append(o);}
+  sel.value=item.result||'';
+  async function refresh(){
+    const rev=++inspectEpoch;const result=sel.value;const v=versions.find(x=>x.url===result);
+    comparison={a:item.url,b:result,la:v?.antes?.lufs??item.before?.lufs,lb:v?.depois?.lufs??item.after?.lufs,side:'a'};
+    a.pause();a.src=item.url;a.volume=1;q('side-b').disabled=!result;q('equal').disabled=!result;applyGain();q('chart').replaceChildren();q('detail-status').textContent='Medindo curva real…';
+    try{const data=await window.__ORFEU.API.post('/api/qualidade/curva',{url:item.url,resultado:result||null});if(rev!==inspectEpoch)return;chart(data,v?.alvo_lufs??Number(q('target').value));q('detail-status').textContent='LUFS momentâneo (400 ms) · ciano: A · verde: B · amarelo: alvo. Valores abaixo de -70 ficam no limite do gráfico; silêncio sem linha.';}catch(e){if(rev===inspectEpoch)q('detail-status').textContent='Curva indisponível: '+e.message;}
+  }
+  sel.onchange=refresh;if(epoch===inspectEpoch)await refresh();
+}
+function applyGain(){if(!comparison)return;const {la,lb,side}=comparison;const equal=q('equal').checked&&Number.isFinite(la)&&Number.isFinite(lb);const db=equal?Math.min(la,lb)-(side==='a'?la:lb):0;q('player').volume=Math.pow(10,db/20);q('gain-note').textContent=equal?'Atenuação '+db.toFixed(1)+' dB (sem amplificação)':'Volume original da versão; equalização requer LUFS medido em A e B.';}
+function switchSide(side){if(!comparison||!comparison[side])return;const a=q('player'),t=a.currentTime||0,play=!a.paused,rev=++switchEpoch;const source=comparison[side];comparison.side=side;a.pause();a.src=source;applyGain();a.addEventListener('loadedmetadata',()=>{if(rev!==switchEpoch||a.getAttribute('src')!==source)return;a.currentTime=Math.min(t,Math.max(0,a.duration-.01));if(play)a.play().catch(()=>{});},{once:true});}
+let switchEpoch=0;
 function render(){return `<div class="screen-head"><h1>Qualidade sonora</h1><span class="subtitle">Masterização, acabamento analógico e equilíbrio de volume · local</span></div>
 <style>#scr-qualidade .qs-grid{display:grid;grid-template-columns:minmax(250px,310px) minmax(0,1fr);gap:14px}#scr-qualidade .qs-table{width:100%;border-collapse:collapse;font-size:12px}#scr-qualidade .qs-table th,#scr-qualidade .qs-table td{text-align:left;padding:9px 6px;border-bottom:1px solid var(--line);vertical-align:top}#scr-qualidade .qs-table th{color:var(--cyan)}#scr-qualidade .qs-ctrl{display:flex;flex-direction:column;gap:5px}#scr-qualidade .qs-ctrl .field{width:100%}#scr-qualidade progress{width:100%;accent-color:var(--cyan)}@media(max-width:1050px){#scr-qualidade .qs-grid{grid-template-columns:1fr}}</style>
 <div class="qs-grid"><div class="panel"><div class="panel-t">1 · Régua e perfil</div><div class="stack" style="padding:14px">
@@ -62,8 +104,8 @@ function render(){return `<div class="screen-head"><h1>Qualidade sonora</h1><spa
 <label class="qs-ctrl">Teto de pico verdadeiro (dBTP)<input class="field" id="qs-peak" type="number" required min="-6" max="-1" step="0.5" value="-1.5"></label>
 <label class="qs-ctrl">Saída<select class="field" id="qs-format"><option value="wav">WAV 24 bits · sem perdas</option><option value="flac">FLAC 24 bits · sem perdas</option><option value="mp3">MP3 · comprimido</option></select></label>
 <div class="lbl">Vinil é uma simulação de timbre, não uma recuperação de frequências perdidas. O limite de pico pode impedir o alvo de volume.</div>
-<button class="btn" id="qs-measure">Medir selecionadas</button><button class="btn pri" id="qs-run">▶ Converter selecionadas</button><button class="btn" id="qs-stop" disabled>Parar após a faixa atual</button></div></div>
-<div class="panel" style="min-width:0"><div class="panel-t">2 · Acervo e resultados medidos</div><div class="stack" style="padding:14px"><div class="row" style="flex-wrap:wrap;gap:6px"><button class="btn" id="qs-import">＋ Importar originais</button><input type="file" id="qs-file" multiple accept="audio/*,.flac,.aiff,.aif,.wma,.opus" hidden><button class="btn" id="qs-reload">Atualizar Biblioteca</button><button class="btn" id="qs-all">Selecionar visíveis</button><button class="btn" id="qs-none">Desmarcar tudo</button><button class="btn" id="qs-clear">Limpar lista</button></div><input class="field" id="qs-search" placeholder="Buscar na lista" aria-label="Buscar na lista"><div class="lbl" id="qs-count"></div><progress id="qs-progress" value="0" max="1"></progress><div id="qs-status" class="lbl" role="status" aria-live="polite">Aguardando arquivos.</div><pre id="qs-imports" style="white-space:pre-wrap;color:var(--red)"></pre><div style="overflow:auto"><table class="qs-table"><thead><tr><th>✓</th><th>Áudio</th><th>Antes</th><th>Depois</th><th>Pico</th><th>Estado</th><th>Escutar / baixar</th></tr></thead><tbody id="qs-rows"></tbody></table></div><div class="lbl">A = original · B = versão tratada. Resultados são novos arquivos na Biblioteca. Sem medição, a régua mostra “—”.</div></div></div></div>`;}
-function init(){q('import').onclick=()=>q('file').click();q('file').onchange=()=>{const files=[...q('file').files];q('file').value='';importFiles(files);};q('reload').onclick=()=>reload().catch(e=>q('status').textContent=e.message);q('search').oninput=draw;q('all').onclick=()=>{for(const x of visible())state.selected.add(x.url);draw();};q('none').onclick=()=>{state.selected.clear();draw();};q('clear').onclick=()=>{state.items.clear();state.selected.clear();draw();};q('measure').onclick=()=>run(true);q('run').onclick=()=>run(false);q('stop').onclick=()=>{state.stop=true;q('status').textContent='Parada solicitada; aguardando a faixa atual.';};draw();reload().catch(e=>q('status').textContent='Biblioteca: '+e.message);}
-window.ORFEUQualidade={icon:'◉',nome:'Qualidade sonora',render,init,adicionar:add};
+<button class="btn" id="qs-measure">Medir selecionadas</button><button class="btn pri" id="qs-run">▶ Converter selecionadas</button><button class="btn" id="qs-stop" disabled>Parar após a faixa atual</button><button class="btn" id="qs-resume" disabled>Retomar pendências / falhas</button></div></div>
+<div class="panel" style="min-width:0"><div class="panel-t">2 · Acervo e resultados medidos</div><div class="stack" style="padding:14px"><div class="row" style="flex-wrap:wrap;gap:6px"><button class="btn" id="qs-import">＋ Importar originais</button><input type="file" id="qs-file" multiple accept="audio/*,.flac,.aiff,.aif,.wma,.opus" hidden><button class="btn" id="qs-reload">Atualizar Biblioteca</button><button class="btn" id="qs-all">Selecionar visíveis</button><button class="btn" id="qs-none">Desmarcar tudo</button><button class="btn" id="qs-clear">Limpar lista</button></div><input class="field" id="qs-search" placeholder="Buscar na lista" aria-label="Buscar na lista"><div class="lbl" id="qs-count"></div><progress id="qs-progress" value="0" max="1"></progress><div id="qs-status" class="lbl" role="status" aria-live="polite">Aguardando arquivos.</div><pre id="qs-imports" style="white-space:pre-wrap;color:var(--red)"></pre><div style="overflow:auto"><table class="qs-table"><thead><tr><th>✓</th><th>Áudio</th><th>Antes</th><th>Depois</th><th>Pico</th><th>Estado</th><th>Escutar / baixar</th></tr></thead><tbody id="qs-rows"></tbody></table></div><div class="lbl">A = original · B = versão tratada. Resultados são novos arquivos na Biblioteca. Sem medição, a régua mostra “—”.</div></div></div></div><div class="panel" id="qs-detail" hidden style="margin-top:14px"><div class="panel-t">3 · Diagnóstico e histórico <span id="qs-detail-name"></span></div><div class="stack" style="padding:14px"><label>Versão <select class="field" id="qs-version"></select></label><div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn" id="qs-side-a">Original A</button><button class="btn" id="qs-side-b">Tratada B</button><label><input type="checkbox" id="qs-equal" checked> Igualar loudness na escuta</label></div><audio controls preload="metadata" id="qs-player" style="width:100%"></audio><div class="lbl" id="qs-gain-note"></div><svg id="qs-chart" viewBox="0 0 800 240" role="img" aria-label="Curva medida de loudness antes e depois" style="width:100%;max-height:300px"></svg><div class="lbl" id="qs-detail-status" role="status"></div></div></div>`;}
+function init(){applyPrefs(load(prefKey));for(const k of fields)q(k).addEventListener('change',()=>store(prefKey,prefs()));state.resume=load(batchKey);q('resume').disabled=!state.resume?.pending?.length;q('resume').onclick=()=>{applyPrefs(state.resume.prefs);run(false,true);};q('side-a').onclick=()=>switchSide('a');q('side-b').onclick=()=>switchSide('b');q('equal').onchange=applyGain;q('import').onclick=()=>q('file').click();q('file').onchange=()=>{const files=[...q('file').files];q('file').value='';importFiles(files);};q('reload').onclick=()=>reload().catch(e=>q('status').textContent=e.message);q('search').oninput=draw;q('all').onclick=()=>{for(const x of visible())state.selected.add(x.url);draw();};q('none').onclick=()=>{state.selected.clear();draw();};q('clear').onclick=()=>{state.items.clear();state.selected.clear();draw();};q('measure').onclick=()=>run(true);q('run').onclick=()=>run(false);q('stop').onclick=()=>{state.stop=true;q('status').textContent='Parada solicitada; aguardando a faixa atual.';};draw();reload().catch(e=>q('status').textContent='Biblioteca: '+e.message);}
+window.ORFEUQualidade={icon:'◉',nome:'Qualidade sonora',render,init,adicionar:add,stopAudio:()=>q('player')?.pause()};
 })();
