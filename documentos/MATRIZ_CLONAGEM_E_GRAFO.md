@@ -34,3 +34,6 @@ A matriz local oferece uma auditoria profunda explícita em CPU via Demucs htdem
 
 ## Trajetória melódica comparativa
 Auditoria profunda grava medianas de altura vocal (MIDI fracionário) e erro mediano em cents em janelas fixas de 0,5 s. O HTML portátil desenha curvas SVG calculadas a partir das medições, sem preencher lacunas sem voz, destaca intervalos acima de 50 cents e permite ouvir os cinco maiores desvios diretamente no player da candidata. Não é um gráfico ilustrativo nem uma certificação de afinação. Testes verificam semitons, lacunas, seleção temporal e persistência no documento. Resultados de auditorias antigas permanecem legíveis; reavaliar para gerar a trajetória.
+
+## Faixas de auditoria disponíveis na matriz
+A auditoria profunda armazena as seis faixas efetivamente retornadas pelo separador, em WAV mono 16 kHz, com ganho comum para evitar clipping sem alterar proporções de nível. Cada faixa possui hash e duração; o HTML inclui reprodução e download, e o ZIP portátil incorpora os WAVs. Identificadores derivados do hash do áudio de origem evitam confundir versões. Áudio original e candidatas não são modificados. Reprodução exclusiva evita sobreposição entre players. Testes usam separador injetado e conferem arquivos, hashes e ZIP; não constituem validação do Demucs em músicas reais.

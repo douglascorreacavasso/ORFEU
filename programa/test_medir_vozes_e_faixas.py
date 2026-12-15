@@ -60,4 +60,16 @@ class DeepAuditTest(unittest.TestCase):
             self.assertIn("Melodia vocal", (root/"index.html").read_text())
             self.assertIn("Trajetória de notas vocais", (root/"index.html").read_text())
             self.assertTrue(item["medidas_separadas"]["linha_melodica"])
+            self.assertEqual(len(item["faixas_auditoria"]),6)
+            for stem in item["faixas_auditoria"]:
+                path=folder/stem["arquivo"]
+                self.assertEqual(digest(path),stem["sha256"])
+                with wave.open(str(path),"rb") as wavfile:
+                    self.assertEqual(wavfile.getnframes(),SR)
+                    self.assertEqual(wavfile.getframerate(),SR)
+            self.assertIn("Ouvir faixas separadas", (root/"index.html").read_text())
+            from provas_clonagem import archive
+            import zipfile
+            with zipfile.ZipFile(archive(root)) as z:
+                self.assertIn("musicas/"+key+"/"+item["faixas_auditoria"][0]["arquivo"],z.namelist())
 if __name__=="__main__":unittest.main()

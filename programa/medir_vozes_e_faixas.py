@@ -100,6 +100,43 @@ def compare_stems(a,b):
         "acompanhamento":compare(a["backing"],b["backing"]) if a["backing"] and b["backing"] else None,
         "instrumentacao":"grupos estimados pelo separador; não comprova troca de todos os instrumentos"}
 
+def archive_stems(folder,source_hash,faixas,sr):
+    """Store actual separated mono stems, atomically, in the portable row folder.
+    Float audio is encoded as WAV PCM16 without individual normalization.
+    A common gain avoids clipping while retaining relative levels.
+    """
+    import hashlib
+    import os
+    import tempfile
+    import wave
+    from pathlib import Path
+    folder=Path(folder)
+    names=("vocals",*GROUPS)
+    if len(source_hash)!=64 or any(c not in "0123456789abcdef" for c in source_hash):
+        raise ValueError("Hash de origem inválido.")
+    if not all(k in faixas for k in names):raise ValueError("Separação incompleta.")
+    tracks={k:mono16(faixas[k],sr) for k in names}
+    n=min(map(len,tracks.values()))
+    if n<1 or n>121*SR:raise ValueError("Duração de faixa inválida.")
+    peak=max(float(np.max(np.abs(v[:n]))) for v in tracks.values())
+    gain=min(1.,.999/max(peak,1e-12))
+    result=[]
+    for k in names:
+        name="faixa_"+source_hash+"_"+k+".wav"
+        path=folder/name
+        fd,tmp=tempfile.mkstemp(prefix=".stem_",suffix=".tmp",dir=folder)
+        os.close(fd)
+        try:
+            data=np.rint(np.clip(tracks[k][:n]*gain,-1.,1.)*32767).astype("<i2")
+            with wave.open(tmp,"wb") as out:
+                out.setnchannels(1);out.setsampwidth(2);out.setframerate(SR);out.writeframes(data.tobytes())
+            os.replace(tmp,path)
+        finally:
+            if os.path.exists(tmp):os.unlink(tmp)
+        with path.open("rb") as f:sha=hashlib.file_digest(f,"sha256").hexdigest() if hasattr(hashlib,"file_digest") else hashlib.sha256(f.read()).hexdigest()
+        result.append({"grupo":k,"arquivo":name,"sha256":sha,"duracao_s":round(n/SR,3),"ganho_comum":round(gain,7)})
+    return result
+
 def demucs_cpu(path):
     from analise_musica import _separar
     return _separar(str(path),dispositivo="cpu")
