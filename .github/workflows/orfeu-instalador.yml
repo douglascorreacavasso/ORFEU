@@ -1,0 +1,61 @@
+name: ORFEU - instalação limpa e pacote
+on:
+  push:
+    paths:
+      - 'programa/**'
+      - 'INSTALAR_ORFEU.*'
+      - 'INICIAR_ORFEU.*'
+      - '.github/workflows/orfeu-instalador.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  clean:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Instalar núcleo Windows
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: call INSTALAR_ORFEU.bat --base --no-launch --no-shortcut
+      - name: Instalar núcleo Linux/macOS
+        if: runner.os != 'Windows'
+        shell: bash
+        run: bash INSTALAR_ORFEU.sh
+      - name: Testar MIDI e arranjo Windows
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: cd programa && venv\Scripts\python.exe -m unittest test_midi_studio test_arranjo
+      - name: Testar MIDI e arranjo Linux/macOS
+        if: runner.os != 'Windows'
+        shell: bash
+        run: cd programa && venv/bin/python -m unittest test_midi_studio test_arranjo
+      - name: Guardar log Windows
+        if: always() && runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: setup-log-windows
+          path: programa/setup_log.txt
+  pacote:
+    needs: clean
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Gerar ZIP a partir da revisão validada
+        run: |
+          git archive --format=zip --prefix=ORFEU/ -o ORFEU-instalador.zip HEAD
+          sha256sum ORFEU-instalador.zip > ORFEU-instalador.zip.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ORFEU-instalador
+          path: |
+            ORFEU-instalador.zip
+            ORFEU-instalador.zip.sha256

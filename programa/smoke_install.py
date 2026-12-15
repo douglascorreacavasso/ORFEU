@@ -1,0 +1,30 @@
+"""Verificação de instalação sem inferência nem download de pesos."""
+import importlib
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+def main():
+    for mod in ("flask","numpy","soundfile","imageio_ffmpeg","librosa","psutil","webview","mido","arranjo","warp_musical","midi_studio"):
+        importlib.import_module(mod)
+    import imageio_ffmpeg
+    r=subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(),"-hide_banner","-filters"],capture_output=True,text=True,timeout=30,check=True)
+    for f in ("atempo","alimiter","loudnorm","ebur128","dynaudnorm"):
+        if f not in r.stdout:raise RuntimeError("FFmpeg sem filtro "+f)
+    from backend import app
+    c=app.test_client()
+    for url in ("/","/web/arranjo.js","/web/midi_studio.js","/api/treino/status","/api/arranjo/projetos","/api/biblioteca","/api/qualidade/historico"):
+        response=c.get(url)
+        if response.status_code!=200:raise RuntimeError(f"{url}: HTTP {response.status_code}")
+        response.close()
+    response=c.post("/api/midi_studio/exportar",json={"notas":[{"inicio":0,"duracao":480,"nota":60}]})
+    if response.status_code!=200 or not response.data.startswith(b"MThd"):
+        raise RuntimeError("Exportação MIDI falhou.")
+    response.close()
+    from midi_studio import sintetizar
+    y,meta=sintetizar({"notas":[{"inicio":0,"duracao":480,"nota":69}]})
+    assert len(y)==24000 and meta["taxa_hz"]==48000
+    print("ORFEU: núcleo, backend, FFmpeg, MIDI e rotas verificadas.")
+if __name__=="__main__":
+    main()

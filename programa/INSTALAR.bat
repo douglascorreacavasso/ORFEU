@@ -1,124 +1,122 @@
 @echo off
 chcp 65001 >nul
-setlocal enabledelayedexpansion
-title ORFEU - Instalador
+setlocal DisableDelayedExpansion
+title ORFEU - Instalador atualizado
 cd /d "%~dp0"
 set "LOG=%~dp0setup_log.txt"
+set "BASE=0"
+set "LAUNCH=1"
+set "SHORTCUT=1"
+set "WARN=0"
+:args
+if "%~1"=="" goto start
+if /i "%~1"=="--base" set "BASE=1"
+if /i "%~1"=="--no-launch" set "LAUNCH=0"
+if /i "%~1"=="--no-shortcut" set "SHORTCUT=0"
+shift
+goto args
+:start
 echo ORFEU setup %date% %time% > "%LOG%"
-
-echo ============================================================
-echo   ORFEU - INSTALADOR ^(automatico - nao precisa fazer nada^)
-echo   Se algo falhar, me mande o arquivo setup_log.txt
-echo ============================================================
-echo.
-
-REM ==== detecta qual e o arquivo principal do ORFEU ====
-set "APP="
-if exist "%~dp0ORFEU.py"   set "APP=%~dp0ORFEU.py"
-if exist "%~dp0desktop.py" set "APP=%~dp0desktop.py"
-if not defined APP (
-    echo [ERRO] Nao achei ORFEU.py nem desktop.py nesta pasta.
-    echo [ERRO] arquivo principal ausente >> "%LOG%"
-    pause & exit /b 1
-)
-echo   App principal: !APP!
-echo   app=!APP! >> "%LOG%"
-
-REM ==== 0) Python ====
-where python >nul 2>nul
-if errorlevel 1 (
-    echo [ERRO] Python nao encontrado. Instale em python.org marcando "Add to PATH" e rode de novo.
-    echo [ERRO] python ausente >> "%LOG%"
-    pause & exit /b 1
-)
-python --version >> "%LOG%" 2>&1
-
-REM ==== 1) uv (gerencia Python 3.12) ====
-echo [1/6] Preparando gerenciador...
-set "UV=%USERPROFILE%\.local\bin\uv.exe"
-if not exist "%UV%" where uv >nul 2>nul && set "UV=uv"
-if not exist "%USERPROFILE%\.local\bin\uv.exe" if not "%UV%"=="uv" (
-    powershell -NoProfile -ExecutionPolicy ByPass -Command "irm https://astral.sh/uv/install.ps1 | iex" >> "%LOG%" 2>&1
-    set "UV=%USERPROFILE%\.local\bin\uv.exe"
-)
-echo   OK
-
-REM ==== 2) Ambiente Python 3.12 (PyTorch nao existe p/ 3.13+) ====
-echo [2/6] Preparando ambiente Python 3.12...
-set REFAZER=0
-if not exist "venv\Scripts\python.exe" set REFAZER=1
-if exist "venv\Scripts\python.exe" (
-    venv\Scripts\python.exe -c "import sys;sys.exit(0 if sys.version_info[:2] in [(3,10),(3,11),(3,12)] else 1)" >nul 2>&1
-    if errorlevel 1 ( rmdir /s /q venv >nul 2>&1 & set REFAZER=1 )
-)
-if "!REFAZER!"=="1" (
-    echo   Baixando Python 3.12 ^(so na 1a vez, pode demorar^)...
-    if exist "%UV%" "%UV%" python install 3.12 >> "%LOG%" 2>&1
-    if exist "%UV%" "%UV%" venv --seed --python 3.12 venv >> "%LOG%" 2>&1
-    if not exist "venv\Scripts\python.exe" py -3.12 -m venv venv >> "%LOG%" 2>&1
-    if not exist "venv\Scripts\python.exe" python -m venv venv >> "%LOG%" 2>&1
-)
-if not exist "venv\Scripts\python.exe" (
-    echo [ERRO] Nao consegui criar o ambiente. Veja setup_log.txt
-    echo [ERRO] venv falhou >> "%LOG%"
-    pause & exit /b 1
+echo [0%%] Verificando arquivos do programa...
+for %%f in (desktop.py backend.py requirements-core.txt smoke_install.py arranjo.py warp_musical.py midi_studio.py web\midi_studio.js web\orfeu.ico) do if not exist "%%f" (
+  echo [ERRO] Arquivo ausente: %%f. Extraia o ZIP inteiro.
+  echo Arquivo ausente: %%f >> "%LOG%"
+  goto fail
 )
 set "PY=%~dp0venv\Scripts\python.exe"
-"%PY%" -m ensurepip --upgrade >> "%LOG%" 2>&1
-for /f "tokens=2" %%v in ('"%PY%" --version 2^>^&1') do set PYVER=%%v
-echo   OK - Python !PYVER!
-
-REM ==== 3) Base do ORFEU (com feedback pra nao parecer travado) ====
-echo [3/6] Instalando base ^(flask, audio, etc^)...
-echo   ^> atualizando pip...
-"%PY%" -m pip install --upgrade pip setuptools wheel >> "%LOG%" 2>&1
-echo   ^> instalando flask e webview...
-"%PY%" -m pip install flask pywebview >> "%LOG%" 2>&1
-echo   ^> instalando audio ^(numpy, librosa, ffmpeg^) - pode demorar...
-REM  numpy<2.3: numpy>=2.3 quebra o numba -> quebra XTTS/librosa ("Numba needs NumPy 2.4 or less")
-"%PY%" -m pip install "numpy<2.3" psutil imageio-ffmpeg soundfile scikit-learn >> "%LOG%" 2>&1
-"%PY%" -m pip install librosa >> "%LOG%" 2>&1
-echo   ^> instalando voz base ^(piper^)...
-"%PY%" -m pip install piper-tts >> "%LOG%" 2>&1
-"%PY%" -c "import flask,numpy,librosa,psutil,webview" 2>>"%LOG%"
-if errorlevel 1 (
-    echo [ERRO] A base nao instalou completa. Veja setup_log.txt
-    echo [ERRO] base incompleta >> "%LOG%"
-    pause & exit /b 1
+if exist "%PY%" (
+  "%PY%" -c "import sys;sys.exit(not ((3,10)<=sys.version_info[:2]<=(3,12)))" >> "%LOG%" 2>&1
+  if errorlevel 1 (
+    echo [ERRO] Ambiente anterior incompativel. Renomeie somente programa\venv e execute novamente.
+    goto fail
+  )
+  goto deps
 )
-echo   OK - base pronta
-
-REM ==== 4) PyTorch (clonagem de voz + stems) ====
-echo [4/6] Instalando PyTorch ^(clonagem de voz e separacao de faixas^)...
+if exist "venv" (
+  echo [ERRO] Ambiente incompleto. Renomeie somente programa\venv e execute novamente.
+  goto fail
+)
+echo [15%%] Criando ambiente Python...
+py -3.12 -c "import sys" >nul 2>nul
+if not errorlevel 1 (
+  py -3.12 -m venv venv >> "%LOG%" 2>&1
+  if not errorlevel 1 goto deps
+  goto fail
+)
+python -c "import sys;sys.exit(not ((3,10)<=sys.version_info[:2]<=(3,12)))" >nul 2>nul
+if not errorlevel 1 (
+  python -m venv venv >> "%LOG%" 2>&1
+  if not errorlevel 1 goto deps
+  goto fail
+)
+set "UV=%USERPROFILE%\.local\bin\uv.exe"
+if exist "%UV%" goto uv_ready
+where uv >nul 2>nul
+if not errorlevel 1 (
+  set "UV=uv"
+  goto uv_ready
+)
+echo Baixando gerenciador uv oficial...
+powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://astral.sh/uv/install.ps1 | iex" >> "%LOG%" 2>&1
+if errorlevel 1 goto fail
+if not exist "%UV%" (
+  echo [ERRO] uv nao encontrado. Instale Python 3.12 ou uv e tente novamente.
+  goto fail
+)
+:uv_ready
+"%UV%" python install 3.12 >> "%LOG%" 2>&1
+if errorlevel 1 goto fail
+"%UV%" venv --seed --python 3.12 venv >> "%LOG%" 2>&1
+if errorlevel 1 goto fail
+:deps
+if not exist "%PY%" goto fail
+"%PY%" -c "import sys;sys.exit(not ((3,10)<=sys.version_info[:2]<=(3,12)))" >> "%LOG%" 2>&1
+if errorlevel 1 goto fail
+echo [35%%] Instalando nucleo, MIDI e bibliotecas de audio...
+"%PY%" -m pip --version >> "%LOG%" 2>&1
+if errorlevel 1 "%PY%" -m ensurepip --upgrade >> "%LOG%" 2>&1
+"%PY%" -m pip install -r requirements-core.txt >> "%LOG%" 2>&1
+if errorlevel 1 goto fail
+if "%BASE%"=="1" goto check
+echo [50%%] Verificando PyTorch...
+"%PY%" -c "import torch,torchaudio,torchvision" >> "%LOG%" 2>&1
+if not errorlevel 1 goto engines
 where nvidia-smi >nul 2>nul
 if not errorlevel 1 (
-    echo   GPU NVIDIA detectada - versao CUDA ^(download grande, aguarde^)...
-    "%PY%" -m pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu124 >> "%LOG%" 2>&1
+  "%PY%" -m pip install torch==2.6.0 torchvision==0.21.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cu124 >> "%LOG%" 2>&1
 ) else (
-    echo   Sem GPU NVIDIA - versao CPU...
-    "%PY%" -m pip install torch torchvision torchaudio >> "%LOG%" 2>&1
+  "%PY%" -m pip install torch==2.6.0 torchvision==0.21.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu >> "%LOG%" 2>&1
 )
-"%PY%" -c "import torch;print('  OK - PyTorch',torch.__version__,'CUDA:',torch.cuda.is_available())" 2>>"%LOG%" || echo   [AVISO] PyTorch nao instalou - da pra instalar depois na aba Motores IA
-
-REM ==== 5) Motores de voz/stems (XTTS + Demucs) ====
-echo [5/6] Instalando clonagem de voz ^(XTTS^) e Demucs...
-"%PY%" -m pip install "transformers<4.50" coqui-tts demucs >> "%LOG%" 2>&1
-"%PY%" -c "import TTS" 2>>"%LOG%" && echo   OK - XTTS pronto || echo   [AVISO] XTTS depois pela aba Motores IA
-"%PY%" -c "import demucs" 2>>"%LOG%" && echo   OK - Demucs pronto || echo   [AVISO] Demucs depois pela aba Motores IA
-
-REM ==== 6) Atalho + INICIA O PROGRAMA (sem depender de associacao .py) ====
-echo [6/6] Finalizando...
-set "PYW=%~dp0venv\Scripts\pythonw.exe"
-if not exist "%PYW%" set "PYW=%PY%"
-powershell -NoProfile -Command "$s=(New-Object -COM WScript.Shell).CreateShortcut([Environment]::GetFolderPath('Desktop')+'\ORFEU Estudio.lnk');$s.TargetPath='%~dp0ORFEU.bat';$s.WorkingDirectory='%~dp0';$s.IconLocation='%~dp0web\orfeu.ico,0';$s.Save()" >> "%LOG%" 2>&1
-
-echo.
-echo ============================================================
-echo   CONCLUIDO! Abrindo o ORFEU...
-echo   ^(Atalho "ORFEU Estudio" criado na area de trabalho^)
-echo ============================================================
-REM  IMPORTANTE: chama o Python EXPLICITAMENTE no arquivo.
-REM  NUNCA usa "start ARQUIVO.py" (isso abriria no Bloco de Notas).
-start "" "%PYW%" "!APP!"
-timeout /t 3 >nul
+"%PY%" -c "import torch,torchaudio,torchvision;print('CUDA:',torch.cuda.is_available())" >> "%LOG%" 2>&1
+if errorlevel 1 set "WARN=1"
+:engines
+echo [65%%] Instalando voz, separacao e transcricao...
+"%PY%" -m pip install -r requirements-core.txt "transformers<4.50" "coqui-tts==0.26.2" demucs piper-tts faster-whisper >> "%LOG%" 2>&1
+if errorlevel 1 set "WARN=1"
+"%PY%" -c "import torch,torchaudio;from TTS.api import TTS;import demucs.separate,piper,faster_whisper" >> "%LOG%" 2>&1
+if errorlevel 1 set "WARN=1"
+:check
+echo [85%%] Verificando dependencias, FFmpeg, backend e MIDI...
+"%PY%" -m pip check >> "%LOG%" 2>&1
+if errorlevel 1 goto fail
+"%PY%" smoke_install.py >> "%LOG%" 2>&1
+if errorlevel 1 goto fail
+if "%SHORTCUT%"=="1" (
+  echo [95%%] Criando atalho...
+  set "ORFEU_DIR=%~dp0"
+  powershell -NoProfile -Command "$s=(New-Object -COM WScript.Shell).CreateShortcut((Join-Path ([Environment]::GetFolderPath('Desktop')) 'ORFEU Estudio.lnk'));$s.TargetPath=(Join-Path $env:ORFEU_DIR 'ORFEU.bat');$s.WorkingDirectory=$env:ORFEU_DIR;$s.IconLocation=(Join-Path $env:ORFEU_DIR 'web\orfeu.ico')+',0';$s.Save()" >> "%LOG%" 2>&1
+  if errorlevel 1 set "WARN=1"
+)
+echo [100%%] Nucleo validado.
+if "%BASE%"=="1" echo Modo base: motores neurais nao instalados por esta execucao.
+echo Pesos, ACE-Step e WebView2 nativo requerem verificacao no computador.
+if "%WARN%"=="1" (
+  echo [AVISO] Instalacao parcial: confira setup_log.txt e Motores IA.
+  if "%LAUNCH%"=="1" call "%~dp0ORFEU.bat"
+  exit /b 2
+)
+if "%LAUNCH%"=="1" call "%~dp0ORFEU.bat"
 exit /b 0
+:fail
+echo [ERRO] Instalacao nao validada. Consulte "%LOG%"
+exit /b 1

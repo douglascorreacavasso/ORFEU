@@ -4,7 +4,7 @@ Aplicativo local do projeto ORFEU: estudo, geração e organização de conteúd
 
 ## Como usar
 
-1. `INSTALAR_ORFEU.bat` — monta o ambiente (Python + dependências). Rodar uma vez, ou quando algo falhar.
+1. Baixe o [ZIP completo da revisão atual](https://github.com/douglascorreacavasso/ORFEU/archive/refs/heads/main.zip), extraia a pasta inteira e execute `INSTALAR_ORFEU.bat` no Windows. O instalador verifica o núcleo, tenta preparar os motores e registra erros em `programa/setup_log.txt`. `--base --no-launch --no-shortcut` instala apenas o núcleo para testes. Código de saída 0: núcleo validado e passos solicitados OK; 1: falha; 2: instalação parcial.
 2. `INICIAR_ORFEU.bat` — abre o programa.
 3. `DIAGNOSTICO_ORFEU.bat` — confere motores e ambiente quando algo não abre.
 
@@ -24,3 +24,11 @@ Ambiente virtual (`venv/`), motores binários (`motores/`, `motores_env/`), voze
 ## Identidade e paridade funcional
 
 Símbolo documentado: onda sonora de cinco barras azuis (`programa/web/orfeu.svg`), com ICO correspondente para o atalho Windows. Veja [auditoria Suno/Udio de 15/12/2026](documentos/AUDITORIA_PARIDADE_SUNO_UDIO_20261215.md). A marca do executável nativo e a barra de tarefas ainda precisam de empacotamento e homologação Windows.
+
+### Linux e macOS
+
+Execute `bash INSTALAR_ORFEU.sh` e `bash INICIAR_ORFEU.sh` com Python 3.10–3.12. Instalação do núcleo, não dos modelos neurais; dependências gráficas do sistema podem ser necessárias. O workflow de instalação limpa testa os três sistemas e gera ZIP com SHA-256 somente se os testes passarem. Não é instalador offline nem EXE assinado. Pesos e ACE-Step dependem do ambiente; não se apagam dados pessoais ou venv antigo automaticamente.
+
+### Estúdio MIDI
+
+Piano roll, edição de notas, quantização, importação/exportação SMF com tempo e compasso constantes, síntese de três osciladores, WAV para o Arranjador. MIDI ao vivo, CC, mapas variáveis e instrumentos GM ainda pendentes.
