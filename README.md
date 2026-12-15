@@ -20,3 +20,7 @@ Na pasta de trabalho (`E:\PROJETOS\ORFEU`) a estrutura é a mesma: os três `.ba
 ## O que NÃO está aqui
 
 Ambiente virtual (`venv/`), motores binários (`motores/`, `motores_env/`), vozes clonadas, dados de aprendizado, arquivos gerados e mídia. São reconstruídos pelo `INSTALAR_ORFEU.bat` a partir do ambiente local.
+
+## Identidade e paridade funcional
+
+Símbolo documentado: onda sonora de cinco barras azuis (`programa/web/orfeu.svg`), com ICO correspondente para o atalho Windows. Veja [auditoria Suno/Udio de 15/12/2026](documentos/AUDITORIA_PARIDADE_SUNO_UDIO_20261215.md). A marca do executável nativo e a barra de tarefas ainda precisam de empacotamento e homologação Windows.

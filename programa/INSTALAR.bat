@@ -110,7 +110,7 @@ REM ==== 6) Atalho + INICIA O PROGRAMA (sem depender de associacao .py) ====
 echo [6/6] Finalizando...
 set "PYW=%~dp0venv\Scripts\pythonw.exe"
 if not exist "%PYW%" set "PYW=%PY%"
-powershell -NoProfile -Command "$s=(New-Object -COM WScript.Shell).CreateShortcut([Environment]::GetFolderPath('Desktop')+'\ORFEU Estudio.lnk');$s.TargetPath='%~dp0ORFEU.bat';$s.WorkingDirectory='%~dp0';$s.IconLocation='%SystemRoot%\System32\shell32.dll,165';$s.Save()" >> "%LOG%" 2>&1
+powershell -NoProfile -Command "$s=(New-Object -COM WScript.Shell).CreateShortcut([Environment]::GetFolderPath('Desktop')+'\ORFEU Estudio.lnk');$s.TargetPath='%~dp0ORFEU.bat';$s.WorkingDirectory='%~dp0';$s.IconLocation='%~dp0web\orfeu.ico,0';$s.Save()" >> "%LOG%" 2>&1
 
 echo.
 echo ============================================================
