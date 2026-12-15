@@ -48,8 +48,6 @@ def main():
                 page.locator("#ar-auto-time").fill("0")
                 page.locator("#ar-auto-value").fill("-12")
                 page.locator("#ar-auto-add").click()
-                page.locator("#ar-auto-svg").locator("circle").first.press("Enter")
-                page.locator("#ar-auto-track").dispatch_event("change")
                 page.locator("#ar-auto-time").fill("2")
                 page.locator("#ar-auto-value").fill("0")
                 page.locator("#ar-auto-add").click()
