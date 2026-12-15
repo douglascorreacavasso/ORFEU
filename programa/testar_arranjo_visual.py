@@ -44,6 +44,20 @@ def main():
                 assert page.locator(".ar-clip").count()==1
                 page.locator("#ar-redo").click()
                 assert page.locator(".ar-clip").count()==2
+                page.locator("#ar-auto-box summary").click()
+                page.locator("#ar-auto-time").fill("0")
+                page.locator("#ar-auto-value").fill("-12")
+                page.locator("#ar-auto-add").click()
+                page.locator("#ar-auto-svg").locator("circle").first.press("Enter")
+                page.locator("#ar-auto-track").dispatch_event("change")
+                page.locator("#ar-auto-time").fill("2")
+                page.locator("#ar-auto-value").fill("0")
+                page.locator("#ar-auto-add").click()
+                assert page.locator("#ar-auto-svg circle").count()==2
+                page.locator("#ar-undo").click()
+                assert page.locator("#ar-auto-svg circle").count()==1
+                page.locator("#ar-redo").click()
+                assert page.locator("#ar-auto-svg circle").count()==2
                 page.locator("#ar-title").fill("Teste sintético");page.locator("#ar-title").dispatch_event("change")
                 page.locator("#ar-save").click()
                 page.wait_for_function("document.querySelector('#ar-status').textContent.includes('salvo em disco')")
@@ -51,6 +65,8 @@ def main():
                 page.wait_for_function("document.querySelector('#ar-projects').options.length>1")
                 page.locator("#ar-projects").select_option(index=1);page.locator("#ar-open").click()
                 page.wait_for_function("document.querySelectorAll('.ar-clip').length===2")
+                assert page.locator("#ar-auto-svg circle").count()==2
+                page.locator("#ar-auto-box summary").click()
                 page.locator("#ar-render").click()
                 page.wait_for_function("document.querySelector('#ar-status').textContent.includes('Render pronto')")
                 assert page.locator("#ar-download").get_attribute("href").endswith(".wav")

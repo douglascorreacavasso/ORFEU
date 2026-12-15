@@ -65,6 +65,44 @@ class TestArranjo(unittest.TestCase):
         with self.assertRaises(ValueError):renderizar(self.ff,self.out,self.p,self.out/"mix.wav")
         self.assertFalse((self.out/"mix.wav").exists())
 
+    def test_automacao_render_tempo_absoluto(self):
+        self.p["clips"]=[self.p["clips"][0]]
+        self.p["clips"][0].update(inicio_ms=250,duracao_ms=500,ganho_db=-6)
+        self.p["pistas"][0].update(ganho_db=12,balanco=1,automacao={
+            "ganho_db":[{"ms":0,"valor":-12},{"ms":500,"valor":0},{"ms":1000,"valor":12}],
+            "balanco":[{"ms":250,"valor":-1},{"ms":750,"valor":1}]})
+        renderizar(self.ff,self.out,self.p,self.out/"auto.wav")
+        y,_=sf.read(self.out/"auto.wav")
+        self.assertTrue(np.all(y[:12000]==0))
+        for frame in (12000,18000,24000,35999):
+            t=frame/48;db=-12+24*t/1000;pan=-1+2*(t-250)/500
+            amp=.2*10**((db-6)/20)
+            np.testing.assert_allclose(y[frame],[amp*min(1,1-pan),amp*min(1,1+pan)],atol=2e-7)
+
+    def test_automacao_persistencia_e_validacao(self):
+        points=[{"ms":10,"valor":-3},{"ms":1500,"valor":-1}]
+        self.p["pistas"][0]["automacao"]={"ganho_db":points}
+        a=Projetos(self.out).salvar(self.p)
+        b=Projetos(self.out).abrir(a["id"])
+        self.assertEqual(b["projeto"]["pistas"][0]["automacao"]["ganho_db"],points)
+        for bad in ({"balanco":[{"ms":0,"valor":2}]},{"ganho_db":[{"ms":5,"valor":1},{"ms":5,"valor":0}]},
+                    {"ganho_db":[{"ms":-1,"valor":0}]},{"frequencia":[]},{"ganho_db":[{"ms":1,"valor":float("nan")}]},
+                    {"ganho_db":[{"ms":i,"valor":0} for i in range(257)]}):
+            self.p["pistas"][0]["automacao"]=bad
+            with self.assertRaises(ValueError):validar(self.out,self.p)
+
+    def test_automacao_constante_e_fader_legado(self):
+        self.p["pistas"][0]["automacao"]={"ganho_db":[{"ms":150,"valor":-6}]}
+        self.p["clips"]=[self.p["clips"][0]]
+        renderizar(self.ff,self.out,self.p,self.out/"constant.wav")
+        y,_=sf.read(self.out/"constant.wav")
+        np.testing.assert_allclose(y,.2*10**(-6/20),atol=2e-7)
+        self.p["pistas"][0]["automacao"]={}
+        self.p["pistas"][0]["ganho_db"]=-6
+        renderizar(self.ff,self.out,self.p,self.out/"legacy.wav")
+        z,_=sf.read(self.out/"legacy.wav")
+        np.testing.assert_allclose(z,y,atol=2e-7)
+
     def test_api(self):
         from flask import Flask
         app=Flask(__name__);saved=[]

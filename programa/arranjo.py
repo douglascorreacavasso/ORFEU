@@ -20,6 +20,8 @@ MAX_SOURCE_MS = 1800000
 MAX_TRACKS = 16
 MAX_CLIPS = 48
 MAX_HISTORY = 20
+MAX_POINTS = 256
+AUTO_PARAMS = {"ganho_db": (-60,12), "balanco": (-1,1)}
 LOCK = threading.RLock()
 RENDER_LOCK = threading.Lock()
 ID = re.compile(r"[a-zA-Z0-9_-]{1,64}")
@@ -58,6 +60,46 @@ def flag(v):
     if type(v) is not bool:
         raise ValueError("Estado de faixa inválido.")
     return v
+
+
+def validar_automacao(raw):
+    """Curvas absolutas na régua do projeto; legado sem curvas é equivalente a []."""
+    if not isinstance(raw,dict) or any(k not in AUTO_PARAMS for k in raw):
+        raise ValueError("Parâmetro de automação inválido.")
+    result={}
+    for key,(lo,hi) in AUTO_PARAMS.items():
+        points=raw.get(key,[])
+        if not isinstance(points,list) or len(points)>MAX_POINTS:
+            raise ValueError("Limite de 256 pontos por curva.")
+        last=-1;curve=[]
+        for pt in points:
+            if not isinstance(pt,dict):raise ValueError("Ponto inválido.")
+            t=integer(pt.get("ms"),0,MAX_MS)
+            v=numero(pt.get("valor"),lo,hi)
+            if t<=last:raise ValueError("Tempos da curva devem ser crescentes e únicos.")
+            curve.append({"ms":t,"valor":v});last=t
+        if curve:result[key]=curve
+    return result
+
+
+def aplicar_fader(x,track,clip_gain,start_frame):
+    """Interpolação linear em dB e balanço, calculada em blocos no tempo absoluto."""
+    curves=track.get("automacao",{})
+    if not curves:
+        x*=10**((clip_gain+track["ganho_db"])/20)
+        x[:,0]*=min(1,1-track["balanco"]);x[:,1]*=min(1,1+track["balanco"])
+        return
+    keys={k:(np.asarray([pt["ms"]*48 for pt in pts],dtype=np.int64),
+             np.asarray([pt["valor"] for pt in pts],dtype=np.float64)) for k,pts in curves.items()}
+    for i in range(0,len(x),65536):
+        block=x[i:i+65536]
+        samples=np.arange(start_frame+i,start_frame+i+len(block),dtype=np.int64)
+        def value(k):
+            return np.interp(samples,*keys[k]) if k in keys else track[k]
+        g=10**((clip_gain+value("ganho_db"))/20)
+        pan=value("balanco")
+        block[:,0]*=g*np.minimum(1,1-pan)
+        block[:,1]*=g*np.minimum(1,1+pan)
 
 
 def source_path(out,url):
@@ -106,7 +148,8 @@ def validar(out,projeto):
         if tid in ids:raise ValueError("Pista duplicada.")
         ids.add(tid)
         ts.append({"id":tid,"nome":texto(t.get("nome","Pista")) or "Pista","ganho_db":numero(t.get("ganho_db",0),-60,12),
-                   "balanco":numero(t.get("balanco",0),-1,1),"mudo":flag(t.get("mudo",False)),"solo":flag(t.get("solo",False))})
+                   "balanco":numero(t.get("balanco",0),-1,1),"mudo":flag(t.get("mudo",False)),"solo":flag(t.get("solo",False)),
+                   "automacao":validar_automacao(t.get("automacao",{}))})
     for c in clips:
         if not isinstance(c,dict):raise ValueError("Clip inválido.")
         cid=ident(c.get("id"));tid=ident(c.get("pista"))
@@ -218,9 +261,9 @@ def renderizar(ff,out,projeto,destino):
             fi=c["fade_in_ms"]*48;fo=c["fade_out_ms"]*48
             if fi:x[:fi]*=np.linspace(0,1,fi,dtype=np.float32)[:,None]
             if fo:x[-fo:]*=np.linspace(1,0,fo,dtype=np.float32)[:,None]
-            x*=10**((c["ganho_db"]+t["ganho_db"])/20)
-            x[:,0]*=min(1,1-t["balanco"]);x[:,1]*=min(1,1+t["balanco"])
-            start=c["inicio_ms"]*48;mix[start:start+n]+=x
+            start=c["inicio_ms"]*48
+            aplicar_fader(x,t,c["ganho_db"],start)
+            mix[start:start+n]+=x
         for url,info in sources.items():
             if stamp(source_path(out,url))!=info["identidade"]:raise RuntimeError("Fonte alterada durante render.")
         if not np.isfinite(mix).all():raise RuntimeError("Mix contém amostras não finitas.")
