@@ -345,13 +345,14 @@ def normalizar(entrada, destino=None, log=print):
 
 
 # ------------------------------------------------ ACABAMENTOS (masterizacao pro)
+from masterizacao import exportar, VINIL_HIFI, VINIL_VINTAGE
+
 ACABAMENTOS = {
     "Masterizar (alto e limpo)":
         "highpass=f=25,acompressor=threshold=-16dB:ratio=3:attack=5:release=120,"
         "loudnorm=I=-11:TP=-1.0:LRA=11,alimiter=limit=0.95",
-    "Vinil / analogico (quente)":
-        "highpass=f=45,lowpass=f=12000,vibrato=f=3:d=0.02,"
-        "acompressor=threshold=-18dB:ratio=2.5,bass=g=2,volume=1.05",
+    "Vinil / analogico (quente)": VINIL_HIFI,
+    "Vinil / vintage (colorido)": VINIL_VINTAGE,
     "Natural / caloroso":
         "equalizer=f=300:t=q:w=1:g=2,equalizer=f=4000:t=q:w=2:g=-2,loudnorm=I=-14:TP=-1.5",
     "Digital / brilhante":
@@ -369,11 +370,7 @@ def masterizar(src, destino, tipo, log=print):
     filtro = ACABAMENTOS.get(tipo)
     if not filtro:
         raise RuntimeError("Acabamento desconhecido.")
-    cmd = [ff, "-y", "-i", src, "-af", filtro, "-codec:a", "libmp3lame", "-q:a", "0", destino]
-    r = subprocess.run(cmd, capture_output=True, text=True)
-    if r.returncode != 0:
-        log("Erro na masterizacao: " + (r.stderr[-250:] if r.stderr else "?"))
-    return destino
+    return exportar(ff, src, destino, filtro)
 
 
 # ------------------------------------------------ LINHA DE INTENSIDADE (entonacao)

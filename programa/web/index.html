@@ -1504,7 +1504,13 @@ function menuMusica(o){
      <button class="btn" data-acao="lab">✂ Trocar só um trecho / 🎨 Recriar em outro estilo (Laboratório)</button>
      <button class="btn" data-acao="estudio">🎚 Abrir no Estúdio (faixas, volume, mudo, solo)</button>
      <button class="btn" data-acao="faixas">🎚 Separar as faixas (voz, bateria, baixo, guitarra, piano, outros)</button>
+     <div class="lbl">Acabamento e exportação</div>
+     <label class="lbl">Formato <select class="field" id="master-formato"><option value="wav">WAV 24 bits (sem perdas)</option><option value="flac">FLAC 24 bits (sem perdas)</option><option value="mp3">MP3</option></select></label>
      <button class="btn" data-acao="master">✨ Masterizar (alto e limpo)</button>
+     <button class="btn" data-acao="vinil_hifi">◉ Vinil Hi-Fi (quente, sem oscilação de tom)</button>
+     <button class="btn" data-acao="vinil_vintage">◉ Vinil vintage (coloração e oscilação)</button>
+     <div class="lbl">Simulação sonora analógica; não recupera informação perdida no arquivo original.</div>
+     <div class="row hidden" id="master-ab"><button class="btn" id="master-original">▶ Original</button><button class="btn" id="master-versao">▶ Versão tratada</button><a class="btn" id="master-baixar" download>⬇ Baixar versão</a></div>
      <button class="btn" data-acao="video">🎬 Vídeo com a capa</button>
      <button class="btn" data-acao="videoletra" ${o.letra?'':'disabled title="sem letra guardada"'}>🎤 Vídeo com a letra cantada</button>
      <div class="lbl" style="margin-top:8px">Editar (como o menu Edit do Suno, sem gastar crédito)</div>
@@ -1549,7 +1555,20 @@ function menuMusica(o){
     b.disabled=true; res.textContent='⏳ trabalhando...';
     try{
       if(a==='faixas'){ const r=await API.post('/api/extrair_url',{url:o.url}); res.innerHTML=(r.faixas||[]).map(f=>`<div class="ins"><div class="play" data-play="${f.url}" data-nm="${f.nome}">▶</div><span class="nm">${f.nome}</span></div>`).join(''); initPlayButtons(res); }
-      if(a==='master'){ const r=await API.post('/api/melhorar',{url:o.url,tipo:'Masterizar (alto e limpo)'}); tocar(r.url,'Masterizada'); res.textContent='Pronta e tocando (está na Biblioteca).'; }
+      if(['master','vinil_hifi','vinil_vintage'].includes(a)){
+        const tipo={master:'Masterizar (alto e limpo)',vinil_hifi:'Vinil / analogico (quente)',vinil_vintage:'Vinil / vintage (colorido)'}[a];
+        const formato=$('#master-formato').value;
+        const r=await API.post('/api/melhorar',{url:o.url,tipo,formato});
+        if(r.erro||!r.url) throw new Error(r.erro||'Sem arquivo de saída');
+        if(res.isConnected){
+          $('#master-original').onclick=()=>tocar(o.url,'Original');
+          $('#master-versao').onclick=()=>tocar(r.url,tipo);
+          $('#master-baixar').href=r.url;
+          $('#master-ab').classList.remove('hidden');
+          res.textContent='Versão '+formato.toUpperCase()+' pronta. Compare com o original ou baixe.';
+        }
+        tocar(r.url,tipo);
+      }
       if(a==='videoletra'){ const r=await API.post('/api/video_letra',{url:o.url,letra:o.letra,capa:o.capa,formato:'16:9'}); res.textContent=r.job?'Vídeo com letra na fila; quando terminar, toca sozinho.':(r.erro||'ok'); if(r.job) seguirJob(r.job,'Vídeo com letra'); }
       if(a==='video'){ const r=await API.post('/api/video',{url:o.url,estilo:'imagem_onda',formato:'1:1',cor:'ciano',texto:o.titulo||'',imagem:(o.capa||'')}); res.textContent=r.job?'Vídeo na fila (acompanhe no Orquestrador).':(r.erro||'ok'); }
     }catch(e){ res.textContent='Não deu: '+e.message; }

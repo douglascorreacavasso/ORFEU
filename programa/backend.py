@@ -2130,15 +2130,21 @@ def melhorar():
     tipo = d.get("tipo", "")
     if not os.path.exists(src):
         return jsonify({"erro": "Som nao encontrado."}), 400
-    if tipo not in MV.ACABAMENTOS:
+    if not isinstance(tipo, str) or tipo not in MV.ACABAMENTOS:
         return jsonify({"erro": "Acabamento invalido."}), 400
-    nome = "master_{}.mp3".format(_carimbo())
+    formato = d.get("formato", "mp3")
+    if formato not in ("wav", "flac", "mp3"):
+        return jsonify({"erro": "Formato invalido: WAV, FLAC ou MP3."}), 400
+    nome = "master_{}.{}".format(_carimbo(), formato)
     destino = os.path.join(OUT_DIR, nome)
-    MV.masterizar(src, destino, tipo, log=print)
+    try:
+        MV.masterizar(src, destino, tipo, log=print)
+    except (ValueError, RuntimeError, OSError, subprocess.TimeoutExpired) as exc:
+        return jsonify({"erro": str(exc)}), 422
     BIB.add_som("Masterizado: " + tipo.split()[0], "/gerados/" + nome,
                 tags=["masterizado", tipo.split()[0].lower()], tipo="master")
-    ep = GEP.registrar("acabamento", os.path.basename(src), {"tipo": tipo}, destino, log=log)
-    return jsonify({"url": "/gerados/" + nome, "ep": ep})
+    ep = GEP.registrar("acabamento", os.path.basename(src), {"tipo": tipo, "formato": formato}, destino, log=log)
+    return jsonify({"url": "/gerados/" + nome, "ep": ep, "formato": formato})
 
 
 # ----------------------------------------------------------------- presets/pronuncia
