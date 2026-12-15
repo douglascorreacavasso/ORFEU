@@ -705,7 +705,8 @@ SCREENS.mixer={ icon:'🎚', nome:'Estúdio',
         <select class="field" id="st-taxa" aria-label="Taxa de amostragem"><option value="48000">48 kHz</option><option value="44100">44,1 kHz</option></select>
         <button class="btn pri sm" id="st-export" disabled>💾 Exportar mix</button></span></div>
       <div style="padding:13px"><div class="lbl">Balanço estéreo linear na prévia e exportação; limiter de proteção aplicado no arquivo final.</div><input type="range" id="st-pos" min="0" max="1000" value="0" style="width:100%" disabled>
-        <div id="st-faixas" class="stack" style="margin-top:10px"><div class="lbl">As faixas aparecem aqui depois de separar.</div></div></div></div>
+        <div id="st-faixas" class="stack" style="margin-top:10px"><div class="lbl">As faixas aparecem aqui depois de separar.</div></div>
+        <div class="panel" style="padding:12px;margin-top:12px"><div class="row" style="gap:8px;flex-wrap:wrap"><b>Exportar todas as pistas para outra DAW</b><select id="st-stem-format" class="field" aria-label="Formato das pistas"><option value="wav32">WAV float 32 bits</option><option value="wav">WAV 24 bits</option><option value="flac">FLAC 24 bits</option></select><button class="btn" id="st-stem-export" disabled>📦 Gerar pacote ZIP</button><a class="btn pri" id="st-stem-link" hidden>⬇ Baixar pacote</a></div><div class="lbl" id="st-stem-status" role="status">Pistas secas alinhadas desde 0, mesma duração, mesma taxa escolhida acima. Inclui todas as pistas (mesmo mudo/solo) e configuração do mixer em JSON.</div></div></div></div>
   </div>`; },
  async init(){
    const ctx = new (window.AudioContext||window.webkitAudioContext)();
@@ -732,9 +733,9 @@ SCREENS.mixer={ icon:'🎚', nome:'Estúdio',
    $('#st-editor').onclick=()=>{parar();const sel=$('#st-musica');abrirEditorAudio({url:sel.value,nome:sel.selectedOptions[0]?.textContent})};
    $('#st-separar').onclick=async()=>{ const url=$('#st-musica').value; if(!url){toast('Escolha uma música','err');return;}
      parar(); $('#st-separar').disabled=true; $('#st-status').textContent='⏳ Separando as faixas...';
-     try{ const r=await API.post('/api/extrair_url',{url}); if(r.erro) throw new Error(r.erro);
+     try{ const r=await API.post('/api/extrair_url',{url,formato:'wav32'}); if(r.erro) throw new Error(r.erro);
        $('#st-status').textContent='⏳ Carregando '+r.faixas.length+' faixas...';
-       faixas.forEach(f=>{f.g.disconnect();f.split.disconnect();f.left.disconnect();f.right.disconnect();f.merge.disconnect();f.analyser.disconnect();});faixas=[];desloc=0;dur=0;['#st-play','#st-stop','#st-export','#st-pos'].forEach(id=>$(id).disabled=true);
+       faixas.forEach(f=>{f.g.disconnect();f.split.disconnect();f.left.disconnect();f.right.disconnect();f.merge.disconnect();f.analyser.disconnect();});faixas=[];desloc=0;dur=0;['#st-play','#st-stop','#st-export','#st-pos','#st-stem-export'].forEach(id=>$(id).disabled=true);$('#st-stem-link').hidden=true;
        faixas=await Promise.all(r.faixas.map(async f=>{ const ab=await (await fetch(f.url)).arrayBuffer(); const buf=await ctx.decodeAudioData(ab);
          const g=ctx.createGain(),split=ctx.createChannelSplitter(2),left=ctx.createGain(),right=ctx.createGain(),merge=ctx.createChannelMerger(2),analyser=ctx.createAnalyser();g.channelCount=2;g.channelCountMode='explicit';g.channelInterpretation='speakers';analyser.fftSize=2048;g.connect(split);split.connect(left,0);split.connect(right,1);left.connect(merge,0,0);right.connect(merge,0,1);merge.connect(analyser);analyser.connect(ctx.destination);return {nome:f.nome,url:f.url,buf,g,split,left,right,merge,analyser,samples:new Float32Array(analyser.fftSize),db:0,pan:0,mudo:false,solo:false}; }));
        dur=Math.max(...faixas.map(f=>f.buf.duration));
@@ -754,9 +755,13 @@ SCREENS.mixer={ icon:'🎚', nome:'Estúdio',
          try{ const r=await API.post('/api/midi_faixa',{url:f.url,nome:f.nome}); const a=document.createElement('a'); a.href=r.url; a.download=r.url.split('/').pop();
            document.body.appendChild(a); a.click(); a.remove(); toast('MIDI pronto: '+r.notas+(r.tipo==='bateria'?' batidas':' notas')+', '+r.bpm+' BPM (em Downloads)'); }
          catch(e){ toast('Não deu o MIDI: '+e.message,'err'); } finally{ x.disabled=false; x.textContent='🎼 MIDI'; } });
-       ganhos(); ['#st-play','#st-stop','#st-export','#st-pos'].forEach(id=>$(id).disabled=false);
+       ganhos(); ['#st-play','#st-stop','#st-export','#st-pos','#st-stem-export'].forEach(id=>$(id).disabled=false);
        $('#st-tempo').textContent=fmt(0)+' / '+fmt(dur); $('#st-status').textContent='✓ '+faixas.length+' faixas prontas. Mexa nos volumes e toque.';
      }catch(e){ $('#st-status').textContent='Não deu: '+e.message; } finally{ $('#st-separar').disabled=false; } };
+   $('#st-stem-export').onclick=async()=>{const btn=$('#st-stem-export'),link=$('#st-stem-link'),status=$('#st-stem-status');btn.disabled=true;link.hidden=true;$('#st-separar').disabled=true;status.textContent='Renderizando pistas e verificando alinhamento…';
+     try{const r=await API.post('/api/estudio/pacote',{titulo:$('#st-musica').selectedOptions[0]?.textContent||'Estúdio',formato:$('#st-stem-format').value,taxa_hz:Number($('#st-taxa').value),faixas:faixas.map(f=>({url:f.url,nome:f.nome,ganho_db:f.db,pan:f.pan,mudo:f.mudo,solo:f.solo}))});
+     if(!r.url)throw Error(r.erro||'Pacote não produzido');link.href=r.url;link.download='';link.hidden=false;status.textContent=r.pistas.length+' pistas secas · '+r.frames+' amostras por pista · '+r.taxa_hz+' Hz · '+r.duracao_s.toFixed(2)+' s. Configurações de mixagem no JSON.';
+     }catch(e){status.textContent='Falha: '+e.message;}finally{btn.disabled=!faixas.length;$('#st-separar').disabled=false;}};
    $('#st-export').onclick=async()=>{ $('#st-export').disabled=true; try{
        const r=await API.post('/api/mixar',{titulo:'Mix: '+($('#st-musica').selectedOptions[0]?.textContent||'Estúdio'),
          formato:$('#st-formato').value,taxa_hz:Number($('#st-taxa').value),

@@ -25,6 +25,7 @@ from flask import Flask, request, jsonify, send_from_directory
 
 import motor_voz as MV
 import mix_profissional as MIXPRO
+import stems_profissionais as STEMPRO
 import aprendizado as AP
 import biblioteca as BIB
 import vozes as VZ
@@ -1613,6 +1614,9 @@ def favoritar():
     return jsonify({"ok": som is not None})
 
 
+STEMPRO.registrar(app, OUT_DIR, MV._ffmpeg)
+
+
 @app.route("/api/extrair_url", methods=["POST"])
 def extrair_url():
     """Extrai as faixas (stems) de um som que JA esta na biblioteca."""
@@ -1628,20 +1632,27 @@ def extrair_url():
     os.makedirs(saida, exist_ok=True)
     disp = ["-d", "cuda"] if MV.tem_cuda() else ["-d", "cpu"]
     modelo = "htdemucs" if d.get("camadas") == 4 else "htdemucs_6s"
+    formato_stem = d.get("formato", "mp3")
+    if formato_stem not in ("mp3", "wav32"):
+        return jsonify({"erro": "Formato de separação inválido."}), 400
+    codec_stem = ["--float32"] if formato_stem == "wav32" else ["--mp3"]
+    ext_stem = ".wav" if formato_stem == "wav32" else ".mp3"
     try:
         import sys
-        subprocess.run([sys.executable, "-m", "demucs", "-n", modelo, "-o", saida,
-                        "--mp3"] + disp + [src], check=True)
+        subprocess.run([sys.executable, "-m", "demucs", "-n", modelo, "-o", saida]
+                       + codec_stem + disp + [src], check=True)
         faixas = []
         for raiz, _, arqs in os.walk(saida):
             for a in arqs:
-                if a.endswith(".mp3"):
+                if a.lower().endswith(ext_stem):
                     rel = os.path.relpath(os.path.join(raiz, a), OUT_DIR)
                     url = "/gerados/" + rel.replace("\\", "/")
                     tipo = os.path.splitext(a)[0]
                     faixas.append({"nome": tipo, "url": url})
                     BIB.add_som("Camada " + tipo, url, tags=[tipo, "camada"], tipo="camada")
-        return jsonify({"faixas": faixas})
+        if not faixas:
+            return jsonify({"erro": "Separação não produziu pistas no formato solicitado."}), 502
+        return jsonify({"faixas": faixas, "formato": formato_stem})
     except Exception as e:
         return jsonify({"erro": str(e)}), 500
 
