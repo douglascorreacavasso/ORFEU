@@ -32,3 +32,5 @@ Execute `bash INSTALAR_ORFEU.sh` e `bash INICIAR_ORFEU.sh` com Python 3.10–3.1
 ### Estúdio MIDI
 
 Piano roll, edição de notas, quantização, importação/exportação SMF com tempo e compasso constantes, síntese de três osciladores, WAV para o Arranjador. MIDI ao vivo, CC, mapas variáveis e instrumentos GM ainda pendentes.
+
+Síntese avançada por canal: quatro osciladores, segundo oscilador com detune, ADSR, filtro passa-baixa, ganho e balanço, quatro presets sintéticos e WAV estéreo. Requer o núcleo atualizado; não é banco de instrumentos amostrados.

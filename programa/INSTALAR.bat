@@ -18,7 +18,7 @@ goto args
 :start
 echo ORFEU setup %date% %time% > "%LOG%"
 echo [0%%] Verificando arquivos do programa...
-for %%f in (desktop.py backend.py requirements-core.txt smoke_install.py arranjo.py warp_musical.py midi_studio.py web\midi_studio.js web\orfeu.ico) do if not exist "%%f" (
+for %%f in (desktop.py backend.py requirements-core.txt smoke_install.py arranjo.py warp_musical.py midi_studio.py sintetizador.py web\midi_studio.js web\orfeu.ico) do if not exist "%%f" (
   echo [ERRO] Arquivo ausente: %%f. Extraia o ZIP inteiro.
   echo Arquivo ausente: %%f >> "%LOG%"
   goto fail

@@ -11,6 +11,7 @@ from pathlib import Path
 import mido
 import numpy as np
 import soundfile as sf
+import sintetizador as SYN
 
 PPQ = 480
 SR = 48000
@@ -168,6 +169,9 @@ def sintetizar(project, onda="seno"):
 def registrar(app,out_dir,cadastrar):
     from flask import request,jsonify,send_file
     out=Path(out_dir).resolve()
+    @app.get("/api/midi_studio/patches")
+    def midi_patches():return jsonify(presets=SYN.PRESETS,default=SYN.DEFAULT)
+
     @app.post("/api/midi_studio/importar")
     def midi_import():
         try:
@@ -191,7 +195,10 @@ def registrar(app,out_dir,cadastrar):
         try:
             d=request.get_json(silent=True)
             if not isinstance(d,dict):raise ValueError("Pedido inválido.")
-            y,meta=sintetizar(d.get("projeto"),d.get("onda","seno"))
+            if "patches" in d:
+                y,meta=SYN.sintetizar(validar(d.get("projeto")),d["patches"])
+            else:
+                y,meta=sintetizar(d.get("projeto"),d.get("onda","seno"))
             nome="midi_"+uuid.uuid4().hex+".wav"
             with tempfile.TemporaryDirectory(dir=out,prefix=".midi-") as tmp:
                 path=Path(tmp)/"render.wav";sf.write(path,y,SR,subtype="FLOAT")
