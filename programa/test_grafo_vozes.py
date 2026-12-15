@@ -63,4 +63,33 @@ class GrafoTest(unittest.TestCase):
                 self.assertEqual(db.execute("SELECT count(*) FROM acoustic_paths").fetchone()[0],2)
                 db.execute("DELETE FROM edges WHERE tipo='unidade_evento'")
             self.assertEqual(brain.lexical_candidates(seq),{})
+    def test_composicao_lexical_com_lacuna_desconhecida(self):
+        from cortex_acustico import Cortex,code
+        from pathlib import Path
+        import sqlite3
+        with tempfile.TemporaryDirectory() as tmp:
+            brain=Cortex(Path(tmp)/"test.ngb")
+            a,b,c,d,e=([v]*13 for v in (-3.,-1.,1.,3.,5.))
+            first=[a,b];second=[c,d];unknown=[e]
+            def sample(seq,phrase="",command=""):
+                return {"voz":"v","tipo":"fala","frase":phrase,"comando":command,"timbre":[0.]*26,"sequencia":seq}
+            g={"vozes":{"v":{"nome":"V"}},"amostras":{
+                "f1":sample(first),"f2":sample(second),"f3":sample(unknown),
+                "f4":sample([a,c,b,d],"abrir musica","abrir musica")},
+                "nos_palavras":{
+                  "palavra:abrir":{"tipo":"palavra","texto":"abrir","exemplos":[{"id":"f1:0","sequencia":first}]},
+                  "palavra:musica":{"tipo":"palavra","texto":"musica","exemplos":[{"id":"f2:0","sequencia":second}]}},
+                "arestas":[]}
+            brain.save(g)
+            key="comando:v:"+code("abrir musica")
+            with brain.connection() as db:
+                self.assertEqual([k for k,_ in brain.decode_words(db,first+second)],
+                                 ["palavra:"+code("abrir"),"palavra:"+code("musica")])
+                self.assertIn(key,brain.composed_commands(db,first+second,"v"))
+                self.assertEqual(brain.composed_commands(db,second+first,"v"),{})
+                self.assertEqual(brain.composed_commands(db,first+unknown+second,"v"),{})
+                self.assertEqual(brain.composed_commands(db,first+second,"outra"),{})
+                db.execute("DELETE FROM edges WHERE tipo='significado'")
+                db.commit()
+                self.assertEqual(brain.composed_commands(db,first+second,"v"),{})
 if __name__=="__main__":unittest.main()

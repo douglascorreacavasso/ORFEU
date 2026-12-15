@@ -24,6 +24,7 @@ CREATE TABLE IF NOT EXISTS edges(
 CREATE INDEX IF NOT EXISTS edge_dest ON edges(destino);
 CREATE TABLE IF NOT EXISTS episodes(hash TEXT PRIMARY KEY, turno INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS acoustic_paths(evento INTEGER PRIMARY KEY REFERENCES nodes(id), unidades BLOB NOT NULL);
+CREATE TABLE IF NOT EXISTS motor_paths(motor INTEGER NOT NULL REFERENCES nodes(id), evento INTEGER NOT NULL REFERENCES nodes(id), palavras TEXT NOT NULL, PRIMARY KEY(motor,evento));
 CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY,value TEXT NOT NULL);
 INSERT OR IGNORE INTO meta VALUES ('formato','ORFEU-NGB-1');
 """
@@ -132,6 +133,12 @@ class Cortex:
         nearest=np.argmin(ds,axis=1)
         quality=float(np.mean(np.exp(-4*ds[np.arange(len(frames)),nearest])))
         return compact_path(ids[i] for i in nearest),quality
+    def remember_motor(self,c,motor,event,phrase):
+        # Label supplied during confirmed training, not a transcript of a query.
+        words=["palavra:"+code(w) for w in phrase.split() if w]
+        if words:
+            c.execute("INSERT OR IGNORE INTO motor_paths VALUES(?,?,?)",
+                      (motor,event,json.dumps(words,separators=(",",":"))))
     def remember_path(self,c,event,ids):
         c.execute("INSERT OR REPLACE INTO acoustic_paths VALUES(?,?)",(event,path_blob(ids)))
     def backfill_paths(self,c):
@@ -166,6 +173,7 @@ class Cortex:
         if s.get("comando"):
             motor=self.node(c,"comando:"+s["voz"]+":"+code(s["comando"]),"motora",turn)
             self.edge(c,phrase_event,motor,"intencao",turn);self.reinforce(c,motor)
+            self.remember_motor(c,motor,phrase_event,s["frase"])
         for item in words:
             lex=self.node(c,"palavra:"+code(item["texto"]),"cortex_lexical",turn)
             sensor=self.node(c,"palavra_som:"+item["id"],"sensorial",turn,item["sequencia"])
@@ -191,20 +199,34 @@ class Cortex:
                     words.setdefault(ex["id"].split(":")[0],[]).append({**ex,"texto":node["texto"]})
         for finger,s in pending:
             turn+=1;self.train(c,finger,s,words.get(finger,[]),turn)
+    def backfill_motors(self,c,g):
+        # Migrate existing explicit phrase->command bindings without retraining.
+        for finger,s in g["amostras"].items():
+            if not s.get("comando") or not s.get("frase"):continue
+            row=c.execute("""SELECT m.id,e.id FROM nodes m JOIN edges a ON a.destino=m.id
+                JOIN nodes e ON e.id=a.origem WHERE m.key=? AND e.key=? AND a.tipo='intencao'""",
+                ("comando:"+s["voz"]+":"+code(s["comando"]),"sequencia:"+finger)).fetchone()
+            if row:self.remember_motor(c,*row,s["frase"])
     def save(self,g):
         with self.connection() as c:
             with c:
                 c.execute("BEGIN IMMEDIATE")
                 self.update(c,g)
                 self.backfill_paths(c)
+                self.backfill_motors(c,g)
                 c.execute("INSERT OR REPLACE INTO meta VALUES('perfis',?)",(json.dumps(g,ensure_ascii=False,separators=(",",":")),))
     def load(self,legacy):
         # Migrate without deleting the legacy file; thereafter use only NGB.
         with self.connection() as c:
             row=c.execute("SELECT value FROM meta WHERE key='perfis'").fetchone()
             if row:
-                with c:self.backfill_paths(c)
-        if row:return json.loads(row[0])
+                g=json.loads(row[0])
+                with c:
+                    self.backfill_paths(c)
+                    if not c.execute("SELECT 1 FROM meta WHERE key='motor_paths_v1'").fetchone():
+                        self.backfill_motors(c,g)
+                        c.execute("INSERT INTO meta VALUES('motor_paths_v1','1')")
+        if row:return g
         g=json.loads(Path(legacy).read_text(encoding="utf-8")) if Path(legacy).is_file() else json.loads(json.dumps(EMPTY))
         self.save(g)
         return g
@@ -244,6 +266,63 @@ class Cortex:
             scores=self.propagate(c,events,{"significado"},steps=1)
             return {c.execute("SELECT key FROM nodes WHERE id=?",(k,)).fetchone()[0]:v
                     for k,v in scores.items()}
+    def decode_words(self,c,seq):
+        """Bounded compositional lexical decoder on the learned unit graph.
+        Returns internal node keys, never a general-purpose transcript.
+        Unknown units remain explicit gaps; they cannot authorize a command.
+        """
+        import numpy as np
+        path,quality=self.quantize(seq,self.unit_model(c))
+        if not path or quality<.45 or len(path)>180:return []
+        # Candidate dictionary comes only from active unit->episode->lexical routes.
+        reached=self.propagate(c,{u:quality for u in set(path)},{"unidade_evento"},steps=1)
+        by_first={}
+        for event,energy in reached.items():
+            rows=c.execute("""SELECT n.key,p.unidades FROM acoustic_paths p
+                JOIN edges e ON e.origem=p.evento AND e.tipo='significado'
+                JOIN nodes n ON n.id=e.destino
+                WHERE p.evento=? AND n.key LIKE 'palavra:%' AND n.threshold<=?""",(event,energy)).fetchall()
+            for key,raw in rows:
+                template=path_read(raw)
+                if not 2<=len(template)<=180:continue
+                by_first.setdefault(template[0],[]).append((key,template,energy))
+        if not by_first:return []
+        # Minimum-cost segmentation with an explicit unknown option. A lexical
+        # match must cover at least two units, agree in order, and clear .75.
+        n=len(path);cost=[float("inf")]*(n+1);cost[0]=0.;back=[None]*(n+1)
+        for i in range(n):
+            if not math.isfinite(cost[i]):continue
+            if cost[i]+1.<cost[i+1]:
+                cost[i+1]=cost[i]+1.;back[i+1]=(i,None,0.)
+            for key,template,energy in by_first.get(path[i],[]):
+                length=len(template)
+                for size in range(max(2,length-2),min(n-i,length+2)+1):
+                    score=path_similarity(path[i:i+size],template)
+                    if score<.75:continue
+                    confidence=score*energy
+                    # Reject weak activations, including disabled synapses.
+                    if confidence<.35:continue
+                    value=cost[i]+.22+(1-confidence)*size
+                    if value<cost[i+size]:
+                        cost[i+size]=value;back[i+size]=(i,key,confidence)
+        out=[];i=n
+        while i>0 and back[i] is not None:
+            start,key,score=back[i];out.append((key,score));i=start
+        return list(reversed(out)) if i==0 else []
+    def composed_commands(self,c,seq,voice):
+        words=self.decode_words(c,seq)
+        if not words or any(key is None for key,_ in words):return {}
+        keys=[key for key,_ in words];score=min(v for _,v in words)
+        results={}
+        # Only explicitly taught motor paths may fire. No free-form text parsing
+        # and no new arbitrary command is inferred from recognized vocabulary.
+        for key,raw,weight,threshold in c.execute("""SELECT n.key,p.palavras,e.peso,n.threshold
+                FROM motor_paths p JOIN nodes n ON n.id=p.motor
+                JOIN edges e ON e.origem=p.evento AND e.destino=p.motor AND e.tipo='intencao'
+                WHERE n.key LIKE ?""",("comando:"+voice+":%",)):
+            if json.loads(raw)==keys and score>=threshold:
+                results[key]=max(results.get(key,0.),score*min(.99,.8+.1*weight))
+        return results
     def activate(self,g,f,voice,tipo,dtw):
         with self.connection() as c:
             samples=g["amostras"];voice_seeds={};command_seeds={};labels={}
@@ -270,4 +349,7 @@ class Cortex:
             for ident,energy in cs.items():
                 key=c.execute("SELECT key FROM nodes WHERE id=?",(ident,)).fetchone()[0]
                 if key in labels:commands[labels[key]]=energy
+            if voice and tipo=="fala":
+                for key,energy in self.composed_commands(c,f["sequencia"],voice).items():
+                    if key in labels:commands[labels[key]]=max(commands.get(labels[key],0.),energy*.8)
             return result,commands
