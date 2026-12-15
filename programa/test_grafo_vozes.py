@@ -37,4 +37,30 @@ class GrafoTest(unittest.TestCase):
             self.assertTrue(evaluation["avaliacao"]["acertou"])
             self.assertEqual(g.summary()["vozes"][0]["avaliacoes"],1)
             with self.assertRaises(ValueError):g.add("Voz A",novel)
+    def test_caminhos_acusticos_ordenados_e_migracao(self):
+        from cortex_acustico import Cortex,code,path_similarity
+        from pathlib import Path
+        import sqlite3
+        with tempfile.TemporaryDirectory() as tmp:
+            brain=Cortex(Path(tmp)/"test.ngb")
+            a=[-1.]*13;b=[1.]*13;c=[3.]*13
+            seq=[a,a,b,b,c,c];rev=[c,c,b,b,a,a]
+            g={"vozes":{"v":{"nome":"V"}},"amostras":{
+                "f1":{"voz":"v","tipo":"fala","frase":"abrir","comando":"abrir","timbre":[0.]*26,"sequencia":seq},
+                "f2":{"voz":"v","tipo":"fala","frase":"fechar","comando":"fechar","timbre":[0.]*26,"sequencia":rev}},
+                "nos_palavras":{},"arestas":[]}
+            brain.save(g)
+            self.assertEqual(path_similarity([1,1,2,3],[1,2,3]),1)
+            self.assertLess(path_similarity([1,2,3],[3,2,1]),.5)
+            scores=brain.lexical_candidates(seq)
+            self.assertGreater(scores["frase:"+code("abrir")],scores.get("frase:"+code("fechar"),0))
+            with sqlite3.connect(brain.path) as db:
+                count=db.execute("SELECT sum(hebb_count) FROM edges").fetchone()[0]
+                db.execute("DELETE FROM acoustic_paths")
+            brain.load(Path(tmp)/"old.json")
+            with sqlite3.connect(brain.path) as db:
+                self.assertEqual(db.execute("SELECT sum(hebb_count) FROM edges").fetchone()[0],count)
+                self.assertEqual(db.execute("SELECT count(*) FROM acoustic_paths").fetchone()[0],2)
+                db.execute("DELETE FROM edges WHERE tipo='unidade_evento'")
+            self.assertEqual(brain.lexical_candidates(seq),{})
 if __name__=="__main__":unittest.main()
