@@ -24,6 +24,7 @@ import threading
 from flask import Flask, request, jsonify, send_from_directory
 
 import motor_voz as MV
+import mix_profissional as MIXPRO
 import aprendizado as AP
 import biblioteca as BIB
 import vozes as VZ
@@ -512,11 +513,31 @@ def _ace_gerar(corpo, timeout=900, passo=2.0):
             continue
         metas = r1.get("metas") or metas
         src = f if f.startswith("http") else ACE_STEP_URL + f
-        ext = os.path.splitext(f.split("path=")[-1])[1].split("&")[0] or ".mp3"
+        ext = os.path.splitext(f.split("path=")[-1])[1].split("&")[0].lower() or ".mp3"
+        esperado = MIXPRO.FORMATOS.get(corpo.get("audio_format"))
+        if esperado and esperado[0] in (".wav", ".flac"):
+            ext = esperado[0]
+        if ext not in (".wav", ".flac", ".mp3", ".ogg", ".opus", ".aac", ".m4a"):
+            raise RuntimeError("Formato de áudio retornado não reconhecido.")
         nome = "musica_{}_{}{}".format(_carimbo(), k + 1, ext)
-        with urllib.request.urlopen(src, timeout=120) as resp, \
-                open(os.path.join(OUT_DIR, nome), "wb") as out:
-            out.write(resp.read())
+        fd, tmp = tempfile.mkstemp(dir=OUT_DIR, prefix=".ace-", suffix=ext)
+        os.close(fd)
+        try:
+            import shutil
+            with urllib.request.urlopen(src, timeout=120) as resp, open(tmp, "wb") as out:
+                shutil.copyfileobj(resp, out)
+            with open(tmp, "rb") as out:
+                cab = out.read(12)
+            if os.path.getsize(tmp) <= 44:
+                raise RuntimeError("O motor devolveu áudio vazio.")
+            if ext == ".flac" and not cab.startswith(b"fLaC"):
+                raise RuntimeError("O motor não devolveu FLAC real.")
+            if ext == ".wav" and not (cab[:4] in (b"RIFF", b"RF64") and cab[8:12] == b"WAVE"):
+                raise RuntimeError("O motor não devolveu WAV real.")
+            os.replace(tmp, os.path.join(OUT_DIR, nome))
+        finally:
+            if os.path.exists(tmp):
+                os.unlink(tmp)
         urls.append("/gerados/" + nome)
     return {"url": urls[0] if urls else None, "urls": urls, "metas": metas,
             "task_id": tid}
@@ -612,11 +633,10 @@ def musica():
 
     prompt, negativo = _monta_prompt(d)
     dur = _dur_segundos(d.get("duracao"), None)
-    seed = d.get("seed")
     try:
-        seed = int(seed) if str(seed).strip() else None
-    except Exception:
-        seed = None
+        formato_audio, seed, compasso = MIXPRO.controles(d)
+    except ValueError as e:
+        return jsonify({"erro": str(e)}), 400
 
     # Contrato real do ACE-Step 1.5 (docs/en/API.md): POST /release_task cria a
     # tarefa, POST /query_result consulta (status 0=rodando 1=ok 2=falhou) e
@@ -629,7 +649,7 @@ def musica():
         "key_scale": tom,
         "guidance_scale": round(3.0 + (float(d.get("criatividade", 50)) / 100.0) * 12.0, 2),
         "batch_size": max(1, min(4, int(d.get("versoes", 1) or 1))),
-        "audio_format": "mp3",
+        "audio_format": formato_audio,
         "thinking": bool(d.get("pensar", False)),
     }
     # BPM so quando o usuario escolhe (vazio = o motor decide; antes era 120 fixo)
@@ -694,6 +714,8 @@ def musica():
         extra = regra_estilo.get("legenda_en") or regra_estilo["legenda"]
         corpo["prompt"] = (corpo["prompt"] + ", " + extra) if corpo["prompt"] else extra
 
+    if compasso:
+        corpo["time_signature"] = compasso
     try:
         dados = _ace_gerar(corpo, timeout=900)
     except urllib.error.HTTPError as e:
@@ -723,7 +745,8 @@ def musica():
         titulo = _titulo_de(letra, estilo)
         capas = _capas_para(dados["urls"], titulo, estilo)
         return jsonify({"url": dados["url"], "urls": dados["urls"], "bruto": dados, "ep": ep, "titulo": titulo, "capas": capas,
-                        "regras_estilo": regra_estilo, "bpm": corpo.get("bpm")})
+                        "regras_estilo": regra_estilo, "bpm": corpo.get("bpm"),
+                        "formato_solicitado": formato_audio, "seed_solicitada": seed, "compasso_solicitado": compasso})
     # o motor pode devolver caminho, url ou base64 - tratamos os casos
     url_final = None
     for chave in ("url", "audio_url", "path", "audio_path", "file"):
@@ -767,8 +790,12 @@ def _ace_edicao(d, task_type):
         return jsonify({"erro": "Escolha uma musica da biblioteca."}), 400
     estilo = _txt(d.get("estilo")).strip()
     letra = _txt(d.get("letra")).strip()
+    try:
+        formato_audio = MIXPRO.formato(d.get("formato", "mp3"))
+    except ValueError as e:
+        return jsonify({"erro": str(e)}), 400
     corpo = {"task_type": task_type, "src_audio_path": os.path.abspath(src),
-             "prompt": estilo, "lyrics": (TAGS.traduzir_tags(letra) if TAGS else letra), "audio_format": "mp3",
+             "prompt": estilo, "lyrics": (TAGS.traduzir_tags(letra) if TAGS else letra), "audio_format": formato_audio,
              "batch_size": max(1, min(4, int(d.get("versoes", 1) or 1)))}
     ref = _resolver_local(d.get("referencia",""))
     if ref: corpo["reference_audio_path"] = ref
@@ -1811,30 +1838,27 @@ def mixar():
         if f.get("mudo") or (algum_solo and not f.get("solo")):
             continue
         cam = _resolver_local(_txt(f.get("url")))
-        if cam and os.path.exists(cam):
-            ativas.append((cam, max(-60.0, min(12.0, _num(f.get("ganho_db", 0), 0.0))), max(-1.0, min(1.0, _num(f.get("pan", 0), 0.0)))))
+        if not cam or not os.path.isfile(cam):
+            return jsonify({"erro": "Uma faixa ativa não está disponível; mixagem cancelada."}), 400
+        ativas.append((cam, max(-60.0, min(12.0, _num(f.get("ganho_db", 0), 0.0))), max(-1.0, min(1.0, _num(f.get("pan", 0), 0.0)))))
     if not ativas:
         return jsonify({"erro": "Nenhuma faixa ativa para misturar."}), 400
-    ff = MV._ffmpeg()
-    args, filtros = [], []
-    for i, (cam, db, pan) in enumerate(ativas):
-        args += ["-i", cam]
-        gl, gr = min(1.0, 1.0 - pan), min(1.0, 1.0 + pan)
-        filtros.append(f"[{i}:a]aformat=channel_layouts=stereo,volume={db}dB,pan=stereo|c0={gl:.3f}*c0|c1={gr:.3f}*c1[f{i}]")
-    junta = "".join(f"[f{i}]" for i in range(len(ativas)))
-    filtros.append(f"{junta}amix=inputs={len(ativas)}:normalize=0:duration=longest,alimiter=limit=0.95[o]")
-    nome = "mix_{}.mp3".format(_carimbo())
-    destino = os.path.join(OUT_DIR, nome)
-    r = subprocess.run([ff, "-y", "-v", "error"] + args + ["-filter_complex", ";".join(filtros), "-map", "[o]",
-                        "-codec:a", "libmp3lame", "-q:a", "2", destino], capture_output=True, text=True)
-    if r.returncode != 0:
-        return jsonify({"erro": "Nao consegui misturar: " + (r.stderr or "")[-200:]}), 500
+    try:
+        fmt = MIXPRO.formato(d.get("formato", "mp3"))
+        taxa = d.get("taxa_hz", 48000)
+        if taxa not in (44100, 48000):
+            raise ValueError("Taxa de amostragem inválida.")
+        nome = "mix_{}{}".format(_carimbo(), MIXPRO.FORMATOS[fmt][0])
+        destino = os.path.join(OUT_DIR, nome)
+        MIXPRO.mixar(MV._ffmpeg(), ativas, destino, fmt, taxa)
+    except (ValueError, RuntimeError, OSError, subprocess.TimeoutExpired) as e:
+        return jsonify({"erro": str(e)}), 422
     url = "/gerados/" + nome
     titulo = _txt(d.get("titulo")) or "Mix do Estudio"
     BIB.add_som(titulo[:50], url, tags=["musica", "mix", "estudio"], tipo="musica")
     ep = GEP.registrar("mixar", titulo[:600], {"faixas": float(len(ativas)), "solo": bool(algum_solo),
                                                "ganho_medio_db": sum(a[1] for a in ativas) / len(ativas)}, destino, log=log)
-    return jsonify({"url": url, "ep": ep, "faixas_usadas": len(ativas)})
+    return jsonify({"url": url, "ep": ep, "faixas_usadas": len(ativas), "formato": fmt, "taxa_hz": taxa})
 
 
 # ------------------------------------------------------------------ 25/11 ESTUDIO DE VOZES (catalogo, ouvir, falar, misturar)

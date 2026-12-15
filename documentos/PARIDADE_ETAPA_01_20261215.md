@@ -1,0 +1,12 @@
+# ORFEU — expansão de paridade, etapa 1
+Base 12f2b6c883f8bffe89558ce01bf5c44ff6ba3dd9. Objetivo: corrigir o fundamento de qualidade antes de expandir timeline, MIDI e automação.
+- Compositor: seleção FLAC (padrão da tela), WAV ou MP3; semente de 0 a 2147483647; compassos 2/4, 3/4, 4/4 e 6/8. A escolha explícita prevalece sobre regra de estilo. Parâmetros enviados ao ACE-Step de acordo com o contrato REST publicado. Chamadas legadas sem formato continuam MP3. Não há promessa de determinismo entre modelos/dispositivos.
+- Edição ACE-Step aceita formato opcional no contrato, mas as chamadas antigas permanecem MP3. Referências e rotinas antigas ainda precisam de migração.
+- Recepção do motor: arquivo temporário, verificação mínima de tamanho e assinatura WAV/FLAC, publicação atômica. A assinatura não certifica bit depth, integridade integral nem fidelidade do áudio gerado. Geração neural com novos controles requer motor instalado.
+- Estúdio: WAV PCM24, FLAC PCM24, WAV float32, MP3; 44,1 ou 48 kHz, estéreo, ganho e balanço. Padrão WAV 48 kHz na tela; API sem formato preserva MP3. Limiter sem ganho automático, latência compensada; limite de pico de amostra, não true peak. Saída atômica e fonte preservada. Faixa ativa ausente cancela mix em vez de desaparecer silenciosamente.
+- Prévia: balanço linear L/R igual à lei do render, não panner de potência constante. Limiter só na exportação; a prévia não é bit a bit idêntica. Arquivo produzido pode ser baixado diretamente sem recodificação.
+- Teste local Linux com FFmpeg 7.0.2: 5 testes do módulo, cobrindo formato/subtipo, PCM, ganho/balanço, teto de amostra, duração, falha atômica, parâmetros e original. UI/backend integrado e inferência ACE-Step ainda precisam de teste. CI ampliado.
+- Identidade: consulta de documentação e conversas não recuperou imagem anterior com lira. Orfeu, herói musical mítico, inspira possível identidade nova (lira e cinco cordas como onda); manter SVG/ICO vigente até aprovação da proposta. Não afirmar recuperação histórica.
+- Próximas etapas: migração das conversões legadas, extensão generativa com preservação da região original, exportação alinhada de stems, timeline de clips e automação, MIDI import/record/learn, sintetizadores, avaliação vocal cantada em áudio real. Superioridade competitiva exige avaliação cega e não foi demonstrada.
+
+Referência REST: https://github.com/ACE-Music/ACE-Step-1.5/blob/main/docs/en/API.md

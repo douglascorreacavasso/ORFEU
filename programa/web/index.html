@@ -628,6 +628,9 @@ SCREENS.compositor={ icon:'🎵', nome:'Criar',
             <label class="lbl">Tom<br><select class="field" id="cmp-tom" style="max-width:130px"><option value="">auto</option>${['C','C#','D','Eb','E','F','F#','G','Ab','A','Bb','B'].flatMap(n=>[n+' major',n+' minor']).map(t=>`<option>${t}</option>`).join('')}</select></label>
             <label class="lbl">Idioma da voz<br><select class="field" id="cmp-idioma" style="max-width:120px"><option value="">auto</option><option value="pt">Português</option><option value="en">Inglês</option><option value="es">Espanhol</option><option value="ja">Japonês</option><option value="ko">Coreano</option></select></label>
             <label class="lbl">Versões<br><select class="field" id="cmp-versoes" style="max-width:70px"><option>1</option><option>2</option><option selected>3</option><option>4</option></select></label>
+            <label class="lbl">Compasso<br><select class="field" id="cmp-compasso"><option value="">auto</option><option value="2">2/4</option><option value="3">3/4</option><option value="4">4/4</option><option value="6">6/8</option></select></label>
+            <label class="lbl">Semente (opcional)<br><input class="field" id="cmp-seed" type="number" min="0" max="2147483647" step="1" placeholder="aleatória" style="max-width:120px"></label>
+            <label class="lbl">Formato da geração<br><select class="field" id="cmp-formato"><option value="flac">FLAC · sem perdas</option><option value="wav">WAV · sem perdas</option><option value="mp3">MP3</option></select></label>
           </div>
           <div class="wrap" style="gap:16px">
             <label class="lbl" style="cursor:pointer"><input type="checkbox" id="cmp-instr"> Instrumental (sem voz)</label>
@@ -698,8 +701,10 @@ SCREENS.mixer={ icon:'🎚', nome:'Estúdio',
     <div class="panel"><div class="panel-t">Faixas
         <span style="margin-left:auto" class="row"><button class="btn sm" id="st-play" disabled>▶ Tocar</button>
         <button class="btn sm" id="st-stop" disabled>⏹</button><span class="tag" id="st-tempo">0:00 / 0:00</span>
+        <select class="field" id="st-formato" aria-label="Formato do mix"><option value="wav">WAV 24 bits</option><option value="flac">FLAC 24 bits</option><option value="wav32">WAV float 32 bits</option><option value="mp3">MP3</option></select>
+        <select class="field" id="st-taxa" aria-label="Taxa de amostragem"><option value="48000">48 kHz</option><option value="44100">44,1 kHz</option></select>
         <button class="btn pri sm" id="st-export" disabled>💾 Exportar mix</button></span></div>
-      <div style="padding:13px"><input type="range" id="st-pos" min="0" max="1000" value="0" style="width:100%" disabled>
+      <div style="padding:13px"><div class="lbl">Balanço estéreo linear na prévia e exportação; limiter de proteção aplicado no arquivo final.</div><input type="range" id="st-pos" min="0" max="1000" value="0" style="width:100%" disabled>
         <div id="st-faixas" class="stack" style="margin-top:10px"><div class="lbl">As faixas aparecem aqui depois de separar.</div></div></div></div>
   </div>`; },
  async init(){
@@ -714,7 +719,7 @@ SCREENS.mixer={ icon:'🎚', nome:'Estúdio',
    function desenhar(cv,buf){ const g=cv.getContext('2d'),w=cv.width=cv.clientWidth*devicePixelRatio,h=cv.height=40*devicePixelRatio;
      const d=buf.getChannelData(0),passo=Math.max(1,Math.floor(d.length/w)); g.clearRect(0,0,w,h); g.fillStyle='rgba(120,140,170,.85)';
      for(let x=0;x<w;x++){let m=0;for(let i=0;i<passo;i+=8){const v=Math.abs(d[x*passo+i]||0);if(v>m)m=v;} const a=m*h*.95; g.fillRect(x,(h-a)/2,1,Math.max(1,a));} }
-   function ganhos(){ const solo=faixas.some(f=>f.solo); faixas.forEach(f=>{ const on=!f.mudo&&(!solo||f.solo); f.g.gain.value=on?Math.pow(10,f.db/20):0; f.p.pan.value=f.pan; }); }
+   function ganhos(){ const solo=faixas.some(f=>f.solo); faixas.forEach(f=>{ const on=!f.mudo&&(!solo||f.solo); f.g.gain.value=on?Math.pow(10,f.db/20):0; f.left.gain.value=Math.min(1,1-f.pan);f.right.gain.value=Math.min(1,1+f.pan); }); }
    function parar(){ fontes.forEach(s=>{try{s.stop();s.disconnect();}catch(_){}}); fontes=[]; tocando=false; cancelAnimationFrame(raf); $('#st-play').textContent='▶ Tocar'; faixas.forEach((f,i)=>{const m=$(`[data-st-peak="${i}"]`);if(m)m.textContent='— dBFS';}); }
    window.ORFEUStopMixer=()=>{if(tocando){desloc=Math.min(dur,desloc+ctx.currentTime-inicio);parar();}};
    function tocarDe(t){ parar(); fontes=faixas.map(f=>{const s=ctx.createBufferSource(); s.buffer=f.buf; s.connect(f.g); if(t<f.buf.duration)s.start(0,t); return s;});
@@ -729,15 +734,15 @@ SCREENS.mixer={ icon:'🎚', nome:'Estúdio',
      parar(); $('#st-separar').disabled=true; $('#st-status').textContent='⏳ Separando as faixas...';
      try{ const r=await API.post('/api/extrair_url',{url}); if(r.erro) throw new Error(r.erro);
        $('#st-status').textContent='⏳ Carregando '+r.faixas.length+' faixas...';
-       faixas.forEach(f=>{f.g.disconnect();f.p.disconnect();f.analyser.disconnect();});faixas=[];desloc=0;dur=0;['#st-play','#st-stop','#st-export','#st-pos'].forEach(id=>$(id).disabled=true);
+       faixas.forEach(f=>{f.g.disconnect();f.split.disconnect();f.left.disconnect();f.right.disconnect();f.merge.disconnect();f.analyser.disconnect();});faixas=[];desloc=0;dur=0;['#st-play','#st-stop','#st-export','#st-pos'].forEach(id=>$(id).disabled=true);
        faixas=await Promise.all(r.faixas.map(async f=>{ const ab=await (await fetch(f.url)).arrayBuffer(); const buf=await ctx.decodeAudioData(ab);
-         const g=ctx.createGain(), p=ctx.createStereoPanner(), analyser=ctx.createAnalyser();analyser.fftSize=2048;g.connect(p);p.connect(analyser);analyser.connect(ctx.destination);return {nome:f.nome,url:f.url,buf,g,p,analyser,samples:new Float32Array(analyser.fftSize),db:0,pan:0,mudo:false,solo:false}; }));
+         const g=ctx.createGain(),split=ctx.createChannelSplitter(2),left=ctx.createGain(),right=ctx.createGain(),merge=ctx.createChannelMerger(2),analyser=ctx.createAnalyser();g.channelCount=2;g.channelCountMode='explicit';g.channelInterpretation='speakers';analyser.fftSize=2048;g.connect(split);split.connect(left,0);split.connect(right,1);left.connect(merge,0,0);right.connect(merge,0,1);merge.connect(analyser);analyser.connect(ctx.destination);return {nome:f.nome,url:f.url,buf,g,split,left,right,merge,analyser,samples:new Float32Array(analyser.fftSize),db:0,pan:0,mudo:false,solo:false}; }));
        dur=Math.max(...faixas.map(f=>f.buf.duration));
        $('#st-faixas').innerHTML=faixas.map((f,i)=>`<div class="panel" style="padding:8px 10px"><div class="row" style="gap:10px;align-items:center;flex-wrap:wrap">
           <b style="min-width:110px">${NOMES[f.nome]||f.nome}</b>
           <button class="btn sm" data-m="${i}" title="mudo">M</button><button class="btn sm" data-s="${i}" title="solo (só esta)">S</button>
           <label class="lbl">volume <input type="range" min="-30" max="6" step="0.5" value="0" data-v="${i}"> <span data-vv="${i}">0 dB</span></label>
-          <label class="lbl">pan <input type="range" min="-1" max="1" step="0.05" value="0" data-p="${i}"></label>
+          <label class="lbl">balanço <input type="range" min="-1" max="1" step="0.05" value="0" data-p="${i}"></label>
           <span class="val" title="Pico de amostra medido após ganho e pan (não true peak)" data-st-peak="${i}">— dBFS</span><button class="btn sm" data-midi="${i}" title="baixa as notas desta faixa em MIDI (abre em programa de partitura ou de música)">🎼 MIDI</button></div>
           <canvas data-c="${i}" style="width:100%;height:40px;margin-top:6px"></canvas></div>`).join('');
        faixas.forEach((f,i)=>desenhar($(`[data-c="${i}"]`),f.buf));
@@ -754,8 +759,9 @@ SCREENS.mixer={ icon:'🎚', nome:'Estúdio',
      }catch(e){ $('#st-status').textContent='Não deu: '+e.message; } finally{ $('#st-separar').disabled=false; } };
    $('#st-export').onclick=async()=>{ $('#st-export').disabled=true; try{
        const r=await API.post('/api/mixar',{titulo:'Mix: '+($('#st-musica').selectedOptions[0]?.textContent||'Estúdio'),
+         formato:$('#st-formato').value,taxa_hz:Number($('#st-taxa').value),
          faixas:faixas.map(f=>({url:f.url,ganho_db:f.db,pan:f.pan,mudo:f.mudo,solo:f.solo}))});
-       if(r.erro) throw new Error(r.erro); parar(); tocar(r.url,'Mix do Estúdio'); toast('Mix pronto e na Biblioteca ('+r.faixas_usadas+' faixas)','ok');
+       if(r.erro||!r.url) throw new Error(r.erro||'Sem arquivo'); parar(); tocar(r.url,'Mix do Estúdio');let link=$('#st-download');if(!link){link=document.createElement('a');link.id='st-download';link.className='btn sm';$('#st-export').after(link);}link.href=r.url;link.download='';link.textContent='⬇ '+r.formato.toUpperCase()+' · '+r.taxa_hz/1000+' kHz';toast('Mix pronto e na Biblioteca ('+r.faixas_usadas+' faixas)','ok');
      }catch(e){ toast('Não deu: '+e.message,'err'); } finally{ $('#st-export').disabled=false; } };
  }
 };
@@ -1635,7 +1641,9 @@ async function gerarMusica(){
       if($('#cmp-letra')) $('#cmp-letra').value=letra;
     }
     const nv=+(v('cmp-versoes')||3);
+    if(!$('#cmp-seed').reportValidity())throw Error('Semente inválida.');
     const pedido={prompt:letra||estilo, estilo, letra, versoes:nv,
+      seed:v('cmp-seed'), compasso:v('cmp-compasso'), formato:v('cmp-formato'),
       duracao:v('cmp-dur')?v('cmp-dur')+'s':'', bpm:v('cmp-bpm')||undefined, tom:v('cmp-tom'), idioma:v('cmp-idioma'),
       instrumental:!!$('#cmp-instr')?.checked, pensar:!!$('#cmp-pensar')?.checked, negativo:v('cmp-neg'),
       ousadia:Number($('#cmp-estr')?.value??50), fidelidade_estilo:Number($('#cmp-infl')?.value??50),
