@@ -221,7 +221,7 @@ function mount(target){
   q('warp-reset').onclick=()=>edit(()=>{const c=clip();if(!c||!c.warp?.length)return;const len=c.warp.at(-1).fonte_ms;if(c.inicio_ms+len>300000||c.fade_in_ms+c.fade_out_ms>len)throw Error('Ajuste posição ou fades antes de restaurar.');c.duracao_ms=len;c.warp=[];});
   q('delete').onclick=()=>edit(()=>{p.clips=p.clips.filter(c=>c.id!==selected);selected=null;});
   q('render').onclick=()=>task(async()=>{msg('Renderizando PCM…');window.ORFEUStopMixer?.();stop();const r=await API().post('/api/arranjo/render',{projeto:p,biblioteca:q('register').checked});q('audio').src=r.url;q('download').href=r.url;q('download').hidden=false;msg('Render pronto: '+r.duracao_s.toFixed(3)+' s · '+r.clips_renderizados+' clips · '+(r.acima_0_dbfs?'ATENÇÃO: pico acima de 0 dBFS; reduza ganhos antes de exportar PCM inteiro.':'pico '+(r.pico_amostra>0?(20*Math.log10(r.pico_amostra)).toFixed(1)+' dBFS':'silêncio')));});
-  q('audio').onplay=()=>{window.ORFEUStopMixer?.();window.ORFEUMidi?.stop();};
+  q('audio').onplay=()=>{window.ORFEUStopMixer?.();window.ORFEUMidi?.stop();window.ORFEULoops?.stop();};
   window.addEventListener('beforeunload',e=>{if(dirty()){e.preventDefault();e.returnValue='';}});
   revisions();draw();task(async()=>{await listProjects();await listSources();});
 }

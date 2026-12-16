@@ -55,7 +55,7 @@ function mount(target){if(root)return;root=target;
  const invalidateRender=()=>{stop();q('audio').removeAttribute('src');q('audio').load();q('wav').hidden=true;renderUrl=null;q('arrange').disabled=true;};
  q('advanced').onchange=invalidateRender;q('wave').onchange=invalidateRender;
  q('arrange').onclick=()=>{if(renderUrl){stop();window.ORFEUArranjo?.importStems([{url:renderUrl,nome:'Síntese MIDI'}]);}};
- q('audio').onplay=()=>{window.ORFEUStopMixer?.();window.ORFEUArranjo?.stop()};draw();
+ q('audio').onplay=()=>{window.ORFEUStopMixer?.();window.ORFEUArranjo?.stop();window.ORFEULoops?.stop()};draw();
 }
 return {mount,stop};
 })();

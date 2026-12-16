@@ -10,6 +10,7 @@ from werkzeug.serving import make_server
 from playwright.sync_api import sync_playwright
 from arranjo import registrar
 from midi_studio import registrar as registrar_midi
+from loops_studio import registrar as registrar_loops
 
 
 def main():
@@ -28,6 +29,7 @@ def main():
         def bib():return jsonify(sons=[{"url":"/gerados/teste.wav","nome":"Tom sintético 440 Hz","tipo":"musica"}])
         registrar(app,out,imageio_ffmpeg.get_ffmpeg_exe,lambda *a,**k:None)
         registrar_midi(app,out,lambda *a,**k:None)
+        registrar_loops(app,out,imageio_ffmpeg.get_ffmpeg_exe,lambda *a,**k:None)
         server=make_server("127.0.0.1",0,app,threaded=True)
         threading.Thread(target=server.serve_forever,daemon=True).start()
         try:
@@ -121,6 +123,22 @@ def main():
                 page.screenshot(path="prints_reais/18_midi_sintetico.png")
                 page.locator("#ms-arrange").click()
                 page.wait_for_function("document.querySelectorAll('.ar-clip').length===3")
+                page.locator("#lp-preset").click()
+                assert page.locator("#lp-grid button.lp-step.active").count()==14
+                page.locator("#lp-undo").click()
+                assert page.locator("#lp-grid button.lp-step.active").count()==0
+                page.locator("#lp-redo").click()
+                page.locator("#lp-render").click()
+                page.wait_for_function("document.querySelector('#lp-status').textContent.includes('Loop pronto')")
+                assert page.locator("#lp-wav").get_attribute("href").endswith(".wav")
+                with page.expect_download() as loopdl:
+                    page.locator("#lp-midi").click()
+                looppath=out/"loop.mid";loopdl.value.save_as(str(looppath))
+                assert looppath.read_bytes().startswith(b"MThd")
+                page.locator("#lp-fields").scroll_into_view_if_needed()
+                page.screenshot(path="prints_reais/19_loops_sinteticos.png")
+                page.locator("#lp-arrange").click()
+                page.wait_for_function("document.querySelectorAll('.ar-clip').length===4")
                 browser.close()
         finally:server.shutdown()
 

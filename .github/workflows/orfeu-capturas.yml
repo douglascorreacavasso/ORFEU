@@ -20,18 +20,19 @@ jobs:
         working-directory: programa
         run: |
           python -m unittest test_provas_clonagem test_treino_local test_estado_exercicios test_persistencia_galeria test_voz_fallback
-          python -m py_compile treino_local.py backend.py capturar_telas.py editor_musical.py sintetizador.py midi_studio.py efeitos_arranjo.py arranjo.py
+          python -m py_compile treino_local.py backend.py capturar_telas.py editor_musical.py sintetizador.py midi_studio.py efeitos_arranjo.py arranjo.py loops_studio.py
           node --check web/editor_musical.js
           node --check web/bancadas_extras.js
           node --check web/bancada_codigo.js
           node --check web/qualidade_sonora.js
           node --check web/arranjo.js
           node --check web/midi_studio.js
+          node --check web/loops_studio.js
       - name: Instalar dependências leves para capturar a interface real
         run: |
           python -m pip install flask playwright numpy imageio-ffmpeg librosa mido
           python -m playwright install --with-deps chromium
-          cd programa && python -m unittest test_editor_musical test_grafo_vozes test_medir_evidencias test_medir_vozes_e_faixas test_masterizacao test_qualidade_sonora test_qualidade_diagnostico test_mix_profissional test_stems_profissionais test_extensao_musical test_arranjo test_midi_studio
+          cd programa && python -m unittest test_editor_musical test_grafo_vozes test_medir_evidencias test_medir_vozes_e_faixas test_masterizacao test_qualidade_sonora test_qualidade_diagnostico test_mix_profissional test_stems_profissionais test_extensao_musical test_arranjo test_midi_studio test_loops_studio
       - name: Executar backend real e capturar telas
         working-directory: programa
         run: |

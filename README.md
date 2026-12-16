@@ -34,3 +34,7 @@ Execute `bash INSTALAR_ORFEU.sh` e `bash INICIAR_ORFEU.sh` com Python 3.10–3.1
 Piano roll, edição de notas, quantização, importação/exportação SMF com tempo e compasso constantes, síntese de três osciladores, WAV para o Arranjador. MIDI ao vivo, CC, mapas variáveis e instrumentos GM ainda pendentes.
 
 Síntese avançada por canal: quatro osciladores, segundo oscilador com detune, ADSR, filtro passa-baixa, ganho e balanço, quatro presets sintéticos e WAV estéreo. Requer o núcleo atualizado; não é banco de instrumentos amostrados.
+
+### Samples e loops
+
+Bateria sintética de seis pads com sequenciador de 16 passos, samples do acervo, BPM, swing, exportação WAV/MIDI e envio ao Arranjador. Consulte [etapa 11](documentos/PARIDADE_ETAPA_11_20261215.md).

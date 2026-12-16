@@ -2727,6 +2727,9 @@ registrar_arranjo(app, OUT_DIR, MV._ffmpeg, BIB.add_som)
 from midi_studio import registrar as registrar_midi_studio
 registrar_midi_studio(app, OUT_DIR, BIB.add_som)
 
+from loops_studio import registrar as registrar_loops
+registrar_loops(app, OUT_DIR, MV._ffmpeg, BIB.add_som)
+
 if __name__ == "__main__":
     import webbrowser
     print("ORFEU rodando em http://127.0.0.1:7860")

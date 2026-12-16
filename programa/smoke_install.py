@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 def main():
-    for mod in ("flask","numpy","soundfile","imageio_ffmpeg","librosa","psutil","webview","mido","arranjo","warp_musical","midi_studio","sintetizador","efeitos_arranjo"):
+    for mod in ("flask","numpy","soundfile","imageio_ffmpeg","librosa","psutil","webview","mido","arranjo","warp_musical","midi_studio","sintetizador","efeitos_arranjo","loops_studio"):
         importlib.import_module(mod)
     import imageio_ffmpeg
     r=subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(),"-hide_banner","-filters"],capture_output=True,text=True,timeout=30,check=True)
@@ -14,7 +14,7 @@ def main():
         if f not in r.stdout:raise RuntimeError("FFmpeg sem filtro "+f)
     from backend import app
     c=app.test_client()
-    for url in ("/","/web/arranjo.js","/web/midi_studio.js","/api/treino/status","/api/arranjo/projetos","/api/arranjo/fx_catalogo","/api/midi_studio/patches","/api/biblioteca","/api/qualidade/historico"):
+    for url in ("/","/web/arranjo.js","/web/midi_studio.js","/web/loops_studio.js","/api/loops/catalogo","/api/treino/status","/api/arranjo/projetos","/api/arranjo/fx_catalogo","/api/midi_studio/patches","/api/biblioteca","/api/qualidade/historico"):
         response=c.get(url)
         if response.status_code!=200:raise RuntimeError(f"{url}: HTTP {response.status_code}")
         response.close()
@@ -32,6 +32,12 @@ def main():
     import efeitos_arranjo as fx
     z=fx.cadeia(y.copy(),fx.validar_cadeia([{"tipo":"limiter","params":{"ceiling_db":-6}}],set()))
     assert z.shape==y.shape
-    print("ORFEU: núcleo, backend, FFmpeg, MIDI, sintetizador e FX verificados.")
+    from loops_studio import renderizar
+    import tempfile
+    with tempfile.TemporaryDirectory() as tmp:
+        pads=[{"passos":[127]+[0]*15}]+[{"passos":[0]*16} for _ in range(5)]
+        loop,meta=renderizar(imageio_ffmpeg.get_ffmpeg_exe(),tmp,{"pads":pads})
+        assert loop.shape==(96000,2) and meta["hits"]==1
+    print("ORFEU: núcleo, backend, FFmpeg, MIDI, sintetizador, FX e loops verificados.")
 if __name__=="__main__":
     main()
