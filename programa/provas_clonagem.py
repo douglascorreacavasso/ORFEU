@@ -13,6 +13,7 @@ import threading
 import zipfile
 from persistencia_galeria import salvar_json, salvar_texto
 from medir_evidencias import read_pcm, describe, compare, text_score
+from triagem_clonagem import avaliar, registrar_historico, resumo
 
 COLS=(("original","1 · Original"),("voz_a","2 · Outra voz A"),
       ("pt","3 · Voz original em português"),("instrumentos","4 · Voz original / outros instrumentos"),
@@ -79,6 +80,10 @@ def render(root):
             except (OSError,ValueError):continue
         esc=lambda x:html.escape(str(x if x is not None else ""),quote=True)
         parts=['<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ORFEU | Matriz de evidências</title><style>body{background:#0a0f1e;color:#dbeafe;font:15px system-ui;margin:22px}h1{color:#5ce1e6}p{max-width:1000px;color:#afc9df}table{border-collapse:separate;border-spacing:5px;min-width:1500px;width:100%;table-layout:fixed}th,td{background:#111a2e;border:1px solid #2f5274;border-radius:8px;padding:12px;vertical-align:top}th{color:#5ce1e6;position:sticky;top:0}audio{width:100%;height:42px}small{display:block;color:#abc4da;margin:8px 0}.lyrics{max-height:170px;overflow:auto;line-height:1.85}.lyrics span{padding:2px 3px;cursor:pointer}.lyrics .on{background:#5ce1e6;color:#0a0f1e;border-radius:4px}.pending{color:#ffc66d}a{color:#5ce1e6}.scroll{overflow:auto}caption{text-align:left;margin:8px}h3{margin:0 0 8px;color:#fff}</style><h1>ORFEU · Matriz de evidências de clonagem</h1><p>Uma linha por música, seis colunas. Os áudios e a letra reconhecida com tempos próprios ficam nesta pasta; copie a pasta inteira ou baixe o ZIP. Reprodução gerada é candidata, não comprovação de 100% de fidelidade. A identidade vocal, melodia, ritmo, instrumentação e letra exigem validação independente.</p><div class="scroll"><table><thead><tr>']
+        summary=resumo(root)
+        # The aggregate counts candidates, never songs declared successful.
+        banner="<p><b>Triagem técnica:</b> "+esc(" · ".join(k+": "+str(v) for k,v in summary["candidatas_por_estado"].items()) or "sem avaliações")+". Limiares experimentais; revisão humana necessária.</p>"
+        parts[0]=parts[0].replace('<div class="scroll"><table>',banner+'<div class="scroll"><table>',1)
         parts.extend("<th>"+esc(label)+"</th>" for _,label in COLS);parts.append("</tr></thead><tbody>")
         for row in rows:
             parts.append("<tr>")
@@ -125,6 +130,15 @@ def render(root):
                             " · ataques "+esc(val(backing["correlacao_ataques"]))+"</small>")
                         parts.append("<small>Grupos estimados pelo Demucs; não certificam troca de instrumentos.</small>")
                         parts.append(melody_chart(deep.get("linha_melodica",[])))
+                    gate=item.get("triagem") or {}
+                    if gate:
+                        parts.append('<details style="border:1px solid #425976;padding:8px;border-radius:6px"><summary>Triagem: '+esc(gate["estado"])+'</summary><small>Limiares experimentais. Nenhuma conclusão sobre identidade vocal.</small>')
+                        for t in gate["criterios"]:
+                            val=t.get("valor")
+                            criterion=esc(t["criterio"])+": "+esc(t["estado"])+" · "+esc(val if val is not None else "sem medida")
+                            if "limiar" in t:criterion+=" ("+esc(t["operador"])+" "+esc(t["limiar"])+")"
+                            parts.append("<small>"+criterion+" — "+esc(t["acao"])+"</small>")
+                        parts.append("</details>")
                     parts.append('<div class="lyrics">')
                     for word in item.get("palavras",[]):
                         parts.append('<span data-a="'+esc(word["inicio"])+'" data-b="'+esc(word["fim"])+'">'+esc(word["texto"])+'</span> ')
@@ -170,7 +184,7 @@ def audit_row(root,key,ff,deep=False,separator=None):
     with LOCK:
         row=json.loads(manifest.read_text(encoding="utf-8"))
         if row.get("id")!=key:raise ValueError("Manifesto incompatível.")
-        seen={};source=None;deep_source=None;deep_error=None;counts={"integridade_ok":0,"falhas":0,"repetidos":0}
+        seen={};source=None;source_hash=None;deep_source=None;deep_error=None;counts={"integridade_ok":0,"falhas":0,"repetidos":0}
         if deep:
             from medir_vozes_e_faixas import analyse,compare_stems,demucs_cpu,archive_stems
             separator=separator or demucs_cpu
@@ -187,7 +201,7 @@ def audit_row(root,key,ff,deep=False,separator=None):
                     item["pcm_sha256"]=sig["pcm_sha256"];item["duracao_s"]=round(sig["duracao"],3)
                     counts["integridade_ok"]+=1
                     if kind=="original":
-                        source=sig
+                        source=sig;source_hash=item["sha256"]
                         if deep:
                             try:
                                 separated,sr=separator(path)
@@ -201,13 +215,19 @@ def audit_row(root,key,ff,deep=False,separator=None):
                             item["duplicado_de"]=seen[fingerprint];counts["repetidos"]+=1
                         if kind!="fala":
                             item["medidas"]=compare(source,sig) if source else {"erro":"Original sem integridade confirmada."}
+                            provenance={"original":source_hash,"candidata":item["sha256"]}
+                            if not deep and item.get("origem_medidas_separadas")!=provenance:
+                                item.pop("medidas_separadas",None);item.pop("faixas_auditoria",None)
+                                item.pop("origem_medidas_separadas",None)
                             if deep:
                                 try:
                                     if deep_source is None:raise ValueError(deep_error or "Original sem separação disponível.")
                                     separated,sr=separator(path)
                                     item["medidas_separadas"]=compare_stems(deep_source,analyse(separated,sr))
                                     item["faixas_auditoria"]=archive_stems(folder,item["sha256"],separated,sr)
+                                    item["origem_medidas_separadas"]=provenance
                                 except Exception as exc:
+                                    item.pop("origem_medidas_separadas",None)
                                     item["medidas_separadas"]={"erro":str(exc)[:200]}
                                     item.pop("faixas_auditoria",None)
                     seen.setdefault(sig["pcm_sha256"],kind+":"+path.name)
@@ -215,6 +235,13 @@ def audit_row(root,key,ff,deep=False,separator=None):
                     item["integridade"]="falha: "+str(exc)[:200];counts["falhas"]+=1
                     item.pop("medidas_separadas",None)
                     item.pop("faixas_auditoria",None)
+                    item.pop("origem_medidas_separadas",None)
+                if kind!="original":
+                    item["triagem"]=avaliar(kind,item,source_hash)
+        gates=[item["triagem"]["estado"] for kind,cell in row.get("celulas",{}).items() if kind!="original" for item in cell.get("audios",[]) if "triagem" in item]
+        counts["triagem"]={state:gates.count(state) for state in sorted(set(gates))}
+        try:counts["episodios_locais"]=registrar_historico(folder,row)
+        except (OSError,ValueError,TypeError) as exc:counts["historico_aviso"]=str(exc)[:300]
         row["auditoria"]=counts;salvar_json(manifest,row);render(root)
         return counts
 
@@ -227,6 +254,7 @@ def gerar_linha(root,key,nome,wav,vocal,ref,start,duration,lang,model,ff,clone,c
     if manifest.is_file():
         previous=json.loads(manifest.read_text(encoding="utf-8"))
         row["celulas"]=previous.get("celulas",{})
+        if "auditoria" in previous:row["auditoria"]=previous["auditoria"]
         # All versions must continue to reference the exact same original clip.
         start=row["inicio"]=previous.get("inicio",start)
         duration=row["duracao"]=previous.get("duracao",duration)
@@ -315,4 +343,6 @@ def gerar_linha(root,key,nome,wav,vocal,ref,start,duration,lang,model,ff,clone,c
                 try:evidence["medidas"]=compare(source_signal,describe(read_pcm(ff,folder/Path(evidence["arquivo"]).name)))
                 except Exception as e:evidence["medidas"]={"erro":str(e)[:200]}
         save()
-    return row
+    stage("Matriz · triagem técnica de candidatas")
+    audit_row(root,row["id"],ff)
+    return json.loads(manifest.read_text(encoding="utf-8"))

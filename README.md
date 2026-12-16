@@ -38,3 +38,7 @@ Síntese avançada por canal: quatro osciladores, segundo oscilador com detune, 
 ### Samples e loops
 
 Bateria sintética de seis pads com sequenciador de 16 passos, samples do acervo, BPM, swing, exportação WAV/MIDI e envio ao Arranjador. Consulte [etapa 11](documentos/PARIDADE_ETAPA_11_20261215.md).
+
+### Triagem de clonagem
+
+A matriz de treinamento inclui critérios experimentais por candidata, diagnóstico e histórico local de avaliações. Não certifica identidade vocal nem treina pesos. Consulte [etapa 12A](documentos/PARIDADE_ETAPA_12A_20261216.md).

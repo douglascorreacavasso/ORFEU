@@ -55,6 +55,15 @@ class DeepAuditTest(unittest.TestCase):
             audit_row(root,key,imageio_ffmpeg.get_ffmpeg_exe(),deep=True,separator=fake)
             item=json.loads(manifest.read_text())["celulas"]["instrumentos"]["audios"][0]
             self.assertIn("melodia",item["medidas_separadas"])
+            self.assertIn("melodia_50_cents",item["triagem"]["falhas"])
+            self.assertEqual(item["triagem"]["estado"],"reprovada na triagem")
+            self.assertTrue((folder/"historico_avaliacoes.json").is_file())
+            audit_row(root,key,imageio_ffmpeg.get_ffmpeg_exe(),deep=False)
+            updated=json.loads(manifest.read_text())["celulas"]["instrumentos"]["audios"][0]
+            self.assertEqual(updated["medidas_separadas"],item["medidas_separadas"])
+            self.assertEqual(updated["triagem"],item["triagem"])
+            history=json.loads((folder/"historico_avaliacoes.json").read_text())
+            self.assertEqual(len(history["episodios"]),1)
             self.assertEqual(item["medidas_separadas"]["sobreposicao_grupos"],0.)
             self.assertEqual(digest(folder/"candidata.wav"),candidate["sha256"])
             self.assertIn("Melodia vocal", (root/"index.html").read_text())

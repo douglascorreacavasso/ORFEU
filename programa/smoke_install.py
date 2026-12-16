@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 def main():
-    for mod in ("flask","numpy","soundfile","imageio_ffmpeg","librosa","psutil","webview","mido","arranjo","warp_musical","midi_studio","sintetizador","efeitos_arranjo","loops_studio"):
+    for mod in ("flask","numpy","soundfile","imageio_ffmpeg","librosa","psutil","webview","mido","arranjo","warp_musical","midi_studio","sintetizador","efeitos_arranjo","loops_studio","triagem_clonagem"):
         importlib.import_module(mod)
     import imageio_ffmpeg
     r=subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(),"-hide_banner","-filters"],capture_output=True,text=True,timeout=30,check=True)
@@ -14,7 +14,7 @@ def main():
         if f not in r.stdout:raise RuntimeError("FFmpeg sem filtro "+f)
     from backend import app
     c=app.test_client()
-    for url in ("/","/web/arranjo.js","/web/midi_studio.js","/web/loops_studio.js","/api/loops/catalogo","/api/treino/status","/api/arranjo/projetos","/api/arranjo/fx_catalogo","/api/midi_studio/patches","/api/biblioteca","/api/qualidade/historico"):
+    for url in ("/","/web/arranjo.js","/web/midi_studio.js","/web/loops_studio.js","/api/loops/catalogo","/api/treino/matriz/resumo","/api/treino/status","/api/arranjo/projetos","/api/arranjo/fx_catalogo","/api/midi_studio/patches","/api/biblioteca","/api/qualidade/historico"):
         response=c.get(url)
         if response.status_code!=200:raise RuntimeError(f"{url}: HTTP {response.status_code}")
         response.close()

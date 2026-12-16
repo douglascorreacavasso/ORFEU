@@ -33,11 +33,11 @@ jobs:
       - name: Testar MIDI e arranjo Windows
         if: runner.os == 'Windows'
         shell: cmd
-        run: cd programa && venv\Scripts\python.exe -m unittest test_midi_studio test_arranjo test_loops_studio
+        run: cd programa && venv\Scripts\python.exe -m unittest test_midi_studio test_arranjo test_loops_studio test_triagem_clonagem
       - name: Testar MIDI e arranjo Linux/macOS
         if: runner.os != 'Windows'
         shell: bash
-        run: cd programa && venv/bin/python -m unittest test_midi_studio test_arranjo test_loops_studio
+        run: cd programa && venv/bin/python -m unittest test_midi_studio test_arranjo test_loops_studio test_triagem_clonagem
       - name: Guardar log Windows
         if: always() && runner.os == 'Windows'
         uses: actions/upload-artifact@v4

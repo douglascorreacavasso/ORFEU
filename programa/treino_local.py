@@ -350,6 +350,7 @@ class Treino:
                             palavras=row["celulas"]["original"]["audios"][0]["palavras"])
                     except Exception as exc:result["grafo_aviso"]=str(exc)[:300]
                 result["matriz"]=key
+                result["matriz_triagem"]=row.get("auditoria",{}).get("triagem",{})
                 result["matriz_geradas"]=sum(c.get("estado") in ("original","gerado · não validado") for c in row["celulas"].values())
                 self.partial=dict(result)
             if self.cover:
@@ -402,6 +403,11 @@ def registrar(app,data,output,cover_fn=None,prepare_cover=None,library_fn=None,p
                 data=request.get_json(silent=True) or {}
                 return jsonify(audit_row(treino.prova_root,str(data.get("id","")),_ff(),deep=data.get("profunda") is True))
             except (OSError,ValueError,TypeError,KeyError) as exc:return jsonify(erro=str(exc)[:300]),400
+    @app.get("/api/treino/matriz/resumo")
+    def treino_matriz_resumo():
+        from triagem_clonagem import resumo
+        from provas_clonagem import LOCK
+        with LOCK:return jsonify(resumo(treino.prova_root))
     @app.get("/api/treino/matriz/zip")
     def treino_matriz_zip():
         from provas_clonagem import archive
