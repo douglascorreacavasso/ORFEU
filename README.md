@@ -42,3 +42,5 @@ Bateria sintética de seis pads com sequenciador de 16 passos, samples do acervo
 ### Triagem de clonagem
 
 A matriz de treinamento inclui critérios experimentais por candidata, diagnóstico e histórico local de avaliações. Não certifica identidade vocal nem treina pesos. Consulte [etapa 12A](documentos/PARIDADE_ETAPA_12A_20261216.md).
+
+A matriz permite retentativas controladas (0–2 por célula), preserva candidatas e indica preferência técnica provisória. Auditoria profunda é opcional. Consulte [etapa 12B](documentos/PARIDADE_ETAPA_12B_20261216.md).

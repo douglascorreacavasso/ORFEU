@@ -77,6 +77,8 @@ class Treino:
         self.provas = False
         self.prova_alternativas = []
         self.prova_cantor = ''
+        self.prova_retentativas = 0
+        self.prova_profunda = False
         self.prova_cover = None
         self.prova_root = self.data / 'provas_clonagem'
         self.voice_root = self.data / 'grafo_vozes'
@@ -115,7 +117,7 @@ class Treino:
                     "resultados": [{k:v for k,v in r.items() if k!="texto"} for r in rec[-100:]],
                     "total_historico":len(rec)}
 
-    def iniciar(self, folder, continuous, retry, cover=False, provas=False, alternativas=(), cantor=''):
+    def iniciar(self, folder, continuous, retry, cover=False, provas=False, alternativas=(), cantor='', retentativas=0, profunda=False):
         with self.lock:
             if self.worker and self.worker.is_alive():
                 raise ValueError("Já há uma bateria em execução.")
@@ -133,6 +135,9 @@ class Treino:
                 raise ValueError("Motor de cover não integrado.")
             self.cover = bool(cover)
             self.provas=bool(provas);self.prova_cantor=str(cantor or '')[:160]
+            from retentativas_clonagem import validar_limite
+            self.prova_retentativas=validar_limite(retentativas) if self.provas else 0
+            self.prova_profunda=bool(self.provas and profunda is True)
             self.prova_alternativas=[]
             if self.provas:
                 from provas_clonagem import digest
@@ -152,7 +157,9 @@ class Treino:
             self.root = str(p)
             if retry:
                 self.records = {k:r for k,r in self.records.items()
-                                if not (r.get("pasta")==self.root and (r.get("estado")=="erro" or (self.provas and r.get("matriz") and r.get("matriz_geradas",0)<6)))}
+                                if not (r.get("pasta")==self.root and (r.get("estado")=="erro" or (self.provas and r.get("matriz") and (r.get("matriz_geradas",0)<6 or
+                                    (self.prova_retentativas>r.get("matriz_limite_retentativas",0)
+                                     and (not r.get("matriz_triagem") or r["matriz_triagem"].get("reprovada na triagem",0)>0))))))}
             self.stop.clear()
             self.pause.clear()
             self.state.update(estado="rodando", etapa="Inventário", atual="", total=0,
@@ -341,7 +348,8 @@ class Treino:
                     return self.prova_cover(*args)
                 start=max(0,best.start-1)
                 row=gerar_linha(self.prova_root,key,path.name,wav,vocal,ref,start,35,lang,self.model,ff,
-                                MV.gerar_clonado,musical,translate,stage,self.prova_alternativas,self.prova_cantor)
+                                MV.gerar_clonado,musical,translate,stage,self.prova_alternativas,self.prova_cantor,
+                                retentativas=self.prova_retentativas,profunda=self.prova_profunda)
                 if self.prova_cantor and row.get("celulas",{}).get("original",{}).get("audios"):
                     try:
                         from grafo_vozes import Graph,decode
@@ -351,6 +359,8 @@ class Treino:
                     except Exception as exc:result["grafo_aviso"]=str(exc)[:300]
                 result["matriz"]=key
                 result["matriz_triagem"]=row.get("auditoria",{}).get("triagem",{})
+                result["matriz_limite_retentativas"]=self.prova_retentativas
+                result["matriz_retentativas"]=sum(len(c.get("retentativas",[])) for c in row["celulas"].values())
                 result["matriz_geradas"]=sum(c.get("estado") in ("original","gerado · não validado") for c in row["celulas"].values())
                 self.partial=dict(result)
             if self.cover:
@@ -444,7 +454,7 @@ def registrar(app,data,output,cover_fn=None,prepare_cover=None,library_fn=None,p
         if d.get("autorizado") is not True:
             return jsonify(erro="Confirme autorização para usar e clonar as vozes."),400
         try:
-            treino.iniciar(d.get("pasta"), d.get("continuo") is True,d.get("repetir_falhas") is True,d.get("cover") is True,d.get("provas") is True,d.get("alternativas",[]),d.get("cantor",""))
+            treino.iniciar(d.get("pasta"), d.get("continuo") is True,d.get("repetir_falhas") is True,d.get("cover") is True,d.get("provas") is True,d.get("alternativas",[]),d.get("cantor",""),d.get("retentativas",0),d.get("profunda") is True)
             return jsonify(treino.status())
         except (ValueError,OSError,TypeError) as exc:
             return jsonify(erro=str(exc)),400

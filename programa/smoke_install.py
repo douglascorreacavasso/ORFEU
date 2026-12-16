@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 def main():
-    for mod in ("flask","numpy","soundfile","imageio_ffmpeg","librosa","psutil","webview","mido","arranjo","warp_musical","midi_studio","sintetizador","efeitos_arranjo","loops_studio","triagem_clonagem"):
+    for mod in ("flask","numpy","soundfile","imageio_ffmpeg","librosa","psutil","webview","mido","arranjo","warp_musical","midi_studio","sintetizador","efeitos_arranjo","loops_studio","triagem_clonagem","retentativas_clonagem"):
         importlib.import_module(mod)
     import imageio_ffmpeg
     r=subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(),"-hide_banner","-filters"],capture_output=True,text=True,timeout=30,check=True)

@@ -11,6 +11,8 @@ import subprocess
 import tempfile
 import threading
 import zipfile
+import uuid
+from retentativas_clonagem import validar_limite, escolher, instrucoes
 from persistencia_galeria import salvar_json, salvar_texto
 from medir_evidencias import read_pcm, describe, compare, text_score
 from triagem_clonagem import avaliar, registrar_historico, resumo
@@ -92,10 +94,17 @@ def render(root):
                 parts.append("<td><h3>"+esc(row.get("nome"))+"</h3><small>"+esc(row.get("cantor") or "Identidade não confirmada")+" · "+esc(label)+"</small>")
                 parts.append('<small class="pending">'+esc(cell.get("estado","pendente"))+" · "+esc(cell.get("motivo",""))+"</small>")
                 if key=="original":parts.append('<button hidden class="audit" data-id="'+esc(row["id"])+'">Reavaliar arquivos desta linha</button><button hidden class="audit deep" data-id="'+esc(row["id"])+'">Auditoria vocal e instrumental (CPU)</button><small class="audit-status" role="status"></small>')
+                attempts=cell.get("retentativas",[])
+                if attempts:
+                    parts.append("<small>Retentativas registradas: "+esc(len(attempts))+"</small>")
+                    for a in attempts:
+                        parts.append("<small>"+esc(a.get("estado"))+" · "+esc(a.get("motivo",""))+"</small>")
                 for item in cell.get("audios",[]):
                     rel="musicas/"+row["id"]+"/"+Path(item["arquivo"]).name
                     if not (root/rel).is_file():
                         parts.append('<small class="pending">Arquivo ausente</small>');continue
+                    if item.get("arquivo")==cell.get("preferida_tecnica"):
+                        parts.append("<small>Preferida técnica provisória · escuta humana necessária</small>")
                     if item.get("integridade"):parts.append("<small>Integridade: "+esc(item["integridade"])+"</small>")
                     if item.get("duplicado_de"):parts.append("<small class=\"pending\">PCM repetido de "+esc(item["duplicado_de"])+"; transformação não demonstrada.</small>")
                     parts.append('<section><small>'+esc(item.get("rotulo"))+'</small><audio controls preload="none" src="'+esc(rel)+'"></audio><a download href="'+esc(rel)+'">Baixar áudio</a>')
@@ -238,6 +247,8 @@ def audit_row(root,key,ff,deep=False,separator=None):
                     item.pop("origem_medidas_separadas",None)
                 if kind!="original":
                     item["triagem"]=avaliar(kind,item,source_hash)
+        for kind in ("voz_a","pt","instrumentos","voz_b"):
+            if kind in row.get("celulas",{}):escolher(row["celulas"][kind])
         gates=[item["triagem"]["estado"] for kind,cell in row.get("celulas",{}).items() if kind!="original" for item in cell.get("audios",[]) if "triagem" in item]
         counts["triagem"]={state:gates.count(state) for state in sorted(set(gates))}
         try:counts["episodios_locais"]=registrar_historico(folder,row)
@@ -245,8 +256,9 @@ def audit_row(root,key,ff,deep=False,separator=None):
         row["auditoria"]=counts;salvar_json(manifest,row);render(root)
         return counts
 
-def gerar_linha(root,key,nome,wav,vocal,ref,start,duration,lang,model,ff,clone,cover,translate,stage,alternates=(),cantor=""):
-    """Run one measured attempt per cell, checkpoint after each. No placeholder audio."""
+def gerar_linha(root,key,nome,wav,vocal,ref,start,duration,lang,model,ff,clone,cover,translate,stage,alternates=(),cantor="",retentativas=0,profunda=False):
+    """Generate and optionally retry measured failures; checkpoint each attempt."""
+    retentativas=validar_limite(retentativas)
     if not re.fullmatch(r"[0-9a-f]{64}",key):raise ValueError("ID de música inválido.")
     root=Path(root);folder=root/"musicas"/key;folder.mkdir(parents=True,exist_ok=True)
     manifest=folder/"manifest.json"
@@ -265,12 +277,22 @@ def gerar_linha(root,key,nome,wav,vocal,ref,start,duration,lang,model,ff,clone,c
     def attempt(key,fn):
         stage("Matriz · "+dict(COLS)[key])
         existing=row["celulas"].get(key,{})
-        if existing.get("estado") in ("original","gerado · não validado") and existing.get("audios") and all((folder/Path(x["arquivo"]).name).is_file() and x.get("sha256")==digest(folder/Path(x["arquivo"]).name) for x in existing["audios"]):return
+        musical=key in ("voz_a","pt","instrumentos","voz_b")
+        old=existing.get("audios",[])
+        def intact(x):
+            path=folder/Path(x["arquivo"]).name
+            return not path.is_symlink() and path.is_file() and x.get("sha256")==digest(path)
+        if old and (any(map(intact,old)) if musical else all(map(intact,old))):return
+        if key=="original" and old:
+            raise ValueError("Original arquivado alterado; restaure o arquivo conforme o hash antes de continuar.")
         try:
             items=fn()
-            row["celulas"][key]={"estado":"original" if key=="original" else "gerado · não validado","audios":items}
+            row["celulas"][key]={**existing,"estado":"original" if key=="original" else "gerado · não validado","audios":old+items if musical else items}
+            row["celulas"][key].pop("motivo",None)
         except Exception as e:
-            row["celulas"][key]={"estado":"bloqueado / falhou","motivo":str(e)[:400],"audios":[]}
+            from treino_local import Interrompido
+            if isinstance(e,Interrompido):raise
+            row["celulas"][key]={**existing,"estado":"bloqueado / falhou","motivo":str(e)[:400],"audios":old if musical else []}
         save()
     def cut(source,target):
         subprocess.run([ff,"-nostdin","-y","-v","error","-ss",str(start),"-i",str(source),"-t",str(duration),"-ac","2","-ar","44100",str(target)],check=True,timeout=180,capture_output=True)
@@ -307,15 +329,29 @@ def gerar_linha(root,key,nome,wav,vocal,ref,start,duration,lang,model,ff,clone,c
             items.append(item(dest,"Fala "+code.upper(),phrase,language=code))
         return items
     attempt("fala",speech)
-    def variant(key,requested,language,voice,prompt):
+    tasks={}
+    def variant(key,requested,language,voice,prompt,extra=""):
+        tasks[key]=(requested,language,voice,prompt)
         if not cover:raise RuntimeError("Motor musical não habilitado.")
         if not lyrics:raise RuntimeError("Letra original não reconhecida neste trecho.")
         if not voice:raise RuntimeError("Selecione uma referência vocal alternativa autorizada.")
         if key in ("voz_a","voz_b") and digest(voice) in (digest(ref),digest(isolated),digest(original)):raise RuntimeError("Referência alternativa idêntica ao áudio de origem.")
-        out=Path(cover(str(original),requested,language,str(voice),prompt,duration))
-        dest=folder/(key+out.suffix.lower());shutil.copyfile(out,dest)
-        evidence=item(dest,"Candidata ACE-Step",requested,language=language)
-        evidence["referencia_sha256"]=digest(voice)
+        ref_hash=digest(voice)
+        full_prompt=prompt+(" "+extra if extra else "")
+        out=Path(cover(str(original),requested,language,str(voice),full_prompt,duration))
+        suffix=out.suffix.lower()
+        if suffix not in (".wav",".mp3",".flac",".ogg",".m4a",".aac",".opus"):raise ValueError("Formato de candidata não aceito.")
+        dest=folder/(key+"_"+uuid.uuid4().hex+suffix)
+        with tempfile.TemporaryDirectory(dir=folder,prefix=".candidata-") as tmp:
+            pending=Path(tmp)/dest.name;shutil.copyfile(out,pending)
+            evidence=item(pending,"Candidata ACE-Step",requested,language=language)
+            if source_signal and evidence["pcm_sha256"]==source_signal["pcm_sha256"]:
+                raise RuntimeError("PCM idêntico ao original; transformação não demonstrada.")
+            if digest(voice)!=ref_hash:raise ValueError("Referência alterada durante geração.")
+            os.replace(pending,dest)
+        evidence["referencia_sha256"]=ref_hash
+        evidence["idioma_geracao"]=language
+        evidence["prompt_geracao"]=full_prompt
         try:
             if source_signal is None:raise ValueError("Original sem medidas disponíveis.")
             evidence["medidas"]=compare(source_signal,describe(read_pcm(ff,dest)))
@@ -325,16 +361,23 @@ def gerar_linha(root,key,nome,wav,vocal,ref,start,duration,lang,model,ff,clone,c
         return [evidence]
     a=alternates[0] if len(alternates)>0 else None
     b=alternates[1] if len(alternates)>1 else None
-    attempt("voz_a",lambda:variant("voz_a",lyrics,lang,a,"different target singer, preserve the same melody, lyrics, tempo, phrasing and original instruments"))
-    def portuguese():
-        if lang=="pt":raise RuntimeError("A música já está em português; tradução para português não é um teste de mudança de idioma.")
-        if not lyrics:raise RuntimeError("Letra não reconhecida.")
-        translated=translate([lyrics],lang,"pt")[0]
-        if not translated.strip():raise RuntimeError("Tradução vazia.")
-        return variant("pt",translated,"pt",isolated,"original singer identity, same melody, rhythm and arrangement, sing the translated lyrics in Brazilian Portuguese")
-    attempt("pt",portuguese)
-    attempt("instrumentos",lambda:variant("instrumentos",lyrics,lang,isolated,"same singer and original lyrics, same melody and rhythm, replace instrumentation with acoustic strings, marimba, upright bass and brushed percussion"))
-    attempt("voz_b",lambda:variant("voz_b",lyrics,lang,b,"different target singer, exactly the same lyrics, melody and rhythm, alternate arrangement with synthesizer, electric piano, bass and percussion"))
+    prompts={
+        "voz_a":"different target singer, preserve the same melody, lyrics, tempo, phrasing and original instruments",
+        "pt":"original singer identity, same melody, rhythm and arrangement, sing the translated lyrics in Brazilian Portuguese",
+        "instrumentos":"same singer and original lyrics, same melody and rhythm, replace instrumentation with acoustic strings, marimba, upright bass and brushed percussion",
+        "voz_b":"different target singer, exactly the same lyrics, melody and rhythm, alternate arrangement with synthesizer, electric piano, bass and percussion",
+    }
+    voices={"voz_a":a,"pt":isolated,"instrumentos":isolated,"voz_b":b}
+    def generate_first(kind):
+        requested,language=lyrics,lang
+        if kind=="pt":
+            if lang=="pt":raise RuntimeError("A música já está em português; tradução para português não é um teste de mudança de idioma.")
+            if not lyrics:raise RuntimeError("Letra não reconhecida.")
+            requested=translate([lyrics],lang,"pt")[0];language="pt"
+            if not requested.strip():raise RuntimeError("Tradução vazia.")
+        return variant(kind,requested,language,voices[kind],prompts[kind])
+    for kind in ("voz_a","pt","instrumentos","voz_b"):
+        attempt(kind,lambda k=kind:generate_first(k))
     # Backfill measurements on valid previous candidates without replacing audio.
     if source_signal:
         for key in ("voz_a","pt","instrumentos","voz_b"):
@@ -344,5 +387,46 @@ def gerar_linha(root,key,nome,wav,vocal,ref,start,duration,lang,model,ff,clone,c
                 except Exception as e:evidence["medidas"]={"erro":str(e)[:200]}
         save()
     stage("Matriz · triagem técnica de candidatas")
-    audit_row(root,row["id"],ff)
-    return json.loads(manifest.read_text(encoding="utf-8"))
+    def reevaluate():
+        nonlocal row
+        audit_row(root,row["id"],ff,deep=profunda is True)
+        row=json.loads(manifest.read_text(encoding="utf-8"))
+    reevaluate()
+    if retentativas:
+        for kind in ("voz_a","pt","instrumentos","voz_b"):
+            while True:
+                cell=row["celulas"].get(kind,{})
+                history=cell.get("retentativas",[])
+                if len(history)>=retentativas:break
+                best=escolher(cell)
+                hints=instrucoes(best) if best else []
+                voice=voices[kind]
+                if not hints or not voice or not Path(voice).is_file() or not cover:break
+                if best.get("referencia_sha256")!=digest(voice) or not best.get("texto_pedido"):break
+                # Legacy candidates had no explicit generation language. Recover it
+                # from the task only when the reference and requested words match.
+                language="pt" if kind=="pt" else lang
+                if best.get("idioma_geracao",language)!=language:break
+                best["idioma_geracao"]=language
+                stage("Matriz · retentativa "+str(len(history)+1)+"/"+str(retentativas)+" · "+kind)
+                event={"id":uuid.uuid4().hex,"estado":"iniciada","base":best["arquivo"],
+                       "falhas":list(best["triagem"]["falhas"]),"instrucoes":hints}
+                cell.setdefault("retentativas",[]).append(event);save()
+                try:
+                    items=variant(kind,best["texto_pedido"],language,voice,prompts[kind]," ".join(hints))
+                except Exception as exc:
+                    # A cooperative stop from the training callback must propagate.
+                    from treino_local import Interrompido
+                    if isinstance(exc,Interrompido):raise
+                    event.update(estado="falhou",motivo=str(exc)[:300]);save()
+                    break
+                cell["audios"].extend(items)
+                event.update(estado="gerada · não validada",arquivo=items[0]["arquivo"]);save()
+                stage("Matriz · medindo nova candidata")
+                reevaluate()
+                cell=row["celulas"][kind]
+                event=next(x for x in cell["retentativas"] if x["id"]==event["id"])
+                event["estado"]="avaliada"
+                event["preferida_tecnica"]=cell.get("preferida_tecnica")
+                save()
+    return row

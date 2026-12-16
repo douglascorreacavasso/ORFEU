@@ -44,7 +44,8 @@ class MedidasTest(unittest.TestCase):
             manifest=folder/"manifest.json";manifest.write_text(json.dumps(row))
             before=digest(folder/"original.wav")
             result=audit_row(root,key,imageio_ffmpeg.get_ffmpeg_exe())
-            self.assertEqual(result,{"integridade_ok":3,"falhas":1,"repetidos":1})
+            self.assertEqual(result,{"integridade_ok":3,"falhas":1,"repetidos":1,
+                                     "triagem":{"reprovada na triagem":3},"episodios_locais":3})
             saved=json.loads(manifest.read_text())
             self.assertTrue(saved["celulas"]["voz_a"]["audios"][0]["medidas"]["pcm_identico"])
             self.assertIn("Hash divergente",saved["celulas"]["voz_b"]["audios"][0]["integridade"])
