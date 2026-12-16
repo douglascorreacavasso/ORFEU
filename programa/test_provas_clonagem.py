@@ -1,6 +1,7 @@
 import json,tempfile,unittest,zipfile
 from pathlib import Path
 from provas_clonagem import render,archive,COLS
+from test_integridade_faixas import IntegridadeFaixasTest
 
 class MatrizTest(unittest.TestCase):
     def test_portavel_e_sem_aprovacao_falsa(self):

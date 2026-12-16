@@ -105,10 +105,10 @@ def archive_stems(folder,source_hash,faixas,sr):
     Float audio is encoded as WAV PCM16 without individual normalization.
     A common gain avoids clipping while retaining relative levels.
     """
-    import hashlib
     import os
     import tempfile
     import wave
+    from integridade_faixas import publicar_faixa, validar_faixas
     from pathlib import Path
     folder=Path(folder)
     names=("vocals",*GROUPS)
@@ -116,25 +116,24 @@ def archive_stems(folder,source_hash,faixas,sr):
         raise ValueError("Hash de origem inválido.")
     if not all(k in faixas for k in names):raise ValueError("Separação incompleta.")
     tracks={k:mono16(faixas[k],sr) for k in names}
+    if len({len(v) for v in tracks.values()})!=1:raise ValueError("Faixas com durações divergentes.")
     n=min(map(len,tracks.values()))
     if n<1 or n>121*SR:raise ValueError("Duração de faixa inválida.")
     peak=max(float(np.max(np.abs(v[:n]))) for v in tracks.values())
     gain=min(1.,.999/max(peak,1e-12))
     result=[]
     for k in names:
-        name="faixa_"+source_hash+"_"+k+".wav"
-        path=folder/name
         fd,tmp=tempfile.mkstemp(prefix=".stem_",suffix=".tmp",dir=folder)
         os.close(fd)
         try:
             data=np.rint(np.clip(tracks[k][:n]*gain,-1.,1.)*32767).astype("<i2")
             with wave.open(tmp,"wb") as out:
                 out.setnchannels(1);out.setsampwidth(2);out.setframerate(SR);out.writeframes(data.tobytes())
-            os.replace(tmp,path)
+            name,sha=publicar_faixa(folder,tmp,source_hash,k)
         finally:
             if os.path.exists(tmp):os.unlink(tmp)
-        with path.open("rb") as f:sha=hashlib.file_digest(f,"sha256").hexdigest() if hasattr(hashlib,"file_digest") else hashlib.sha256(f.read()).hexdigest()
         result.append({"grupo":k,"arquivo":name,"sha256":sha,"duracao_s":round(n/SR,3),"ganho_comum":round(gain,7)})
+    validar_faixas(folder,source_hash,result)
     return result
 
 def demucs_cpu(path):

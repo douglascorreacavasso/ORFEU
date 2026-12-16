@@ -13,6 +13,8 @@ import threading
 import zipfile
 from persistencia_galeria import salvar_json, salvar_texto
 from medir_evidencias import read_pcm, describe, compare, text_score
+from integridade_faixas import validar_faixas
+import wave
 
 COLS=(("original","1 · Original"),("voz_a","2 · Outra voz A"),
       ("pt","3 · Voz original em português"),("instrumentos","4 · Voz original / outros instrumentos"),
@@ -26,6 +28,12 @@ def digest(path):
     with open(path,"rb") as f:
         for chunk in iter(lambda:f.read(1024*1024),b""):h.update(chunk)
     return h.hexdigest()
+
+def verificar_faixas_item(folder,item):
+    source=Path(folder)/Path(item["arquivo"]).name
+    if source.is_symlink() or not source.is_file() or digest(source)!=item.get("sha256"):
+        raise ValueError("Áudio de origem ausente ou hash divergente.")
+    return validar_faixas(folder,item.get("sha256"),item["faixas_auditoria"])
 
 def words(model,path,language=None):
     # Timings belong to this actual recording, never copied from the original.
@@ -132,6 +140,12 @@ def render(root):
                     parts.append("</div>")
                     tracks=item.get("faixas_auditoria",[])
                     if tracks:
+                        try:verificar_faixas_item(root/"musicas"/row["id"],item)
+                        except (OSError,ValueError,TypeError,KeyError,wave.Error,EOFError) as exc:
+                            parts.append('<small class="pending">Faixas bloqueadas: '+esc(exc)+'</small>')
+                            tracks=[]
+                    if tracks:
+                        parts.append('<small>Integridade das seis faixas verificada; qualidade acústica não certificada.</small>')
                         labels={"vocals":"Voz","drums":"Bateria","bass":"Baixo","guitar":"Guitarra","piano":"Piano","other":"Outros"}
                         parts.append('<details class="stem-list"><summary>Ouvir faixas separadas (Demucs)</summary><small>Estimativas do separador, mono 16 kHz. Não são os masters originais.</small>')
                         for track in tracks:
@@ -151,6 +165,12 @@ def archive(root):
     root=Path(root)
     with LOCK:
         render(root)
+        for manifest in (root/"musicas").glob("*/manifest.json"):
+            row=json.loads(manifest.read_text(encoding="utf-8"))
+            for cell in row.get("celulas",{}).values():
+                for item in cell.get("audios",[]):
+                    if item.get("faixas_auditoria"):
+                        verificar_faixas_item(manifest.parent,item)
         path=root/"ORFEU-matriz.zip"
         fd,tmp=tempfile.mkstemp(dir=root,suffix=".zip");os.close(fd)
         try:
