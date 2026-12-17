@@ -1542,6 +1542,22 @@ def backup():
     except (OSError,ValueError,RuntimeError) as e:return jsonify({"erro":str(e)}),422
 
 
+@app.get("/api/backup/listar")
+def backup_listar():
+    import recuperacao_local
+    return jsonify(backups=recuperacao_local.listar(APP_DIR))
+
+@app.post("/api/backup/recuperar")
+def backup_recuperar():
+    import recuperacao_local
+    try:
+        if "arquivo" in request.files:
+            return jsonify(recuperacao_local.importar_zip(APP_DIR,request.files["arquivo"].stream))
+        d=request.get_json(silent=True)
+        if not isinstance(d,dict):raise ValueError("Selecione um backup.")
+        return jsonify(recuperacao_local.recuperar_local(APP_DIR,d.get("nome")))
+    except (OSError,ValueError,RuntimeError,TypeError) as e:return jsonify(erro=str(e)),422
+
 @app.route("/api/logs")
 def logs():
     p = os.path.join(APP_DIR, "orfeu_log.txt")

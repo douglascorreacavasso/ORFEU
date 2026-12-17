@@ -52,3 +52,6 @@ Bancada de design sonoro local: batidas binaurais, monaurais e isocrônicas, fre
 ### Proteção dos dados — rodada 13A
 
 Limpar cache não apaga áudio. Retirar item da Biblioteca conserva a mídia e permite restaurar o cadastro pela lixeira em Configurações. Backup local com SHA-256 inclui os diretórios de dados, fontes e projetos, inclusive `.arranjos`, e pode ser verificado e recuperado para pasta nova. Consulte [proteção e recuperação](documentos/PROTECAO_DADOS_20261217.md). Não substitua a instalação automaticamente.
+
+### Recuperação e migração — 13B
+Configurações permite restaurar backup em duas cópias separadas: original verificado e migrado. Config, SMR e arranjos recebem apenas defaults ausentes. Instalação ativa não é substituída. ZIP sem manifesto não é aceito; não há hash histórico para comparar.
