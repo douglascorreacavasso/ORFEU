@@ -14,8 +14,9 @@ import sys
 import threading
 import json
 
-GEP_DIR = r"C:\Users\Douglas\Downloads\ARCH-NEURAL 3D-MNLS v3\FORJA\CONTRATO_GRAFO_PROGRAMAS"
-ARQ = os.environ.get("ORFEU_GEP", r"E:\NERAEL_GEP\orfeu.gep.sqlite")
+from portabilidade import path_for
+GEP_DIR = path_for("ORFEU_GEP_DIR","integracoes/gep",r"C:\Users\Douglas\Downloads\ARCH-NEURAL 3D-MNLS v3\FORJA\CONTRATO_GRAFO_PROGRAMAS")
+ARQ = path_for("ORFEU_GEP","dados_aprendizado/orfeu.gep.sqlite",r"E:\NERAEL_GEP\orfeu.gep.sqlite")
 VERSAO = "V8-E 15/11/2026"
 _lock = threading.Lock()
 

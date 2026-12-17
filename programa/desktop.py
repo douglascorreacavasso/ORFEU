@@ -111,12 +111,8 @@ def abre_janela_nativa(url):
 def abre_app_mode(url):
     """Fallback: janela de aplicativo do Edge/Chrome (parece programa, sem abas)."""
     import subprocess
-    candidatos = [
-        r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
-        r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
-        r"C:\Program Files\Google\Chrome\Application\chrome.exe",
-        r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
-    ]
+    from portabilidade import browsers
+    candidatos=browsers()
     for exe in candidatos:
         if os.path.exists(exe):
             subprocess.Popen([exe, "--app=" + url, "--window-size=1320,860"])

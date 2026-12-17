@@ -62,11 +62,15 @@ def _palavras(voz, sr, idioma):
     import sys
     import soundfile as sf
     import tempfile
-    sys.path.insert(0, r"E:\PROJETOS\ORFEU\ORIGEM_E\ORFEU_TRABALHO\TESTES_QUALIDADE")
-    import aud_base as A
-    tmp = os.path.join(tempfile.gettempdir(), f"orfeu_voz_analise_{os.getpid()}.wav")
-    sf.write(tmp, voz, sr)
+    from portabilidade import path_for
+    from pathlib import Path
+    external=Path(path_for("ORFEU_AUD_BASE_DIR","integracoes/aud_base",r"E:\PROJETOS\ORFEU\ORIGEM_E\ORFEU_TRABALHO\TESTES_QUALIDADE"))
+    if external.is_dir() and str(external) not in sys.path:sys.path.insert(0,str(external))
+    try:import aud_base as A
+    except ImportError as exc:raise RuntimeError("Análise musical avançada: configure ORFEU_AUD_BASE_DIR com aud_base autorizado.") from exc
+    fd,tmp=tempfile.mkstemp(prefix="orfeu_voz_analise_",suffix=".wav");os.close(fd)
     try:
+        sf.write(tmp, voz, sr)
         segs, info = A.whisper().transcribe(tmp, language=idioma, beam_size=1, vad_filter=True, word_timestamps=True)
         out = []
         for s in segs:

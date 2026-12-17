@@ -1,0 +1,2 @@
+# Rodada 14 — portabilidade inicial
+Resolução relativa à instalação, overrides ORFEU_ACE_DIR, ACESTEP_CHECKPOINTS_DIR, TTS_HOME, ORFEU_GEP_DIR, ORFEU_GEP, ORFEU_AUD_BASE_DIR; fallback legado Windows somente se existente. ACE-Step usa Python de venv nativo ou uv encontrado. Navegadores por plataforma; Build Tools só Windows. Arquivos temporários exclusivos na análise musical. Scripts de pesquisa históricos ainda precisam adaptação, módulos externos GEP/aud_base e modelos precisam estar instalados e autorizados. CI do núcleo não comprova inferência real.

@@ -600,7 +600,7 @@ def clonagem_disponivel():
 def xtts_modelo_local():
     if _cache_xtts is not None:
         return True
-    pasta = os.path.join(os.environ.get("TTS_HOME", r"E:\MODELOS_AI\coqui"), "tts",
+    pasta = os.path.join(__import__("portabilidade").path_for("TTS_HOME", "motores/modelos/coqui", r"E:\MODELOS_AI\coqui"), "tts",
                          "tts_models--multilingual--multi-dataset--xtts_v2")
     try:
         return all(os.path.isfile(os.path.join(pasta, n)) and os.path.getsize(os.path.join(pasta, n)) > 0
@@ -618,7 +618,7 @@ def _carregar_xtts(log=print):
     # -> input() dava EOF e a clonagem NUNCA funcionava. A aceitacao fica
     # registrada pelo proprio Coqui em tos_agreed.txt na pasta do modelo
     # (so e criada quando o Douglas aceita a licenca).
-    os.environ.setdefault("TTS_HOME", r"E:\MODELOS_AI\coqui")
+    os.environ["TTS_HOME"]=__import__("portabilidade").path_for("TTS_HOME", "motores/modelos/coqui", r"E:\MODELOS_AI\coqui")
     pasta = os.path.join(os.environ["TTS_HOME"], "tts",
                          "tts_models--multilingual--multi-dataset--xtts_v2")
     if not os.path.exists(os.path.join(pasta, "tos_agreed.txt")) \

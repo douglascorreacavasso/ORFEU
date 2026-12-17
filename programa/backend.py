@@ -117,15 +117,16 @@ def _acha_ace_dir():
                      "ORFEU V7", "ORFEU", "motores", "ACE-Step-1.5"),
     ]
     for c in candidatos:
-        if c and os.path.exists(os.path.join(c, "pyproject.toml")):
-            return c
+        if c:
+            c=os.path.abspath(os.path.join(APP_DIR,os.path.expanduser(os.path.expandvars(c))))
+            if os.path.exists(os.path.join(c,"pyproject.toml")):return c
     return candidatos[1]
 
 
 ACE_DIR = _acha_ace_dir()
 # Onde ficam os pesos do ACE-Step (GBs). Fica no E: para nao lotar o D:.
-ACE_CHECKPOINTS = os.environ.get("ACESTEP_CHECKPOINTS_DIR",
-                                 r"E:\MODELOS_AI\ACE-Step-1.5")
+from portabilidade import path_for, ace_command
+ACE_CHECKPOINTS = path_for("ACESTEP_CHECKPOINTS_DIR", os.path.join(ACE_DIR,"checkpoints"), r"E:\MODELOS_AI\ACE-Step-1.5")
 
 GENEROS = ["trap", "pop", "rock", "gospel", "funk", "sertanejo", "lofi", "cinematic",
            "synthwave", "reggae", "drum and bass", "bossa nova", "phonk", "orchestral"]
@@ -1429,13 +1430,8 @@ def ligar_musica():
     # re-sincronizar o ambiente a cada vez) e aponta os pesos para o E:
     # (o acestep-api.exe e um "trampolim" do uv que quebrou quando a pasta foi
     # movida de Downloads para o D:; o python.exe da .venv continua valido)
-    py = os.path.join(ACE_DIR, ".venv", "Scripts", "python.exe")
-    if os.path.exists(py):
-        cmd = [py, "-m", "acestep.api_server"]
-    else:
-        uv = os.path.join(os.path.expanduser("~"), ".local", "bin",
-                          "uv.exe" if os.name == "nt" else "uv")
-        cmd = [uv if os.path.exists(uv) else "uv", "run", "acestep-api"]
+    try:cmd=ace_command(ACE_DIR)
+    except RuntimeError as exc:return jsonify({"erro":str(exc)}),503
     env = dict(os.environ)
     env.setdefault("ACESTEP_API_PORT", ACE_STEP_URL.rsplit(":", 1)[-1].split("/")[0])
     if os.path.isdir(ACE_CHECKPOINTS):

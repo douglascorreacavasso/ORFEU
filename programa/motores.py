@@ -358,6 +358,7 @@ def _explicar_erro_instalacao(nome, saida_completa, cauda):
 
 def _vswhere():
     """Localiza o vswhere (detector oficial do Visual Studio/Build Tools)."""
+    if os.name!="nt":return None
     p = os.path.join(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)"),
                      "Microsoft Visual Studio", "Installer", "vswhere.exe")
     return p if os.path.exists(p) else None
@@ -383,6 +384,7 @@ def instalar_build_tools(log=print):
     """Instala o Microsoft C++ Build Tools via winget. PEDE PERMISSAO DE ADMIN
     (UAC) — o usuario precisa aceitar a janela do Windows. So roda se faltar."""
     import shutil
+    if os.name!="nt":return False,"Build Tools é exclusivo do Windows; use o compilador nativo da plataforma."
     if build_tools_ok():
         return True, "O C++ Build Tools ja esta instalado (nada a fazer)."
     winget = shutil.which("winget")
