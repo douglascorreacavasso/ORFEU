@@ -13,7 +13,7 @@ SCREENS = [
     ("dj",None,"07_dj"),("beatbox",None,"08_beatbox"),("mixer",None,"09_estudio"),
     ("codigo",None,"10_codigo"),("lab",None,"11_laboratorio"),("video",None,"12_video"),
     ("biblioteca",None,"13_biblioteca"),("motores",None,"14_motores"),
-    ("orquestrador",None,"15_orquestrador"),("qualidade",None,"16_qualidade_sonora")
+    ("orquestrador",None,"15_orquestrador"),("qualidade",None,"16_qualidade_sonora"),("smr",None,"20_mesa_smr")
 ]
 def main():
     url=sys.argv[1] if len(sys.argv)>1 else "http://127.0.0.1:7860"

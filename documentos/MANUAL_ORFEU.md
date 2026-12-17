@@ -72,3 +72,7 @@ Cada uso e cada ▲/▼/⭐ seus vão para o grafo do ORFEU (`E:\NERAEL_GEP\orfe
 ## Se algo der errado
 - A tela demorou para abrir: provavelmente o disco E: está ocupado por outro trabalho pesado. Espere.
 - Música que não sai: o motor de música usa a placa de vídeo e espera a vez se outro trabalho pesado estiver rodando.
+
+
+## Mesa SMR / ASMR (V1)
+Bancada de design sonoro local: batidas binaurais, monaurais e isocrônicas, frequências configuráveis, texturas de ruído, dois recortes do acervo, mix, fades, WAV float32 estéreo 48 kHz, sessão em disco, exportação JSON e envio ao Arranjador. SMR é faixa de ritmo EEG; o áudio não mede nem garante indução desse ritmo. ASMR é produção de texturas. Sem finalidade clínica. Consulte [planejamento e critérios](MESA_SMR_ASMR_20261217.md). V1 candidata, CI e homologação pendentes.

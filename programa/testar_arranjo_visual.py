@@ -11,6 +11,7 @@ from playwright.sync_api import sync_playwright
 from arranjo import registrar
 from midi_studio import registrar as registrar_midi
 from loops_studio import registrar as registrar_loops
+from smr_studio import registrar as registrar_smr
 
 
 def main():
@@ -30,6 +31,7 @@ def main():
         registrar(app,out,imageio_ffmpeg.get_ffmpeg_exe,lambda *a,**k:None)
         registrar_midi(app,out,lambda *a,**k:None)
         registrar_loops(app,out,imageio_ffmpeg.get_ffmpeg_exe,lambda *a,**k:None)
+        registrar_smr(app,out,out/'dados',imageio_ffmpeg.get_ffmpeg_exe,lambda *a,**k:None)
         server=make_server("127.0.0.1",0,app,threaded=True)
         threading.Thread(target=server.serve_forever,daemon=True).start()
         try:
@@ -139,6 +141,18 @@ def main():
                 page.screenshot(path="prints_reais/19_loops_sinteticos.png")
                 page.locator("#lp-arrange").click()
                 page.wait_for_function("document.querySelectorAll('.ar-clip').length===4")
+                page.evaluate("window.irPara('smr')")
+                page.wait_for_function("document.querySelector('#smr-status').textContent.includes('Pronto')")
+                page.locator("#smr-duracao").fill("4")
+                page.locator("#smr-fade").fill(".1")
+                page.locator("#smr-save").click()
+                page.wait_for_function("document.querySelector('#smr-status').textContent.includes('salva')")
+                page.locator("#smr-render").click()
+                page.wait_for_function("document.querySelector('#smr-status').textContent.includes('concluído')")
+                assert page.locator("#smr-download").get_attribute("href").endswith(".wav")
+                page.screenshot(path="prints_reais/21_mesa_smr_render.png")
+                page.locator("#smr-arrange").click()
+                page.wait_for_function("document.querySelectorAll('.ar-clip').length===5")
                 browser.close()
         finally:server.shutdown()
 

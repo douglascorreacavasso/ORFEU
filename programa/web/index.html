@@ -372,6 +372,7 @@ html[data-tema="suave"] .oe-inspector{background:var(--panel2)}
 <script src="/web/arranjo.js"></script>
 <script src="/web/midi_studio.js"></script>
 <script src="/web/loops_studio.js"></script>
+<script src="/web/smr_studio.js"></script>
 <script>
 /* =========================================================
    ORFEU FRONT-END v8 — camada de API + utilidades
@@ -2330,10 +2331,12 @@ function initClonagem(scope){
 
 let telaAtual=null;
 Object.assign(SCREENS, window.ORFEU_EXTRAS || {});
+SCREENS.smr=window.ORFEUSMR;
 SCREENS.qualidade=window.ORFEUQualidade;
 SCREENS.clonagem={icon:'🧬',nome:'Clonagem'};
-const ORDEM=['inicio','treino','compositor','voz','clonagem','dj','beatbox','mixer'].concat(window.BANCADA_CODIGO?['codigo']:[]).concat(['lab','qualidade','video','biblioteca','motores','orquestrador']);
+const ORDEM=['inicio','treino','compositor','voz','clonagem','dj','beatbox','mixer'].concat(window.BANCADA_CODIGO?['codigo']:[]) .concat(['smr','lab','qualidade','video','biblioteca','motores','orquestrador']);
 function irPara(id){
+  if(id!=='smr')window.ORFEUSMR?.stop();
   if(id!=='mixer'){window.ORFEUStopMixer?.();window.ORFEUArranjo?.stop();window.ORFEUMidi?.stop();window.ORFEULoops?.stop();}
   if(id!=='qualidade')window.ORFEUQualidade?.stopAudio();
   if(id!=='compositor')window.ORFEditor?.stop();

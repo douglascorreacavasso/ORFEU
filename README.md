@@ -44,3 +44,7 @@ Bateria sintética de seis pads com sequenciador de 16 passos, samples do acervo
 A matriz de treinamento inclui critérios experimentais por candidata, diagnóstico e histórico local de avaliações. Não certifica identidade vocal nem treina pesos. Consulte [etapa 12A](documentos/PARIDADE_ETAPA_12A_20261216.md).
 
 A matriz permite retentativas controladas (0–2 por célula), preserva candidatas e indica preferência técnica provisória. Auditoria profunda é opcional. Consulte [etapa 12B](documentos/PARIDADE_ETAPA_12B_20261216.md).
+
+
+## Mesa SMR / ASMR (V1)
+Bancada de design sonoro local: batidas binaurais, monaurais e isocrônicas, frequências configuráveis, texturas de ruído, dois recortes do acervo, mix, fades, WAV float32 estéreo 48 kHz, sessão em disco, exportação JSON e envio ao Arranjador. SMR é faixa de ritmo EEG; o áudio não mede nem garante indução desse ritmo. ASMR é produção de texturas. Sem finalidade clínica. Consulte [planejamento e critérios](documentos/MESA_SMR_ASMR_20261217.md). V1 candidata, CI e homologação pendentes.

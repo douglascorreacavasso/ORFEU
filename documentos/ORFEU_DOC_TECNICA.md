@@ -414,3 +414,7 @@ O `_vetor` de 17 dimensões extraído do DNA alimenta o banco vetorial.
 - **Audio Brain** é um planejador por regras (palavras-chave + heurísticas),
   não uma LLM. Instantâneo e offline; declara o que assumiu quando o pedido
   é ambíguo (campo `em_aberto`).
+
+
+## Mesa SMR / ASMR (V1)
+Bancada de design sonoro local: batidas binaurais, monaurais e isocrônicas, frequências configuráveis, texturas de ruído, dois recortes do acervo, mix, fades, WAV float32 estéreo 48 kHz, sessão em disco, exportação JSON e envio ao Arranjador. SMR é faixa de ritmo EEG; o áudio não mede nem garante indução desse ritmo. ASMR é produção de texturas. Sem finalidade clínica. Consulte [planejamento e critérios](MESA_SMR_ASMR_20261217.md). V1 candidata, CI e homologação pendentes.
