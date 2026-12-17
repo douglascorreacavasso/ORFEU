@@ -145,6 +145,11 @@ def main():
                 page.wait_for_function("document.querySelector('#smr-status').textContent.includes('Pronto')")
                 page.locator("#smr-duracao").fill("4")
                 page.locator("#smr-fade").fill(".1")
+                page.locator("#smr-tl-init").click()
+                page.locator("#smr-tl-add").click()
+                assert page.locator("#smr-tl-rows input").count()==9
+                page.locator("#smr-tl-rows input").nth(5).fill("18")
+                page.locator("#smr-tl-rows input").nth(5).press("Tab")
                 page.locator("#smr-save").click()
                 page.wait_for_function("document.querySelector('#smr-status').textContent.includes('salva')")
                 page.locator("#smr-render").click()

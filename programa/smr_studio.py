@@ -21,7 +21,7 @@ MODES=("binaural","monaural","isocronico","texturas")
 NOISE=("nenhum","branco","rosa","marrom")
 DEFAULT={"modo":"binaural","portadora":220,"diferenca":13.5,"profundidade":.85,
          "tom_db":-18,"ruido":"rosa","ruido_db":-30,"duracao":30,"fade":2,
-         "teto_db":-6,"seed":1234,"samples":[None,None]}
+         "teto_db":-6,"seed":1234,"samples":[None,None],"timeline":[]}
 
 def num(v,lo,hi,integer=False):
     if type(v) not in ((int,) if integer else (int,float)) or not math.isfinite(v) or not lo<=v<=hi:
@@ -49,8 +49,30 @@ def validar(out,p):
         samples.append({"url":info["url"],"identidade":info["identidade"],"inicio_ms":a,"duracao_ms":n,
                         "ganho_db":num(s.get("ganho_db",-24),-60,0),"balanco":num(s.get("balanco",0),-1,1)})
     d["samples"]=samples
+    d["timeline"]=validar_timeline(d["timeline"],d["duracao"])
     if d["modo"]=="texturas" and d["ruido"]=="nenhum" and not any(samples):raise ValueError("Selecione ao menos uma textura ou sample.")
     return d
+
+def validar_timeline(raw,dur):
+    if not isinstance(raw,list) or len(raw)>32:raise ValueError("Timeline: até 32 pontos.")
+    points=[];last=-1
+    for row in raw:
+        if not isinstance(row,dict) or set(row)!={"t","portadora","diferenca"}:raise ValueError("Ponto de automação inválido.")
+        t=num(row["t"],0,dur)
+        if t<=last or (points and t-last<.01):raise ValueError("Tempos crescentes, distância mínima 10 ms.")
+        points.append({"t":t,"portadora":num(row["portadora"],80,1000),"diferenca":num(row["diferenca"],.5,45)})
+        last=t
+    if points and (len(points)<2 or points[0]["t"]!=0 or points[-1]["t"]!=dur):raise ValueError("Timeline deve começar em 0 e terminar na duração da sessão.")
+    return points
+
+def fase_integrada(t,points,key):
+    """Integral exata de frequência linear por trecho; fase contínua entre blocos."""
+    times=np.asarray([p["t"] for p in points]);freq=np.asarray([p[key] for p in points])
+    delta=np.diff(times);slopes=np.diff(freq)/delta
+    integral=np.r_[0.,np.cumsum((freq[:-1]+freq[1:])*.5*delta)]
+    i=np.clip(np.searchsorted(times,t,side="right")-1,0,len(times)-2)
+    dt=t-times[i]
+    return 2*np.pi*(integral[i]+freq[i]*dt+.5*slopes[i]*dt**2)
 
 def ganho(db):return 10**(db/20)
 
@@ -60,13 +82,16 @@ def renderizar(ff,out,p):
     f=d["portadora"];delta=d["diferenca"];amp=ganho(d["tom_db"]);depth=d["profundidade"]
     for a in range(0,n,65536):
         z=mix[a:a+65536];t=np.arange(a,a+len(z),dtype=np.float64)/SR
-        low=np.sin(2*np.pi*f*t)
+        points=d["timeline"]
+        carrier=fase_integrada(t,points,"portadora") if points else 2*np.pi*f*t
+        beat=fase_integrada(t,points,"diferenca") if points else 2*np.pi*delta*t
+        low=np.sin(carrier)
         if d["modo"]=="binaural":
-            z[:,0]=amp*low;z[:,1]=amp*np.sin(2*np.pi*(f+delta)*t)
+            z[:,0]=amp*low;z[:,1]=amp*np.sin(carrier+beat)
         elif d["modo"]=="monaural":
-            z[:]=(amp*.5*(low+np.sin(2*np.pi*(f+delta)*t)))[:,None]
+            z[:]=(amp*.5*(low+np.sin(carrier+beat)))[:,None]
         elif d["modo"]=="isocronico":
-            env=(1-depth)+depth*(.5+.5*np.cos(2*np.pi*delta*t))
+            env=(1-depth)+depth*(.5+.5*np.cos(beat))
             z[:]=(amp*low*env)[:,None]
     if d["ruido"]!="nenhum":
         rng=np.random.default_rng(d["seed"])
@@ -102,7 +127,7 @@ def renderizar(ff,out,p):
     rms=math.sqrt(sum(float(np.sum(z*z,dtype=np.float64)) for z in np.array_split(mix,max(1,n//65536)))/(n*2))
     meta={"frames":n,"taxa_hz":SR,"canais":2,"duracao_s":n/SR,
           "pico_dbfs":20*math.log10(max(peak*factor,1e-12)),"rms_dbfs":20*math.log10(max(rms,1e-12)),
-          "ganho_global":factor,"modo":d["modo"]}
+          "ganho_global":factor,"modo":d["modo"],"pontos_timeline":len(d["timeline"])}
     return mix,meta
 
 def registrar(app,out_dir,data_dir,ffmpeg,cadastrar):
@@ -118,7 +143,7 @@ def registrar(app,out_dir,data_dir,ffmpeg,cadastrar):
                 if not project.exists():return jsonify(projeto=DEFAULT,salvo=False)
                 # Preserve stale references so users can repair a missing sample.
                 raw=json.loads(project.read_text(encoding="utf-8"))
-                return jsonify(projeto=raw,salvo=True)
+                return jsonify(projeto={**DEFAULT,**raw},salvo=True)
         except (OSError,ValueError) as e:return jsonify(erro="Não foi possível ler o projeto salvo: "+str(e)),422
     @app.post("/api/smr/projeto")
     def smr_salvar():
