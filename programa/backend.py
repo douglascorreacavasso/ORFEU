@@ -1530,32 +1530,16 @@ def sistema():
 
 @app.route("/api/limpar_cache", methods=["POST"])
 def limpar_cache():
-    n = 0
-    for a in os.listdir(OUT_DIR):
-        if a == ".keep":
-            continue
-        p = os.path.join(OUT_DIR, a)
-        try:
-            if os.path.isfile(p):
-                os.remove(p)
-                n += 1
-        except Exception:
-            pass
-    return jsonify({"apagados": n})
+    if not CACHE:return jsonify({"erro":"Cache indisponível."}),503
+    n=CACHE.limpar_contagem()
+    return jsonify({"apagados":n,"arquivos_apagados":0,"mensagem":"Índice limpo. Áudios e projetos preservados."})
 
 
 @app.route("/api/backup", methods=["POST"])
 def backup():
-    import zipfile
-    nome = "backup_orfeu_{}.zip".format(_carimbo())
-    destino = os.path.join(OUT_DIR, nome)
-    dados = os.path.join(APP_DIR, "dados_aprendizado")
-    with zipfile.ZipFile(destino, "w", zipfile.ZIP_DEFLATED) as z:
-        for raiz, _, arqs in os.walk(dados):
-            for a in arqs:
-                fp = os.path.join(raiz, a)
-                z.write(fp, os.path.relpath(fp, APP_DIR))
-    return jsonify({"url": "/gerados/" + nome})
+    import backup_local
+    try:return jsonify(backup_local.criar(APP_DIR))
+    except (OSError,ValueError,RuntimeError) as e:return jsonify({"erro":str(e)}),422
 
 
 @app.route("/api/logs")
@@ -1604,7 +1588,18 @@ def atualizacao_aplicar():
 def apagar():
     d = request.json or {}
     ok = BIB.apagar(d.get("url", ""))
-    return jsonify({"ok": ok})
+    return jsonify({"ok":ok,"arquivo_preservado":True})
+
+
+@app.get("/api/biblioteca/lixeira")
+def biblioteca_lixeira():return jsonify({"sons":BIB.lixeira()})
+
+
+@app.post("/api/biblioteca/restaurar")
+def biblioteca_restaurar():
+    d=request.get_json(silent=True) or {}
+    if not isinstance(d,dict):return jsonify({"erro":"Pedido inválido."}),400
+    return jsonify({"ok":BIB.restaurar(d.get("url",""))})
 
 
 @app.route("/api/favoritar", methods=["POST"])

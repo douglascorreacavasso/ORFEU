@@ -48,3 +48,7 @@ A matriz permite retentativas controladas (0–2 por célula), preserva candidat
 
 ## Mesa SMR / ASMR (V1)
 Bancada de design sonoro local: batidas binaurais, monaurais e isocrônicas, frequências configuráveis, texturas de ruído, dois recortes do acervo, mix, fades, WAV float32 estéreo 48 kHz, sessão em disco, exportação JSON e envio ao Arranjador. SMR é faixa de ritmo EEG; o áudio não mede nem garante indução desse ritmo. ASMR é produção de texturas. Sem finalidade clínica. Consulte [planejamento e critérios](documentos/MESA_SMR_ASMR_20261217.md). V1 candidata, CI e homologação pendentes.
+
+### Proteção dos dados — rodada 13A
+
+Limpar cache não apaga áudio. Retirar item da Biblioteca conserva a mídia e permite restaurar o cadastro pela lixeira em Configurações. Backup local com SHA-256 inclui os diretórios de dados, fontes e projetos, inclusive `.arranjos`, e pode ser verificado e recuperado para pasta nova. Consulte [proteção e recuperação](documentos/PROTECAO_DADOS_20261217.md). Não substitua a instalação automaticamente.

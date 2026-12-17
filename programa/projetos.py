@@ -2,6 +2,15 @@
 """projetos.py - Central de Projetos (Tela 9). Agrupa sons/stems/mixes num projeto."""
 import os
 import json
+import threading
+import functools
+from persistencia_galeria import salvar_json
+_lock=threading.RLock()
+def _locked(fn):
+    @functools.wraps(fn)
+    def wrapped(*args,**kwargs):
+        with _lock:return fn(*args,**kwargs)
+    return wrapped
 import time
 
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -14,15 +23,15 @@ def _load():
     try:
         with open(PROJ, "r", encoding="utf-8") as f:
             return json.load(f)
-    except Exception:
+    except FileNotFoundError:
         return {"projetos": []}
 
 
 def _save(d):
-    with open(PROJ, "w", encoding="utf-8") as f:
-        json.dump(d, f, ensure_ascii=False, indent=2)
+    salvar_json(PROJ,d,indent=2)
 
 
+@_locked
 def criar(nome):
     d = _load()
     p = {"id": int(time.time() * 1000) % 100000000, "nome": nome or "Projeto",
@@ -32,11 +41,13 @@ def criar(nome):
     return p
 
 
+@_locked
 def listar():
     return [{"id": p["id"], "nome": p["nome"], "criado": p["criado"],
              "n": len(p["itens"])} for p in _load()["projetos"]]
 
 
+@_locked
 def obter(pid):
     for p in _load()["projetos"]:
         if p["id"] == pid:
@@ -44,6 +55,7 @@ def obter(pid):
     return None
 
 
+@_locked
 def add_item(pid, url):
     d = _load()
     for p in d["projetos"]:
@@ -55,6 +67,7 @@ def add_item(pid, url):
     return None
 
 
+@_locked
 def remove_item(pid, url):
     d = _load()
     for p in d["projetos"]:
@@ -65,6 +78,7 @@ def remove_item(pid, url):
     return None
 
 
+@_locked
 def apagar(pid):
     d = _load()
     d["projetos"] = [p for p in d["projetos"] if p["id"] != pid]

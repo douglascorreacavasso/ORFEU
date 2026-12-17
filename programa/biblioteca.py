@@ -37,8 +37,8 @@ def _load():
     try:
         with open(BIB, "r", encoding="utf-8") as f:
             return json.load(f)
-    except Exception:
-        return {"sons": []}
+    except FileNotFoundError:
+        return {"sons": [],"lixeira":[]}
 
 
 def _save(d):
@@ -64,6 +64,7 @@ def add_som(nome, url, tags=None, tipo="som"):
     som = {"id": int(time.time() * 1000) % 10_000_000, "nome": nome, "url": url,
            "tipo": tipo, "tags": sorted(set(tags or [])), "quando": time.time()}
     d["sons"].insert(0, som)
+    d["lixeira"]=[s for s in d.get("lixeira",[]) if s["url"]!=url]
     _save(d)
     return som
 
@@ -98,18 +99,30 @@ def tags_frequentes():
 
 @_locked
 def apagar(url):
-    d = _load()
-    antes = len(d["sons"])
-    d["sons"] = [s for s in d["sons"] if s["url"] != url]
+    """Retira o cadastro, nunca a mídia referenciada por outros projetos."""
+    d=_load()
+    found=[s for s in d["sons"] if s["url"]==url]
+    if not found:return False
+    d["sons"]=[s for s in d["sons"] if s["url"]!=url]
+    d["lixeira"]=[s for s in d.get("lixeira",[]) if s["url"]!=url]+found
     _save(d)
-    # tenta remover o arquivo do disco tambem
-    try:
-        caminho = os.path.join(APP_DIR, "gerados", os.path.basename(url))
-        if os.path.exists(caminho):
-            os.remove(caminho)
-    except Exception:
-        pass
-    return antes != len(d["sons"])
+    return True
+
+
+@_locked
+def lixeira():
+    return _load().get("lixeira",[])
+
+
+@_locked
+def restaurar(url):
+    d=_load()
+    item=next((s for s in d.get("lixeira",[]) if s["url"]==url),None)
+    if item is None:return False
+    if not any(s["url"]==url for s in d["sons"]):d["sons"].insert(0,item)
+    d["lixeira"]=[s for s in d["lixeira"] if s["url"]!=url]
+    _save(d)
+    return True
 
 
 @_locked

@@ -2,6 +2,15 @@
 """config.py - Preferencias do ORFEU que persistem e afetam o app."""
 import os
 import json
+import threading
+import functools
+from persistencia_galeria import salvar_json
+_lock=threading.RLock()
+def _locked(fn):
+    @functools.wraps(fn)
+    def wrapped(*args,**kwargs):
+        with _lock:return fn(*args,**kwargs)
+    return wrapped
 
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
 DADOS = os.path.join(APP_DIR, "dados_aprendizado")
@@ -23,17 +32,18 @@ def _load():
     try:
         with open(CFG, "r", encoding="utf-8") as f:
             return json.load(f)
-    except Exception:
+    except FileNotFoundError:
         return {}
 
 
+@_locked
 def obter():
     return {**DEFAULTS, **_load()}
 
 
+@_locked
 def salvar(parcial):
     d = obter()
     d.update(parcial or {})
-    with open(CFG, "w", encoding="utf-8") as f:
-        json.dump(d, f, ensure_ascii=False, indent=2)
+    salvar_json(CFG,d,indent=2)
     return d

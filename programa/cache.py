@@ -26,6 +26,15 @@ import os
 import json
 import hashlib
 import time
+import threading
+import functools
+from persistencia_galeria import salvar_json
+_lock=threading.RLock()
+def _locked(fn):
+    @functools.wraps(fn)
+    def wrapped(*args,**kwargs):
+        with _lock:return fn(*args,**kwargs)
+    return wrapped
 
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
 DADOS = os.path.join(APP_DIR, "dados_aprendizado")
@@ -42,10 +51,7 @@ def _load():
 
 
 def _save(d):
-    tmp = IDX + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(d, f, ensure_ascii=False, indent=2)
-    os.replace(tmp, IDX)
+    salvar_json(IDX,d)
 
 
 def _assinatura_arquivo(caminho):
@@ -69,6 +75,7 @@ def chave(operacao, parametros, origem=None):
     return hashlib.sha1(blob.encode("utf-8")).hexdigest()[:16]
 
 
+@_locked
 def obter(chave_):
     """Retorna a URL do resultado cacheado se o arquivo ainda existir, senao None."""
     d = _load()
@@ -90,6 +97,7 @@ def obter(chave_):
     return None
 
 
+@_locked
 def guardar(chave_, url, meta=None):
     d = _load()
     d[chave_] = {
@@ -103,6 +111,7 @@ def guardar(chave_, url, meta=None):
     return url
 
 
+@_locked
 def invalidar(chave_):
     d = _load()
     if chave_ in d:
@@ -112,15 +121,23 @@ def invalidar(chave_):
     return False
 
 
+@_locked
 def limpar():
     """Zera o indice (nao apaga os audios, so o mapeamento)."""
     _save({})
     return True
 
 
+@_locked
 def estatisticas():
     d = _load()
     total = len(d)
     hits = sum(it.get("hits", 0) for it in d.values())
     return {"entradas": total, "reaproveitamentos": hits,
             "backend": "hash SHA1 local"}
+
+@_locked
+def limpar_contagem():
+    n=len(_load())
+    _save({})
+    return n

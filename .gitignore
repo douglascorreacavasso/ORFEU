@@ -26,20 +26,14 @@ __pycache__/
 *.log
 setup_log.txt
 orfeu_log.txt
-<<<<<<< Updated upstream
-=======
-<<<<<<< HEAD
 instalador_gerado/
 _build_instalador/
-=======
->>>>>>> Stashed changes
 
 # Treinamento local e capturas pessoais
 programa/dados_aprendizado/treino_local.json
 programa/dados_aprendizado/.treino-*.tmp
 programa/gerados/treino_*
 programa/prints_reais/
-<<<<<<< Updated upstream
-=======
->>>>>>> a31a9b091d2282813ae7d79695474403f0186c92
->>>>>>> Stashed changes
+
+# backups temporários locais
+programa/.orfeu-backup-*/
