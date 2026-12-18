@@ -72,8 +72,8 @@ def _escala():
     global _ESCALA
     if _ESCALA is None:
         import os
-        p = os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                         "dados_aprendizado", "diarizacao_escala.npz")
+        from data_root import data_path
+        p = data_path(os.path.dirname(os.path.abspath(__file__)), "dados_aprendizado", "diarizacao_escala.npz")
         try:
             z = np.load(p)
             _ESCALA = {"sd": z["sd"], "thr": float(z["thr"])}

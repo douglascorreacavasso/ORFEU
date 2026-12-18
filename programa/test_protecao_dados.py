@@ -54,9 +54,12 @@ class TestProtecao(unittest.TestCase):
             config.salvar({"qualidade":"alta"});p=projetos.criar("teste")
             projetos.add_item(p["id"],"/gerados/audio.wav")
             self.assertEqual(projetos.obter(p["id"])["itens"],["/gerados/audio.wav"])
-            for mod,fn in ((config,lambda:config.salvar({"qualidade":"baixa"})),(projetos,lambda:projetos.apagar(p["id"]))):
-                with patch.object(mod,"salvar_json",side_effect=OSError("falha")):
-                    with self.assertRaises(OSError):fn()
+            with patch.object(config,"salvar_json",side_effect=OSError("falha")):
+                with self.assertRaises(OSError):config.salvar({"qualidade":"baixa"})
+            # Projetos agora usa uma transação SQLite: simular falha no commit,
+            # não no gravador de JSON que a versão anterior utilizava.
+            with patch.object(projetos,"_commit",side_effect=OSError("falha")):
+                with self.assertRaises(OSError):projetos.apagar(p["id"])
             self.assertEqual(config.obter()["qualidade"],"alta")
             self.assertIsNotNone(projetos.obter(p["id"]))
 

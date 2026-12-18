@@ -17,7 +17,8 @@ import subprocess
 
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
 VOZES_DIR = os.path.join(APP_DIR, "vozes")
-CLONES_DIR = os.path.join(APP_DIR, "vozes_clonadas")
+from data_root import data_path
+CLONES_DIR = data_path(APP_DIR, "vozes_clonadas")
 os.makedirs(VOZES_DIR, exist_ok=True)
 os.makedirs(CLONES_DIR, exist_ok=True)
 

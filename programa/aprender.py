@@ -18,8 +18,9 @@ import json
 import time
 
 RAIZ = os.path.dirname(os.path.abspath(__file__))
-GOSTOS = os.path.join(RAIZ, "gostos.json")           # perfil de gosto (👍/👎 agregado)
-APRENDIDOS = os.path.join(RAIZ, "aprendidos.json")   # historico de cards aprendidos
+from data_root import learned_path
+GOSTOS = learned_path(RAIZ, "gostos.json")           # perfil de gosto (👍/👎 agregado)
+APRENDIDOS = learned_path(RAIZ, "aprendidos.json")   # historico de cards aprendidos
 
 
 def _load(caminho, padrao):

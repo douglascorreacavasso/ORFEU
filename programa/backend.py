@@ -20,8 +20,10 @@ import random
 import subprocess
 import tempfile
 import threading
+import sqlite3
+import functools
 
-from flask import Flask, request, jsonify, send_from_directory
+from flask import Flask, request, jsonify, send_from_directory, Response
 
 import motor_voz as MV
 import mix_profissional as MIXPRO
@@ -81,9 +83,11 @@ except Exception as _e:
 REP.reparo_silencioso()  # auto-repara pastas/dados quebrados ao iniciar
 
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
+from data_root import root_for
+DATA_ROOT = str(root_for(APP_DIR))
 WEB_DIR = os.path.join(APP_DIR, "web")
-OUT_DIR = os.path.join(APP_DIR, "gerados")
-UP_DIR = os.path.join(APP_DIR, "uploads")
+OUT_DIR = os.path.join(DATA_ROOT, "gerados")
+UP_DIR = os.path.join(DATA_ROOT, "uploads")
 os.makedirs(OUT_DIR, exist_ok=True)
 os.makedirs(UP_DIR, exist_ok=True)
 
@@ -97,7 +101,7 @@ def log(msg):
     escondia o erro real). Escreve no console e no orfeu_log.txt."""
     print(msg)
     try:
-        with open(os.path.join(APP_DIR, "orfeu_log.txt"), "a", encoding="utf-8") as f:
+        with open(os.path.join(DATA_ROOT, "orfeu_log.txt"), "a", encoding="utf-8") as f:
             f.write("[{}] {}\n".format(time.strftime("%H:%M:%S"), msg))
     except Exception:
         pass
@@ -1084,10 +1088,8 @@ def biblioteca():
 def dna():
     d = request.json or {}
     url = d.get("url", "")
-    src = os.path.join(OUT_DIR, os.path.basename(url))
-    if not os.path.exists(src):
-        src = os.path.join(APP_DIR, url.lstrip("/"))
-    if not os.path.exists(src):
+    src = _resolver_local(url)
+    if not src:
         return jsonify({"erro": "Som nao encontrado."}), 400
     try:
         import librosa  # noqa
@@ -1302,10 +1304,8 @@ def morph():
     import voz_morph as VM
     d = request.json or {}
     url = d.get("url", "")
-    src = os.path.join(OUT_DIR, os.path.basename(url))
-    if not os.path.exists(src):
-        src = os.path.join(APP_DIR, url.lstrip("/"))
-    if not os.path.exists(src):
+    src = _resolver_local(url)
+    if not src:
         return jsonify({"erro": "Som nao encontrado."}), 400
     nome = "voz_morph_{}.mp3".format(_carimbo())
     destino = os.path.join(OUT_DIR, nome)
@@ -1326,10 +1326,8 @@ def medir():
     """Mede LUFS, pico e RMS de um audio (medidores do master)."""
     d = request.json or {}
     url = d.get("url", "")
-    src = os.path.join(OUT_DIR, os.path.basename(url))
-    if not os.path.exists(src):
-        src = os.path.join(APP_DIR, url.lstrip("/"))
-    if not os.path.exists(src):
+    src = _resolver_local(url)
+    if not src:
         return jsonify({"erro": "Audio nao encontrado."}), 400
     try:
         import analise as AN
@@ -1407,9 +1405,31 @@ def _resolver_itens(urls):
     return itens, stats
 
 
+def _project_api(fn):
+    @functools.wraps(fn)
+    def wrapped(*args,**kwargs):
+        try:return fn(*args,**kwargs)
+        except (ValueError,TypeError) as exc:return jsonify(erro=str(exc)),422
+        except (sqlite3.Error,OSError) as exc:return jsonify(erro="Central de Projetos indisponível; dados preservados: "+str(exc)),503
+    return wrapped
+
 @app.route("/api/projetos")
+@_project_api
 def projetos():
     return jsonify({"projetos": PRJ.listar()})
+
+@app.get("/api/projetos/estado")
+@_project_api
+def projetos_estado():
+    return jsonify(PRJ.estado())
+
+@app.get("/api/projetos/exportar")
+@_project_api
+def projetos_exportar():
+    return Response(json.dumps(PRJ.exportar(),ensure_ascii=False,indent=2),
+                    mimetype="application/json",
+                    headers={"Content-Disposition":"attachment; filename=projetos-exportacao.json"})
+
 
 
 @app.route("/api/musica_status")
@@ -1467,6 +1487,7 @@ def reparar():
 
 
 @app.route("/api/projeto")
+@_project_api
 def projeto():
     p = PRJ.obter(int(request.args.get("id", 0)))
     if not p:
@@ -1477,11 +1498,13 @@ def projeto():
 
 
 @app.route("/api/projeto_criar", methods=["POST"])
+@_project_api
 def projeto_criar():
     return jsonify(PRJ.criar((request.json or {}).get("nome", "Projeto")))
 
 
 @app.route("/api/projeto_add", methods=["POST"])
+@_project_api
 def projeto_add():
     d = request.json or {}
     ok = PRJ.add_item(int(d.get("id", 0)), d.get("url", ""))
@@ -1489,16 +1512,25 @@ def projeto_add():
 
 
 @app.route("/api/projeto_remove", methods=["POST"])
+@_project_api
 def projeto_remove():
     d = request.json or {}
-    PRJ.remove_item(int(d.get("id", 0)), d.get("url", ""))
-    return jsonify({"ok": True})
+    p=PRJ.remove_item(int(d.get("id", 0)), d.get("url", ""))
+    return jsonify({"ok": p is not None})
 
 
 @app.route("/api/projeto_apagar", methods=["POST"])
+@_project_api
 def projeto_apagar():
-    PRJ.apagar(int((request.json or {}).get("id", 0)))
-    return jsonify({"ok": True})
+    return jsonify({"ok": PRJ.apagar(int((request.json or {}).get("id", 0)))})
+
+@app.post("/api/projeto_renomear")
+@_project_api
+def projeto_renomear():
+    d=request.json or {}
+    p=PRJ.renomear(int(d.get("id",0)),d.get("nome"))
+    if p is None:return jsonify(erro="Projeto não encontrado"),404
+    return jsonify(p)
 
 
 @app.route("/api/sistema")
@@ -1534,29 +1566,29 @@ def limpar_cache():
 @app.route("/api/backup", methods=["POST"])
 def backup():
     import backup_local
-    try:return jsonify(backup_local.criar(APP_DIR))
+    try:return jsonify(backup_local.criar(DATA_ROOT))
     except (OSError,ValueError,RuntimeError) as e:return jsonify({"erro":str(e)}),422
 
 
 @app.get("/api/backup/listar")
 def backup_listar():
     import recuperacao_local
-    return jsonify(backups=recuperacao_local.listar(APP_DIR))
+    return jsonify(backups=recuperacao_local.listar(DATA_ROOT))
 
 @app.post("/api/backup/recuperar")
 def backup_recuperar():
     import recuperacao_local
     try:
         if "arquivo" in request.files:
-            return jsonify(recuperacao_local.importar_zip(APP_DIR,request.files["arquivo"].stream,request.form.get("historico")=="1"))
+            return jsonify(recuperacao_local.importar_zip(DATA_ROOT,request.files["arquivo"].stream,request.form.get("historico")=="1"))
         d=request.get_json(silent=True)
         if not isinstance(d,dict):raise ValueError("Selecione um backup.")
-        return jsonify(recuperacao_local.recuperar_local(APP_DIR,d.get("nome"),d.get("historico") is True))
+        return jsonify(recuperacao_local.recuperar_local(DATA_ROOT,d.get("nome"),d.get("historico") is True))
     except (OSError,ValueError,RuntimeError,TypeError) as e:return jsonify(erro=str(e)),422
 
 @app.route("/api/logs")
 def logs():
-    p = os.path.join(APP_DIR, "orfeu_log.txt")
+    p = os.path.join(DATA_ROOT, "orfeu_log.txt")
     try:
         with open(p, "r", encoding="utf-8") as f:
             linhas = f.readlines()[-40:]
@@ -1784,9 +1816,9 @@ def _resolver_local(url):
     if rel.startswith("gerados/"):
         rel = rel[len("gerados/"):]
     for cand in (os.path.join(OUT_DIR, rel), os.path.join(OUT_DIR, os.path.basename(rel)),
-                 os.path.join(APP_DIR, url.lstrip("/"))):
+                 os.path.join(DATA_ROOT, url.lstrip("/"))):
         cand = os.path.realpath(cand)
-        try:inside=os.path.commonpath([os.path.realpath(APP_DIR),cand])==os.path.realpath(APP_DIR)
+        try:inside=os.path.commonpath([os.path.realpath(DATA_ROOT),cand])==os.path.realpath(DATA_ROOT)
         except ValueError:inside=False
         if inside and os.path.isfile(cand):
             return cand
@@ -2704,7 +2736,7 @@ def _treino_biblioteca(nome, registro):
             BIB.add_som(f"{rotulo}: {nome}", "/gerados/"+f,
                         tags=["treinamento",registro.get("idioma","?"),key],tipo=tipo)
 
-registrar_treino(app, os.path.join(APP_DIR, "dados_aprendizado"), OUT_DIR,
+registrar_treino(app, os.path.join(DATA_ROOT, "dados_aprendizado"), OUT_DIR,
                  cover_fn=_treino_cover, prepare_cover=_treino_ligar_ace,
                  library_fn=_treino_biblioteca,prova_cover=_treino_prova_cover)
 
@@ -2738,10 +2770,10 @@ from loops_studio import registrar as registrar_loops
 registrar_loops(app, OUT_DIR, MV._ffmpeg, BIB.add_som)
 
 from sessao_local import registrar as registrar_sessao
-registrar_sessao(app, os.path.join(APP_DIR, "dados_aprendizado"), OUT_DIR)
+registrar_sessao(app, os.path.join(DATA_ROOT, "dados_aprendizado"), OUT_DIR)
 
 from smr_studio import registrar as registrar_smr
-registrar_smr(app, OUT_DIR, os.path.join(APP_DIR, 'dados_aprendizado'), MV._ffmpeg, BIB.add_som)
+registrar_smr(app, OUT_DIR, os.path.join(DATA_ROOT, 'dados_aprendizado'), MV._ffmpeg, BIB.add_som)
 
 if __name__ == "__main__":
     import webbrowser

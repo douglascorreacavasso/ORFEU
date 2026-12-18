@@ -64,3 +64,11 @@ registra hashes atuais sem alegar autenticidade histórica. Veja
 [critérios e limitações](documentos/RODADA_15_PERSISTENCIA_20261218.md).
 
 Validação da 15A: 138 testes locais, CI visual e instalação limpa em Windows, Linux e macOS aprovados (65 testes por plataforma). [ZIP e SHA-256](https://github.com/douglascorreacavasso/ORFEU/actions/runs/50287124861); [capturas reais](https://github.com/douglascorreacavasso/ORFEU/actions/runs/50287124873).
+
+## Rodada 15B — Central de Projetos SQLite e dados externos
+A Central de Projetos da tela Início cria/renomeia projetos, agrupa mídias
+e encaminha ao Arranjador. O JSON anterior é importado em transação, preservado
+sem sobrescrita, e a exportação JSON suporta retorno à versão anterior em cópia
+separada. A variável ORFEU_DATA_DIR ativa uma raiz de dados previamente
+inicializada, sem modificar a instalação portátil. Consulte
+[instalação e migração](documentos/RODADA_15B_PROJETOS_E_DADOS_20261218.md).

@@ -366,6 +366,7 @@ html[data-tema="suave"] .oe-inspector{background:var(--panel2)}
 <script src="/web/bancada_codigo.js"></script>
 <script src="/web/fluxo_nos.js"></script>
 <script src="/web/sessao_local.js"></script>
+<script src="/web/projetos_ui.js"></script>
 <script>window.ORFEUSessao.visualReady.then(()=>{const h=document.documentElement;h.dataset.tema=window.ORFEUSessao.getVisual('orfeu_tema')||'neon';h.dataset.grande=window.ORFEUSessao.getVisual('orfeu_grande')||'0';window.dispatchEvent(new Event('orfeu-tema'));});</script>
 <script src="/web/tour_orfeu.js"></script>
 <script src="/web/bancadas_extras.js"></script>
@@ -558,7 +559,7 @@ SCREENS.inicio={ icon:'⌂', nome:'Início',
         `<div class="panel" style="padding:20px;text-align:center;cursor:pointer" data-go="${scr}"><div style="font-size:24px">${ic}</div><div style="font-weight:700;font-size:13px;margin-top:6px">${t}</div></div>`).join('')}
     </div>
     <div style="display:grid;grid-template-columns:1.2fr 1fr;gap:14px">
-      <div class="panel"><div class="panel-t">▶ Continuar de onde parou</div><div style="padding:13px" id="continuar"><div class="empty"><div class="big">🎵</div>Nenhum projeto recente ainda.<br>Crie sua primeira música!</div></div></div>
+      <div class="panel"><div class="panel-t">▶ Central de Projetos</div><div style="padding:13px" id="continuar"></div></div>
       <div class="panel"><div class="panel-t">Sistema & recentes</div><div style="padding:13px">
         <div class="g3" id="ini-sys">
           <div class="panel" style="padding:10px;text-align:center"><div class="lbl">GPU</div><div class="val" style="font-size:11px;margin-top:3px" id="ini-gpu">—</div></div>
@@ -572,22 +573,12 @@ SCREENS.inicio={ icon:'⌂', nome:'Início',
   </div>`; },
  async init(){
    $$('[data-go]').forEach(c=>c.onclick=()=>irPara(c.dataset.go));
+   window.ORFEUProjetos.mount($('#continuar'));
    // sistema
    try{ const v8=await API.get('/api/v8/status'); $('#ini-cache').textContent=(v8.cache&&v8.cache.entradas)||0; }catch(_){}
    try{ const hw=await API.get('/api/hardware'); if(hw&&hw.gpu)$('#ini-gpu').textContent=hw.gpu.replace('GPU (CUDA): ','').replace('GPU (CUDA):','').slice(0,16)||'CPU'; }catch(_){}
    try{ const fila=await API.get('/api/fila'); $('#ini-fila').textContent=(fila.jobs||[]).filter(j=>j.estado==='rodando'||j.estado==='fila').length; }catch(_){}
-   // recentes (projetos) + continuar
-   try{
-     const pj=await API.get('/api/projetos'); const lista=(pj.projetos||pj||[]);
-     if(lista.length){
-       const ult=lista[0];
-       $('#continuar').innerHTML=`<div style="font-weight:700;font-size:14px;margin-bottom:9px">${ult.nome||'Projeto'}</div>${spectrum(34)}<button class="btn pri sm" style="margin-top:10px" data-go="mixer">Abrir projeto</button>`;
-       $('#continuar [data-go]').onclick=()=>irPara('mixer');
-       $('#ini-recentes').innerHTML=lista.slice(0,4).map(p=>`<div class="ins"><span class="dot"></span><span class="nm">${p.nome||'Projeto'}</span><span class="lbl">${p.data||''}</span></div>`).join('');
-     } else {
-       $('#ini-recentes').innerHTML=`<div class="lbl" style="text-align:center;padding:10px">Sem projetos ainda</div>`;
-     }
-   }catch(_){ $('#ini-recentes').innerHTML=`<div class="lbl" style="text-align:center;padding:10px">Sem projetos ainda</div>`; }
+
  }
 };
 

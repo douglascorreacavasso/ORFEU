@@ -17,7 +17,8 @@ import os
 import json
 
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
-DADOS = os.path.join(APP_DIR, "dados_aprendizado")
+from data_root import data_path
+DADOS = data_path(APP_DIR, "dados_aprendizado")
 os.makedirs(DADOS, exist_ok=True)
 PRESETS_PATH = os.path.join(DADOS, "presets.json")
 PRON_PATH = os.path.join(DADOS, "pronuncia.json")

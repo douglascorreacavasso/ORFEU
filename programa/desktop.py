@@ -16,7 +16,8 @@ import threading
 import traceback
 
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
-LOG = os.path.join(APP_DIR, "orfeu_log.txt")
+from data_root import data_path
+LOG = data_path(APP_DIR, "orfeu_log.txt")
 
 
 def log(msg):

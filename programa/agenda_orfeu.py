@@ -20,7 +20,8 @@ import time
 import uuid
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
-ARQ = os.path.join(AQUI, "dados_aprendizado", "agenda_orfeu.json")
+from data_root import data_path
+ARQ = data_path(AQUI, "dados_aprendizado", "agenda_orfeu.json")
 SAIDA = os.path.join(os.path.expanduser("~"), "Downloads", "ORFEU_AGENDA")
 _trava = threading.Lock()
 _app = None

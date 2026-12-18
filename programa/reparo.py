@@ -12,11 +12,12 @@ import time
 import importlib
 
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
-DADOS = os.path.join(APP_DIR, "dados_aprendizado")
+from data_root import data_path
+DADOS = data_path(APP_DIR, "dados_aprendizado")
 PASTAS = {
     "dados_aprendizado": DADOS,
-    "orfeu_gerados": os.path.join(APP_DIR, "gerados"),
-    "orfeu_uploads": os.path.join(APP_DIR, "uploads"),
+    "orfeu_gerados": data_path(APP_DIR, "gerados"),
+    "orfeu_uploads": data_path(APP_DIR, "uploads"),
     "orfeu_vozes": os.path.join(APP_DIR, "vozes"),
 }
 # arquivo json -> estrutura vazia valida (para reset se corromper)
@@ -26,7 +27,6 @@ JSONS = {
     "vozes_criadas.json": {},
     "pronuncia.json": {},
     "presets.json": {},
-    "projetos.json": {"projetos": []},
     "clones.json": {},
 }
 
@@ -68,6 +68,24 @@ def diagnostico():
             itens.append({"item": "Dados " + arq, "ok": True, "detalhe": "integro"})
         except Exception:
             itens.append({"item": "Dados " + arq, "ok": False, "detalhe": "CORROMPIDO"})
+    legacy=os.path.join(DADOS,"projetos.json")
+    if os.path.isfile(legacy):
+        try:
+            with open(legacy,encoding="utf-8") as f:json.load(f)
+            itens.append({"item":"Projetos JSON legado","ok":True,"detalhe":"Preservado para rollback"})
+        except (ValueError,OSError):
+            itens.append({"item":"Projetos JSON legado","ok":False,"detalhe":"Inválido; não resetado automaticamente"})
+    db=os.path.join(DADOS,"projetos.sqlite3")
+    if os.path.isfile(db):
+        try:
+            import sqlite3
+            from contextlib import closing
+            from pathlib import Path
+            with closing(sqlite3.connect(Path(db).resolve().as_uri()+"?mode=ro",uri=True)) as conn:
+                check=conn.execute("PRAGMA quick_check").fetchone()[0]
+            itens.append({"item":"Projetos SQLite","ok":check=="ok","detalhe":check})
+        except (OSError,sqlite3.Error) as e:
+            itens.append({"item":"Projetos SQLite","ok":False,"detalhe":"Falha; arquivo preservado"})
     mot = os.path.join(APP_DIR, "motores")
     for eng, marca in [("ACE-Step-1.5", "pyproject.toml"), ("YuE", "requirements.txt")]:
         baixado = os.path.exists(os.path.join(mot, eng, marca))

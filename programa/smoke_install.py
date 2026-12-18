@@ -14,7 +14,7 @@ def main():
         if f not in r.stdout:raise RuntimeError("FFmpeg sem filtro "+f)
     from backend import app
     c=app.test_client()
-    for url in ("/","/web/arranjo.js","/web/midi_studio.js","/web/loops_studio.js","/api/loops/catalogo","/web/smr_studio.js","/api/smr/catalogo","/api/smr/projeto","/api/biblioteca/lixeira","/api/backup/listar","/api/treino/matriz/resumo","/api/treino/status","/api/arranjo/projetos","/api/arranjo/fx_catalogo","/api/midi_studio/patches","/api/biblioteca","/api/qualidade/historico"):
+    for url in ("/","/web/arranjo.js","/web/midi_studio.js","/web/loops_studio.js","/api/loops/catalogo","/web/smr_studio.js","/api/smr/catalogo","/api/smr/projeto","/api/biblioteca/lixeira","/api/backup/listar","/api/projetos","/api/projetos/estado","/web/projetos_ui.js","/api/treino/matriz/resumo","/api/treino/status","/api/arranjo/projetos","/api/arranjo/fx_catalogo","/api/midi_studio/patches","/api/biblioteca","/api/qualidade/historico"):
         response=c.get(url)
         if response.status_code!=200:raise RuntimeError(f"{url}: HTTP {response.status_code}")
         response.close()

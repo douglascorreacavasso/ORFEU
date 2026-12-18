@@ -37,7 +37,8 @@ def _locked(fn):
     return wrapped
 
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
-DADOS = os.path.join(APP_DIR, "dados_aprendizado")
+from data_root import data_path
+DADOS = data_path(APP_DIR, "dados_aprendizado")
 os.makedirs(DADOS, exist_ok=True)
 IDX = os.path.join(DADOS, "cache_index.json")
 
@@ -85,7 +86,7 @@ def obter(chave_):
     url = it.get("url", "")
     # confere que o arquivo fisico ainda existe
     nome = os.path.basename(url)
-    caminho = os.path.join(APP_DIR, "gerados", nome)
+    caminho = data_path(APP_DIR, "gerados", nome)
     if os.path.exists(caminho):
         it["hits"] = it.get("hits", 0) + 1
         it["ultimo_uso"] = time.time()
