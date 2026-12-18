@@ -55,3 +55,10 @@ Limpar cache não apaga áudio. Retirar item da Biblioteca conserva a mídia e p
 
 ### Recuperação e migração — 13B
 Configurações permite restaurar backup em duas cópias separadas: original verificado e migrado. Config, SMR e arranjos recebem apenas defaults ausentes. Instalação ativa não é substituída. ZIP sem manifesto não é aceito; não há hash histórico para comparar.
+
+### Rodada 15A — sessões em disco e resgate histórico
+MIDI, Samples/Loops e preferências visual/tutorial passam a gravar no diretório
+de dados da instalação, independentemente da porta da janela. Aguarde a confirmação
+"Salvo em disco". A recuperação histórica sem manifesto exige opção explícita e
+registra hashes atuais sem alegar autenticidade histórica. Veja
+[critérios e limitações](documentos/RODADA_15_PERSISTENCIA_20261218.md).

@@ -1548,10 +1548,10 @@ def backup_recuperar():
     import recuperacao_local
     try:
         if "arquivo" in request.files:
-            return jsonify(recuperacao_local.importar_zip(APP_DIR,request.files["arquivo"].stream))
+            return jsonify(recuperacao_local.importar_zip(APP_DIR,request.files["arquivo"].stream,request.form.get("historico")=="1"))
         d=request.get_json(silent=True)
         if not isinstance(d,dict):raise ValueError("Selecione um backup.")
-        return jsonify(recuperacao_local.recuperar_local(APP_DIR,d.get("nome")))
+        return jsonify(recuperacao_local.recuperar_local(APP_DIR,d.get("nome"),d.get("historico") is True))
     except (OSError,ValueError,RuntimeError,TypeError) as e:return jsonify(erro=str(e)),422
 
 @app.route("/api/logs")
@@ -2736,6 +2736,9 @@ registrar_midi_studio(app, OUT_DIR, BIB.add_som)
 
 from loops_studio import registrar as registrar_loops
 registrar_loops(app, OUT_DIR, MV._ffmpeg, BIB.add_som)
+
+from sessao_local import registrar as registrar_sessao
+registrar_sessao(app, os.path.join(APP_DIR, "dados_aprendizado"), OUT_DIR)
 
 from smr_studio import registrar as registrar_smr
 registrar_smr(app, OUT_DIR, os.path.join(APP_DIR, 'dados_aprendizado'), MV._ffmpeg, BIB.add_som)

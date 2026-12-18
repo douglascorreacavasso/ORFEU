@@ -1,5 +1,6 @@
 """Interface real com acervo PCM sintético e backend de arranjo real."""
 import tempfile
+import os
 import threading
 from pathlib import Path
 import numpy as np
@@ -12,6 +13,7 @@ from arranjo import registrar
 from midi_studio import registrar as registrar_midi
 from loops_studio import registrar as registrar_loops
 from smr_studio import registrar as registrar_smr
+from sessao_local import registrar as registrar_sessao
 
 
 def main():
@@ -32,11 +34,12 @@ def main():
         registrar_midi(app,out,lambda *a,**k:None)
         registrar_loops(app,out,imageio_ffmpeg.get_ffmpeg_exe,lambda *a,**k:None)
         registrar_smr(app,out,out/'dados',imageio_ffmpeg.get_ffmpeg_exe,lambda *a,**k:None)
+        registrar_sessao(app,out/'dados',out)
         server=make_server("127.0.0.1",0,app,threaded=True)
         threading.Thread(target=server.serve_forever,daemon=True).start()
         try:
             with sync_playwright() as pw:
-                browser=pw.chromium.launch();page=browser.new_page(viewport={"width":1920,"height":1080})
+                browser=pw.chromium.launch(**({"executable_path":os.environ["ORFEU_CHROMIUM"]} if os.environ.get("ORFEU_CHROMIUM") else {}));page=browser.new_page(viewport={"width":1920,"height":1080})
                 page.add_init_script("localStorage.setItem('orfeu_tour_off','1')")
                 page.goto("http://127.0.0.1:"+str(server.server_port))
                 page.evaluate("window.irPara('mixer')")
@@ -158,8 +161,31 @@ def main():
                 page.screenshot(path="prints_reais/21_mesa_smr_render.png")
                 page.locator("#smr-arrange").click()
                 page.wait_for_function("document.querySelectorAll('.ar-clip').length===5")
+                page.wait_for_function("document.querySelector('#ms-disk').textContent.includes('Salvo em disco')")
+                page.wait_for_function("document.querySelector('#lp-disk').textContent.includes('Salvo em disco')")
+                assert page.evaluate("window.ORFEUSessao.setVisual({orfeu_tema:'suave',orfeu_grande:'1',orfeu_tour_off:'1'})")
+                # Nova origem HTTP e contexto sem localStorage: a sessão precisa vir do disco.
+                server2=make_server("127.0.0.1",0,app,threaded=True)
+                threading.Thread(target=server2.serve_forever,daemon=True).start()
+                try:
+                    restored=browser.new_page(viewport={"width":1920,"height":1080})
+                    restored.goto("http://127.0.0.1:"+str(server2.server_port))
+                    restored.evaluate("window.irPara('mixer')")
+                    restored.wait_for_function("document.querySelector('#ms-disk')?.textContent.includes('recuperado')")
+                    restored.wait_for_function("document.querySelector('#lp-disk')?.textContent.includes('recuperado')")
+                    assert "1 notas" in restored.locator("#ms-count").text_content()
+                    restored.wait_for_function("document.querySelector('#ms-patch-state').textContent.includes('1 canais personalizados')")
+                    assert restored.locator("#lp-grid button.lp-step.active").count()==14
+                    restored.wait_for_function("document.documentElement.dataset.tema==='suave' && document.documentElement.dataset.grande==='1'")
+                    restored.locator("#ms-fields").scroll_into_view_if_needed()
+                    restored.screenshot(path="prints_reais/22_midi_recuperado_nova_porta.png")
+                    restored.locator("#lp-fields").scroll_into_view_if_needed()
+                    restored.screenshot(path="prints_reais/23_loops_recuperados_nova_porta.png")
+                    restored.close()
+                finally:server2.shutdown()
                 browser.close()
         finally:server.shutdown()
 
 
 if __name__=="__main__":main()
+

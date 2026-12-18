@@ -37,37 +37,47 @@ def migrar(dest):
                     if k not in obj:obj[k]=val;changed=True
         if changed:salvar_json(p,doc);changes.append(p.relative_to(dest).as_posix())
     return changes
-def _recover(root,archive):
+def _recover(root,archive,permitir_historico=False):
     root=Path(root).resolve();parent=root/"recuperacoes";parent.mkdir(exist_ok=True)
     if parent.is_symlink() or not parent.resolve().is_relative_to(root):raise ValueError("Pasta de recuperação insegura.")
     if not LOCK.acquire(blocking=False):raise RuntimeError("Recuperação já em curso.")
     job=parent/("recuperacao_"+uuid.uuid4().hex)
     try:
-        manifest=verificar(archive)
-        needed=sum(x["bytes"] for x in manifest["arquivos"].values())
-        if shutil.disk_usage(parent).free<2*needed:raise OSError("Espaço insuficiente para as duas cópias.")
-        job.mkdir(exist_ok=False)
+        from backup_local import MANIFEST
+        with zipfile.ZipFile(archive) as z:
+            historico=MANIFEST not in z.namelist()
+        if historico and not permitir_historico:
+            raise ValueError("Manifesto ausente. Só use o resgate histórico com autorização explícita.")
         original=job/"restaurado";migrated=job/"migrado"
-        recuperar(archive,original)
-        for rel,item in manifest["arquivos"].items():
-            if sha(original/rel)!=item["sha256"]:raise ValueError("Hash divergente: "+rel)
+        job.mkdir(exist_ok=False)
+        if historico:
+            from backup_historico import extract
+            manifest=extract(archive,original)
+        else:
+            manifest=verificar(archive)
+            needed=sum(x["bytes"] for x in manifest["arquivos"].values())
+            if shutil.disk_usage(parent).free<2*needed:raise OSError("Espaço insuficiente para as duas cópias.")
+            recuperar(archive,original)
+            for rel,item in manifest["arquivos"].items():
+                if sha(original/rel)!=item["sha256"]:raise ValueError("Hash divergente: "+rel)
         shutil.copytree(original,migrated,copy_function=shutil.copy2)
         changes=migrar(migrated)
-        report={"arquivos_verificados":len(manifest["arquivos"]),"sha256_confere":True,"alterados_migracao":changes,
-                "destino":str(job),"restaurado":str(original),"migrado":str(migrated),"aplicado_instalacao":False}
+        report={"arquivos_verificados":0 if historico else len(manifest["arquivos"]),
+                "arquivos_extraidos":len(manifest["arquivos"]),"sha256_confere":not historico,"historico_sem_manifesto":historico,
+                "alterados_migracao":changes,"destino":str(job),"restaurado":str(original),"migrado":str(migrated),"aplicado_instalacao":False}
         salvar_json(job/"relatorio.json",report)
         return report
     except BaseException:
         if job.exists():shutil.rmtree(job)
         raise
     finally:LOCK.release()
-def recuperar_local(root,name):
+def recuperar_local(root,name,permitir_historico=False):
     if not isinstance(name,str) or not NAME.fullmatch(name):raise ValueError("Nome inválido.")
     p=Path(root)/"gerados"/name
     if p.is_symlink() or not p.is_file():raise ValueError("Backup não localizado.")
-    try:return _recover(root,p)
+    try:return _recover(root,p,permitir_historico)
     except zipfile.BadZipFile as e:raise ValueError("ZIP inválido.") from e
-def importar_zip(root,stream):
+def importar_zip(root,stream,permitir_historico=False):
     with tempfile.TemporaryDirectory(dir=root,prefix=".orfeu-backup-") as tmp:
         p=Path(tmp)/"entrada.zip";n=0
         with p.open("xb") as w:
@@ -77,5 +87,6 @@ def importar_zip(root,stream):
                 n+=len(b)
                 if n>2*1024**3:raise ValueError("ZIP acima de 2 GiB; use um backup local.")
                 w.write(b)
-        try:return _recover(root,p)
+        try:return _recover(root,p,permitir_historico)
         except zipfile.BadZipFile as e:raise ValueError("ZIP inválido.") from e
+

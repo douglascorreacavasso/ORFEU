@@ -24,7 +24,7 @@ def number(v,lo,hi,integer=False):
         raise ValueError("Valor rítmico fora dos limites.")
     return v
 
-def validar(out,p):
+def validar(out,p,*,verificar_fontes=True):
     if not isinstance(p,dict):raise ValueError("Projeto de loop inválido.")
     bpm=number(p.get("bpm",120),40,240)
     bars=number(p.get("compassos",1),1,8,True)
@@ -42,12 +42,16 @@ def validar(out,p):
         sample=None
         if source is not None:
             if not isinstance(source,dict):raise ValueError("Sample inválido.")
-            info=fonte(out,source.get("url"))
-            if source.get("identidade")!=info["identidade"]:raise ValueError("Sample alterado. Reimporte.")
+            url=source.get("url");source_path(out,url)
+            identidade=source.get("identidade")
+            if not isinstance(identidade,str) or len(identidade)>80 or not all(x.isascii() and x.isdecimal() for x in identidade.split(":")) or identidade.count(":")!=1:
+                raise ValueError("Identidade de sample inválida.")
+            info=fonte(out,url) if verificar_fontes else None
+            if info is not None and identidade!=info["identidade"]:raise ValueError("Sample alterado. Reimporte.")
             start=number(source.get("inicio_ms"),0,1800000,True)
             dur=number(source.get("duracao_ms"),20,3000,True)
-            if start+dur>info["duracao_ms"]:raise ValueError("Recorte excede sample.")
-            sample={"url":info["url"],"identidade":info["identidade"],"inicio_ms":start,"duracao_ms":dur}
+            if info is not None and start+dur>info["duracao_ms"]:raise ValueError("Recorte excede sample.")
+            sample={"url":url,"identidade":identidade,"inicio_ms":start,"duracao_ms":dur}
         mute=pad.get("mudo",False)
         if type(mute) is not bool:raise ValueError("Mute inválido.")
         result.append({"passos":vel,"sample":sample,"ganho_db":number(pad.get("ganho_db",0),-60,6),
@@ -170,3 +174,4 @@ def registrar(app,out_dir,ffmpeg,cadastrar):
     def loops_midi():
         try:return send_file(io.BytesIO(midi_bytes(out,request.get_json(silent=True))),mimetype="audio/midi",as_attachment=True,download_name="ORFEU-loop.mid")
         except (ValueError,OSError,TypeError) as e:return jsonify(erro=str(e)),422
+

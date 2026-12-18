@@ -107,10 +107,10 @@ function ir(n){
   b.innerHTML=`<div class="tr-n">Passo ${i+1} de ${passos.length}</div><h4>${tit}</h4><div>${txt}</div>
     <div class="tr-b"><button data-tr="v" ${i?'':'disabled'}>◀ Voltar</button><button class="pri" data-tr="p">${ultimo?'Pronto ✓':'Próximo ▶'}</button>
     ${ultimo?'<button data-tr="m">📖 Manual</button>':''}<button data-tr="f">✕</button>
-    <label><input type="checkbox" data-tr="nao" ${localStorage.getItem('orfeu_tour_off')==='1'?'checked':''}> não abrir sozinho</label></div>`;
+    <label><input type="checkbox" data-tr="nao" ${window.ORFEUSessao.getVisual('orfeu_tour_off')==='1'?'checked':''}> não abrir sozinho</label></div>`;
   b.querySelector('[data-tr=v]').onclick=()=>ir(i-1); b.querySelector('[data-tr=p]').onclick=()=>ir(i+1); b.querySelector('[data-tr=f]').onclick=fechar;
   const m=b.querySelector('[data-tr=m]'); if(m) m.onclick=()=>{ fechar(); manual(); };
-  b.querySelector('[data-tr=nao]').onchange=e=>{ try{ localStorage.setItem('orfeu_tour_off',e.target.checked?'1':'0'); }catch(_){} };
+  b.querySelector('[data-tr=nao]').onchange=e=>{ window.ORFEUSessao.setVisual({orfeu_tour_off:e.target.checked?'1':'0'}); };
   const W=innerWidth, H=innerHeight, bw=Math.min(330,W-24);
   b.style.maxWidth=bw+'px';
   if(!alvo){ luz.style.display='none'; seta.style.display='none'; b.style.left=Math.max(12,(W-bw)/2)+'px'; b.style.top=Math.max(12,H/2-80)+'px'; return; }
@@ -132,8 +132,11 @@ function abrir(id){
   document.addEventListener('keydown',tecla,true);
   ir(0);
 }
-function primeiraVez(id){ try{ if(localStorage.getItem('orfeu_tour_off')==='1') return; const k='orfeu_tour_visto_'+id; if(localStorage.getItem(k)) return; localStorage.setItem(k,'1'); }catch(_){ return; }
-  setTimeout(()=>abrir(id),700); }
+async function primeiraVez(id){ await window.ORFEUSessao.visualReady;
+  if(window.telaAtualOrfeu!==id||window.ORFEUSessao.getVisual('orfeu_tour_off')==='1'||!T[id]?.length)return;
+  const k='orfeu_tour_visto_'+id;if(window.ORFEUSessao.getVisual(k))return;
+  setTimeout(()=>{if(window.telaAtualOrfeu!==id||window.ORFEUSessao.getVisual('orfeu_tour_off')==='1'||window.ORFEUSessao.getVisual(k))return;
+   window.ORFEUSessao.setVisual({[k]:'1'});abrir(id)},700); }
 function manual(){ window.open('/web/manual.html','_blank'); }
 window.TOUR_ORFEU={abrir,primeiraVez,passos:T,manual};
 })();
