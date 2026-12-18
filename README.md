@@ -46,15 +46,15 @@ A matriz de treinamento inclui critérios experimentais por candidata, diagnóst
 A matriz permite retentativas controladas (0–2 por célula), preserva candidatas e indica preferência técnica provisória. Auditoria profunda é opcional. Consulte [etapa 12B](documentos/PARIDADE_ETAPA_12B_20261216.md).
 
 
-## Mesa SMR / ASMR (V1)
-Bancada de design sonoro local: batidas binaurais, monaurais e isocrônicas, frequências configuráveis, texturas de ruído, dois recortes do acervo, mix, fades, WAV float32 estéreo 48 kHz, sessão em disco, exportação JSON e envio ao Arranjador. SMR é faixa de ritmo EEG; o áudio não mede nem garante indução desse ritmo. ASMR é produção de texturas. Sem finalidade clínica. Consulte [planejamento e critérios](documentos/MESA_SMR_ASMR_20261217.md). V1 candidata, CI e homologação pendentes.
+## Mesa SMR / ASMR (V2)
+Bancada de design sonoro local: batidas binaurais, monaurais e isocrônicas, frequências configuráveis, texturas de ruído, dois recortes do acervo, mix, fades, WAV float32 estéreo 48 kHz, sessão em disco, exportação JSON e envio ao Arranjador. SMR é faixa de ritmo EEG; o áudio não mede nem garante indução desse ritmo. ASMR é produção de texturas. Sem finalidade clínica. Consulte [planejamento e critérios](documentos/MESA_SMR_ASMR_20261217.md). V2 com timeline e automação passou na CI gráfica e na instalação limpa multiplataforma.
 
 ### Proteção dos dados — rodada 13A
 
 Limpar cache não apaga áudio. Retirar item da Biblioteca conserva a mídia e permite restaurar o cadastro pela lixeira em Configurações. Backup local com SHA-256 inclui os diretórios de dados, fontes e projetos, inclusive `.arranjos`, e pode ser verificado e recuperado para pasta nova. Consulte [proteção e recuperação](documentos/PROTECAO_DADOS_20261217.md). Não substitua a instalação automaticamente.
 
 ### Recuperação e migração — 13B
-Configurações permite restaurar backup em duas cópias separadas: original verificado e migrado. Config, SMR e arranjos recebem apenas defaults ausentes. Instalação ativa não é substituída. ZIP sem manifesto não é aceito; não há hash histórico para comparar.
+Configurações permite restaurar backup em duas cópias separadas: original verificado e migrado. Config, SMR e arranjos recebem apenas defaults ausentes. Instalação ativa não é substituída. Na 13B, ZIP sem manifesto não era aceito; desde a 15A, existe resgate histórico explícito, sem prova de autenticidade anterior.
 
 ### Rodada 15A — sessões em disco e resgate histórico
 MIDI, Samples/Loops e preferências visual/tutorial passam a gravar no diretório
@@ -62,3 +62,5 @@ de dados da instalação, independentemente da porta da janela. Aguarde a confir
 "Salvo em disco". A recuperação histórica sem manifesto exige opção explícita e
 registra hashes atuais sem alegar autenticidade histórica. Veja
 [critérios e limitações](documentos/RODADA_15_PERSISTENCIA_20261218.md).
+
+Validação da 15A: 138 testes locais, CI visual e instalação limpa em Windows, Linux e macOS aprovados (65 testes por plataforma). [ZIP e SHA-256](https://github.com/douglascorreacavasso/ORFEU/actions/runs/50287124861); [capturas reais](https://github.com/douglascorreacavasso/ORFEU/actions/runs/50287124873).

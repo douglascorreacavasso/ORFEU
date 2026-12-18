@@ -1,6 +1,6 @@
 # ORFEU — Rodada 15A: persistência e resgate histórico
 
-Autor do projeto: Douglas Corrêa Cavasso. Revisão candidata, sobre o commit
+Autor do projeto: Douglas Corrêa Cavasso. Revisão aprovada em CI e promovida à main, sobre o commit
 794f5e8ebe5c64993f932af7ac69b67fd90ae47e (Mesa SMR V2). Nenhuma versão apagada.
 
 ## Rascunhos
@@ -38,6 +38,6 @@ Windows, Linux, macOS e ZIP aprovados (50123769650).
 Esta rodada inclui testes de processos interrompidos após confirmação, colisão
 de revisão, falha simulada de escrita, recuperação de ZIP, segurança de caminhos
 e interface integrada com nova origem HTTP + contexto Chromium vazio.
-A homologação gráfica e multiplataforma depende da execução da CI.
+Resultados: 138/138 testes locais; 138 execuções de testes na CI gráfica, mais a interface integrada aprovada (50287124873); 65/65 em cada Windows, Ubuntu e macOS, mais pacote ZIP com SHA-256 (50287124861). A captura local não rodou por falta do executável Chromium, mas o teste gráfico real no runner Ubuntu foi aprovado. Código homologado: 3d3aa9260c9d2c24686f343519e2d3ae37512c86. Os PNGs e logs estão nos artefatos da CI, inclusive a sessão recuperada em nova origem HTTP.
 Não é instalador EXE homologado, nem separação completa entre app/dados, nem
 migração SQLite da Central de Projetos. Esses itens permanecem no plano.
