@@ -43,3 +43,13 @@ Os motores neurais pesados e pesos não integram este núcleo; continuam
 dependentes da distribuição Python/ambientes externos. Não são declarados
 funcionais no executável. A janela nativa exige validação Windows independente.
 Não há promoção automática de candidatos; manter o ZIP estável disponível.
+
+### Correção de portabilidade
+
+O segundo workflow 15B (50378504586) instalou o núcleo corretamente nos
+três sistemas. Windows e macOS tiveram 79/81 testes aprovados: os dois
+restantes comparavam diretamente caminhos abreviados/simbólicos do diretório
+temporário com o caminho canônico de `root_for`. Normalização explícita
+dos caminhos nos testes, sem alterar a política de confinamento da raiz
+de dados; teste adicional de alias comprova que não é possível contornar
+a restrição por diretório simbólico. A confirmação depende da nova CI.

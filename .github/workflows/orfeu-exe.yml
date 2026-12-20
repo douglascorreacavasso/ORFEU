@@ -4,6 +4,8 @@ on:
     paths:
       - 'instalador.json'
       - 'programa/desktop_entry.py'
+      - 'programa/test_desktop_entry.py'
+      - 'programa/test_data_root.py'
       - '.github/workflows/orfeu-exe.yml'
   workflow_dispatch:
 permissions:

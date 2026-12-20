@@ -12,11 +12,22 @@ import data_root as D
 class TestDataRoot(unittest.TestCase):
     def setUp(self):
         t=tempfile.TemporaryDirectory();self.addCleanup(t.cleanup)
-        self.base=Path(t.name);self.app=self.base/"app";self.app.mkdir()
+        self.base=Path(t.name).resolve();self.app=self.base/"app";self.app.mkdir()
         self.external=self.base/"dados"
     def put(self,relative,content):
         p=self.app/relative;p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(content)
         return p
+    def test_canonical_path_alias(self):
+        alias=self.base/"alias"
+        try:
+            alias.symlink_to(self.app,target_is_directory=True)
+        except OSError:
+            self.skipTest("Ambiente sem permissão para criar alias de diretório.")
+        with patch.dict(os.environ,{"ORFEU_DATA_DIR":""}):
+            self.assertEqual(D.root_for(alias),self.app)
+        # Also verifies that aliases cannot bypass the no-nesting restriction.
+        with self.assertRaises(ValueError):
+            D.new_root(alias/"dados",self.app)
     def test_legacy_default_and_initialized_opt_in(self):
         with patch.dict(os.environ,{"ORFEU_DATA_DIR":""}):
             self.assertEqual(D.root_for(self.app),self.app)
@@ -57,7 +68,7 @@ class TestDataRoot(unittest.TestCase):
 from pathlib import Path
 import json, os
 import backend,projetos,biblioteca,config
-root=Path(os.environ['ORFEU_DATA_DIR']);c=backend.app.test_client()
+root=Path(os.environ['ORFEU_DATA_DIR']).resolve();c=backend.app.test_client()
 assert Path(backend.DATA_ROOT)==root and Path(projetos.PROJ).parent==root/'dados_aprendizado'
 assert Path(biblioteca.BIB).parent==root/'dados_aprendizado'
 assert c.post('/api/config',json={'qualidade':'alta'}).status_code==200

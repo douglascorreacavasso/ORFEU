@@ -11,7 +11,7 @@ import data_root as D
 class TestDesktopEntry(unittest.TestCase):
     def test_explicit_initialized_and_invalid(self):
         with tempfile.TemporaryDirectory() as tmp:
-            root=Path(tmp)/"dados"
+            root=Path(tmp).resolve()/"dados"
             with patch.dict(os.environ,{"ORFEU_DATA_DIR":str(root)}):
                 with self.assertRaises(ValueError): E.prepare()
                 D.new_root(root)
