@@ -1,0 +1,62 @@
+{
+  "app_id": "douglas.orfeu.studio",
+  "nome": "ORFEU",
+  "versao": "1.0.16",
+  "modo": "python",
+  "executavel": "ORFEU.exe",
+  "pasta": "ORFEU",
+  "icone": "programa/web/orfeu.ico",
+  "webview2": true,
+  "python": {
+    "entrada": "programa/desktop_entry.py",
+    "requirements": "programa/requirements-core.txt",
+    "janela": true,
+    "caminhos": [
+      "programa"
+    ],
+    "dados": [
+      "programa/web;web",
+      "programa/conhecimento;conhecimento",
+      "programa/gostos.json;.",
+      "programa/aprendidos.json;."
+    ],
+    "coletar": [
+      "librosa",
+      "imageio_ffmpeg",
+      "webview",
+      "mido"
+    ],
+    "coletar_dados": [],
+    "ocultos": [
+      "webview.platforms.winforms",
+      "pythonnet",
+      "clr",
+      "clr_loader",
+      "backend",
+      "smoke_install",
+      "flask",
+      "numpy",
+      "soundfile",
+      "imageio_ffmpeg",
+      "librosa",
+      "psutil",
+      "mido",
+      "arranjo",
+      "warp_musical",
+      "midi_studio",
+      "sintetizador",
+      "efeitos_arranjo",
+      "loops_studio",
+      "triagem_clonagem",
+      "retentativas_clonagem",
+      "smr_studio",
+      "backup_local",
+      "recuperacao_local",
+      "portabilidade"
+    ]
+  },
+  "teste_fumaca": {
+    "argumentos": "--smoke",
+    "espera_segundos": 120
+  }
+}

@@ -1,0 +1,122 @@
+name: ORFEU - candidato EXE Windows
+on:
+  push:
+    paths:
+      - 'instalador.json'
+      - 'programa/desktop_entry.py'
+      - 'programa/test_desktop_entry.py'
+      - 'programa/test_data_root.py'
+      - '.github/workflows/orfeu-exe.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  exe:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validar configuração e empacotar app
+        shell: pwsh
+        run: |
+          python ferramentas_instalador/configuracao.py instalador.json
+          if ($LASTEXITCODE -ne 0) { throw "Configuração inválida" }
+          python ferramentas_instalador/construir.py --projeto . --saida _build_instalador
+          if ($LASTEXITCODE -ne 0) { throw "Build PyInstaller falhou" }
+          Push-Location programa
+          python -m unittest test_desktop_entry
+          $rc=$LASTEXITCODE
+          Pop-Location
+          if ($rc -ne 0) { throw "Testes do lançador falharam" }
+          $payload = (Resolve-Path '_build_instalador/_pyinstaller/dist/ORFEU').Path
+          "PAYLOAD=$payload" >> $env:GITHUB_ENV
+      - name: Instalar Inno Setup e compilar setup
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup -y --no-progress
+            if ($LASTEXITCODE -ne 0) { throw "Inno Setup indisponível" }
+          }
+          if (-not (Test-Path $iscc)) { throw "ISCC.exe não encontrado" }
+          New-Item -ItemType Directory -Force instalador_gerado | Out-Null
+          # Instalação anterior sintética: mesmo núcleo, versão de setup inferior.
+          Set-Content -Path (Join-Path $env:PAYLOAD 'versao.txt') -Value '1.0.15' -Encoding ascii
+          python ferramentas_instalador/gerar_iss.py --projeto . --payload $env:PAYLOAD --repo douglascorreacavasso/ORFEU --saida instalador_gerado --iss _build_instalador/anterior.iss --versao 1.0.15
+          if ($LASTEXITCODE -ne 0) { throw "Falha gerando ISS anterior" }
+          & $iscc _build_instalador/anterior.iss
+          if ($LASTEXITCODE -ne 0) { throw "Falha compilando setup anterior" }
+          Set-Content -Path (Join-Path $env:PAYLOAD 'versao.txt') -Value '1.0.16' -Encoding ascii
+          python ferramentas_instalador/gerar_iss.py --projeto . --payload $env:PAYLOAD --repo douglascorreacavasso/ORFEU --saida instalador_gerado --iss _build_instalador/atual.iss
+          if ($LASTEXITCODE -ne 0) { throw "Falha gerando ISS atual" }
+          & $iscc _build_instalador/atual.iss
+          if ($LASTEXITCODE -ne 0) { throw "Falha compilando setup atual" }
+      - name: Instalação limpa, upgrade, bloqueio de downgrade e preservação
+        shell: pwsh
+        run: |
+          $app = Join-Path $env:LOCALAPPDATA 'Programs\ORFEU'
+          $data = Join-Path $env:LOCALAPPDATA 'ORFEU\Dados'
+          if ((Test-Path $app) -or (Test-Path $data)) { throw "Runner não está limpo" }
+          function Setup([string]$path,[string]$log) {
+            $p=Start-Process -FilePath (Resolve-Path $path).Path -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/MERGETASKS="!autoatualizar,!desktopicon"',"/LOG=$log" -Wait -PassThru
+            return $p.ExitCode
+          }
+          function Smoke {
+            $p=Start-Process -FilePath (Join-Path $app 'ORFEU.exe') -ArgumentList '--smoke' -Wait -PassThru
+            if ($p.ExitCode -ne 0) { throw "Smoke EXE falhou: $($p.ExitCode)" }
+          }
+          $log1=(Join-Path $PWD 'instalador_gerado\setup-anterior.log')
+          $log2=(Join-Path $PWD 'instalador_gerado\setup-atual.log')
+          $log3=(Join-Path $PWD 'instalador_gerado\downgrade.log')
+          if ((Setup 'instalador_gerado/anterior-1.0.15.exe' $log1) -ne 0) { throw "Setup inicial falhou" }
+          Smoke
+          if ((Get-Content (Join-Path $app 'versao.txt')).Trim() -ne '1.0.15') { throw "Versão inicial errada" }
+          $env:ORFEU_DATA_DIR=$data
+          python -c "import sys;sys.path.insert(0,'programa');import projetos;projetos.criar('Projeto preservado')"
+          if ($LASTEXITCODE -ne 0) { throw "Falha ao criar projeto" }
+          $db=Join-Path $data 'dados_aprendizado\projetos.sqlite3'
+          $hash=(Get-FileHash $db -Algorithm SHA256).Hash
+          if ((Setup 'instalador_gerado/ORFEU-Setup-Windows-x64.exe' $log2) -ne 0) { throw "Upgrade falhou" }
+          Smoke
+          if ((Get-Content (Join-Path $app 'versao.txt')).Trim() -ne '1.0.16') { throw "Versão atual errada" }
+          if ((Get-FileHash $db -Algorithm SHA256).Hash -ne $hash) { throw "Banco alterado no upgrade" }
+          if ((Setup 'instalador_gerado/anterior-1.0.15.exe' $log3) -eq 0) { throw "Downgrade não bloqueado" }
+          if ((Get-Content (Join-Path $app 'versao.txt')).Trim() -ne '1.0.16') { throw "Downgrade alterou versão" }
+          $uninstall=Start-Process -FilePath (Join-Path $app 'unins000.exe') -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait -PassThru
+          if ($uninstall.ExitCode -ne 0) { throw "Desinstalação falhou" }
+          if ((Get-FileHash $db -Algorithm SHA256).Hash -ne $hash) { throw "Desinstalação alterou dados" }
+          Copy-Item (Join-Path $data 'lancador.log') instalador_gerado/lancador.log
+          "Upgrade sintético, downgrade e preservação de dados aprovados." | Set-Content instalador_gerado/validacao.txt
+      - name: Calcular SHA-256
+        shell: pwsh
+        run: |
+          $p='instalador_gerado/ORFEU-Setup-Windows-x64.exe'
+          "$((Get-FileHash $p -Algorithm SHA256).Hash.ToLower())  ORFEU-Setup-Windows-x64.exe" | Set-Content -Encoding ascii "$p.sha256"
+      - name: Publicar EXE candidato após aprovação
+        uses: actions/upload-artifact@v4
+        with:
+          name: ORFEU-EXE-Windows-x64
+          path: |
+            instalador_gerado/ORFEU-Setup-Windows-x64.exe
+            instalador_gerado/ORFEU-Setup-Windows-x64.exe.sha256
+            instalador_gerado/validacao.txt
+      - name: Recolher log do lançador mesmo em falha
+        if: always()
+        shell: pwsh
+        run: |
+          $log=Join-Path $env:LOCALAPPDATA 'ORFEU\Dados\lancador.log'
+          if (Test-Path $log) {
+            New-Item -ItemType Directory -Force instalador_gerado | Out-Null
+            Copy-Item $log instalador_gerado/lancador.log -Force
+          }
+      - name: Logs de compilação e instalação
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ORFEU-EXE-logs
+          path: |
+            instalador_gerado/*.log
+          if-no-files-found: warn

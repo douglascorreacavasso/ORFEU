@@ -218,6 +218,10 @@ def instalar(mid, log=print):
     if not m:
         return False, "Motor desconhecido."
 
+    if getattr(sys, "frozen", False):
+        return False, ("Motor opcional não incluído no EXE. Use a distribuição Python "
+                       "com ambiente de motores; não é possível instalar pacotes dentro do executável.")
+
     # motor com torch conflitante: instala na PROPRIA venv (nao mexe no XTTS/Demucs)
     if m.get("isolado"):
         try:

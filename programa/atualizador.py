@@ -74,6 +74,8 @@ def tem_git():
 def verificar():
     """Verifica se ha atualizacao disponivel SEM aplicar.
     Retorna dict: {disponivel: bool, motivo: str}."""
+    if getattr(sys, "frozen", False):
+        return {"disponivel": False, "motivo": "Distribuição EXE: use o atalho ORFEU - Verificar atualizações no menu Iniciar."}
     if not tem_git():
         return {"disponivel": False, "motivo": "Esta versao nao veio por git (sem auto-update)."}
     try:
@@ -92,6 +94,8 @@ def verificar():
 def aplicar():
     """Aplica a atualizacao (git pull), respeitando o anti-loop.
     Retorna dict: {ok, mudou, msg}."""
+    if getattr(sys, "frozen", False):
+        return {"ok": False, "mudou": False, "msg": "Use o atualizador do instalador no menu Iniciar; git pull não se aplica ao EXE."}
     if not tem_git():
         return {"ok": False, "mudou": False, "msg": "Esta versao nao veio por git."}
     if not pode_tentar():
