@@ -29,9 +29,9 @@ import numpy as np
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, AQUI)
-sys.path.insert(0, r"E:\PROJETOS\ORFEU\ORIGEM_E\ORFEU_TRABALHO\TESTES_QUALIDADE")
-GAL = r"E:\PROJETOS\ORFEU\ORIGEM_E\ORFEU_TRABALHO\GALERIA_EXERCICIOS"
-SAIDA = r"E:\PROJETOS\ORFEU\ORIGEM_E\ORFEU_TRABALHO\PILAR4"
+sys.path.insert(0, __import__("portabilidade").trabalho(r"TESTES_QUALIDADE"))
+GAL = __import__("portabilidade").trabalho(r"GALERIA_EXERCICIOS")
+SAIDA = __import__("portabilidade").trabalho(r"PILAR4")
 CACHE = os.path.join(SAIDA, "cache")
 SR = 16000
 HOP = 160          # 10 ms

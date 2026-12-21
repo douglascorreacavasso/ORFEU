@@ -46,3 +46,10 @@ def browsers():
         p=shutil.which(cmd)
         if p and p not in found:found.append(p)
     return found
+
+# PLANO-MELHORIAS-2026-12-21: pasta de trabalho do ORFEU sem caminho fixo espalhado pelo código.
+# Prioridade: variável ORFEU_TRABALHO_DIR > caminho legado do E: (comportamento antigo, inalterado no PC do doug).
+TRABALHO_LEGADO=r"E:\PROJETOS\ORFEU\ORIGEM_E\ORFEU_TRABALHO"
+def trabalho(*partes):
+    base=os.environ.get("ORFEU_TRABALHO_DIR") or TRABALHO_LEGADO
+    return os.path.join(base,*partes)

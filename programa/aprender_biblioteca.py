@@ -28,8 +28,8 @@ import numpy as np
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, AQUI)
-BIB = r"E:\PROJETOS\ORFEU\ORIGEM_E\ORFEU_TRABALHO\BIBLIOTECA_LIVRE"
-SAIDA = r"E:\PROJETOS\ORFEU\ORIGEM_E\ORFEU_TRABALHO\TESTES_QUALIDADE\saida"
+BIB = __import__("portabilidade").trabalho(r"BIBLIOTECA_LIVRE")
+SAIDA = __import__("portabilidade").trabalho(r"TESTES_QUALIDADE\saida")
 
 
 # =============================================================================== MIDI (leitor proprio, sem pacote)

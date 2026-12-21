@@ -47,7 +47,7 @@ def main():
             X.galeria()
             try:
                 import subprocess
-                subprocess.run([sys.executable, "-X", "utf8", r"E:\PROJETOS\ORFEU\ORIGEM_E\ORFEU_TRABALHO\AVAL_ORFEU\montar_aval_orfeu.py"], capture_output=True, timeout=600)
+                subprocess.run([sys.executable, "-X", "utf8", __import__("portabilidade").trabalho(r"AVAL_ORFEU\montar_aval_orfeu.py")], capture_output=True, timeout=600)
             except Exception:
                 pass
     X.galeria()

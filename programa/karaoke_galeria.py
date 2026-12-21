@@ -17,7 +17,7 @@ import time
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, AQUI)
-sys.path.insert(0, r"E:\PROJETOS\ORFEU\ORIGEM_E\ORFEU_TRABALHO\TESTES_QUALIDADE")
+sys.path.insert(0, __import__("portabilidade").trabalho(r"TESTES_QUALIDADE"))
 os.chdir(AQUI)
 import exercicios_musica as X  # noqa: E402
 from persistencia_galeria import salvar_json, salvar_texto

@@ -34,9 +34,9 @@ APP = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, APP)
 os.chdir(APP)
 TRAVA = r"C:\Users\Douglas\Downloads\ARCH-NEURAL 3D-MNLS v3\FORJA\TRAVA_PROCESSO_PESADO.json"
-LISTA = r"E:\PROJETOS\ORFEU\ORIGEM_E\ORFEU_TRABALHO\lista_musicas_fone.txt"
-PROGRESSO = r"E:\PROJETOS\ORFEU\ORIGEM_E\ORFEU_TRABALHO\aprender_musicas_progresso.json"
-FIM = r"E:\PROJETOS\ORFEU\ORIGEM_E\ORFEU_TRABALHO\aprender_musicas_FIM.txt"
+LISTA = __import__("portabilidade").trabalho(r"lista_musicas_fone.txt")
+PROGRESSO = __import__("portabilidade").trabalho(r"aprender_musicas_progresso.json")
+FIM = __import__("portabilidade").trabalho(r"aprender_musicas_FIM.txt")
 LOTE = 40
 TMP = os.path.join(tempfile.gettempdir(), "orfeu_aprender")
 os.makedirs(TMP, exist_ok=True)

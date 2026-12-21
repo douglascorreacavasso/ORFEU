@@ -34,7 +34,7 @@ from nucleo.criticos import Critico, Banca  # noqa: E402
 from nucleo.laco import Laco  # noqa: E402
 import ouvido as O  # noqa: E402
 
-PASTA = r"E:\PROJETOS\ORFEU\ORIGEM_E\ORFEU_TRABALHO\laco_ouvido"
+PASTA = __import__("portabilidade").trabalho(r"laco_ouvido")
 PARAR = os.path.join(PASTA, "PARAR.txt")
 
 ESPACO = {
@@ -94,7 +94,7 @@ def _f1(lin, peca, filtro=lambda l: True):
 
 def _brid():
     import glob
-    r = r"E:\PROJETOS\ORFEU\ORIGEM_E\ORFEU_TRABALHO\BIBLIOTECA_LIVRE\brid"
+    r = __import__("portabilidade").trabalho(r"BIBLIOTECA_LIVRE\brid")
     out = []
     for cam in glob.glob(os.path.join(r, "Data", "Acoustic Mixtures", "**", "*.wav"), recursive=True):
         t = os.path.join(r, "Annotations", "tempo", os.path.basename(cam)[:-4] + ".bpm")

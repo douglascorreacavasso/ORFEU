@@ -17,7 +17,7 @@ import urllib.request
 OLLAMA = os.environ.get("ORFEU_OLLAMA", "http://127.0.0.1:11434")
 MODELO = os.environ.get("ORFEU_MODELO_FALA", "gemma3:4b")
 EXE = os.path.join(os.path.expanduser("~"), "AppData", "Local", "Programs", "Ollama", "ollama.exe")
-PASTA = r"E:\PROJETOS\ORFEU\ORIGEM_E\ORFEU_TRABALHO\ideias_de_fala"
+PASTA = __import__("portabilidade").trabalho(r"ideias_de_fala")
 
 ESTILOS = {
     "anuncio": "anúncio de rádio animado e convincente, com chamada para ação no fim",

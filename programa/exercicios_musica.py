@@ -36,11 +36,11 @@ AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, AQUI)
 from estado_exercicios import audio_presente, reparar_audios, audios_referenciados_presentes
 from persistencia_galeria import salvar_json, salvar_texto
-sys.path.insert(0, r"E:\PROJETOS\ORFEU\ORIGEM_E\ORFEU_TRABALHO\TESTES_QUALIDADE")
+sys.path.insert(0, __import__("portabilidade").trabalho(r"TESTES_QUALIDADE"))
 os.chdir(AQUI)
-GAL = r"E:\PROJETOS\ORFEU\ORIGEM_E\ORFEU_TRABALHO\GALERIA_EXERCICIOS"
+GAL = __import__("portabilidade").trabalho(r"GALERIA_EXERCICIOS")
 TRAVA = r"C:\Users\Douglas\Downloads\ARCH-NEURAL 3D-MNLS v3\FORJA\TRAVA_PROCESSO_PESADO.json"
-LISTA = r"E:\PROJETOS\ORFEU\ORIGEM_E\ORFEU_TRABALHO\lista_musicas_fone.txt"
+LISTA = __import__("portabilidade").trabalho(r"lista_musicas_fone.txt")
 CAT = os.path.join(AQUI, "vozes_catalogo")
 OLLAMA = "http://127.0.0.1:11434"
 LIMIAR_LETRA = 0.75      # 30/11 (doug): voz clonada e outros instrumentos tem de cantar EXATAMENTE a mesma letra

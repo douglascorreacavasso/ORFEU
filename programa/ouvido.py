@@ -36,10 +36,10 @@ import numpy as np
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, AQUI)
-BIB = r"E:\PROJETOS\ORFEU\ORIGEM_E\ORFEU_TRABALHO\BIBLIOTECA_LIVRE"
+BIB = __import__("portabilidade").trabalho(r"BIBLIOTECA_LIVRE")
 SR = 22050
-PROGRESSO = r"E:\PROJETOS\ORFEU\ORIGEM_E\ORFEU_TRABALHO\ouvido_progresso.json"
-SAIDA = r"E:\PROJETOS\ORFEU\ORIGEM_E\ORFEU_TRABALHO\TESTES_QUALIDADE\saida"
+PROGRESSO = __import__("portabilidade").trabalho(r"ouvido_progresso.json")
+SAIDA = __import__("portabilidade").trabalho(r"TESTES_QUALIDADE\saida")
 
 # ------------------------------------------------------------------------- amostras reais por peca
 FONTES = {
