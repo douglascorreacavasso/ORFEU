@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; media-src blob:; base-uri 'none'; form-action 'none'"><title>ORFEU · Vozes do Windows</title><link rel="icon" href="/web/orfeu.svg"><link rel="stylesheet" href="/web/voz_sistema.css"></head>
+<body><main><header><img src="/web/orfeu.svg" alt="" width="44" height="44"><div><span>ORFEU · ESTÚDIO DE VOZES</span><h1>Vozes do Windows</h1></div></header>
+<p>Vozes sintéticas PT-BR do próprio Windows, via OneCore, a mesma tecnologia usada no HEM. O ORFEU processa o áudio localmente; não copia modelos, não clona vozes e não registra suas falas no grafo.</p>
+<form id="voice-form"><label for="voice">Voz de sistema registrada</label><select id="voice" required disabled><option value="">Verificando o Windows…</option></select>
+<label for="line">Texto da fala</label><textarea id="line" rows="3" maxlength="320" required>A oficina virtual tem um painel azul.</textarea>
+<label class="check"><input id="consent" type="checkbox" required>Confirmo a síntese local desta fala. Meu áudio só será salvo se eu baixar o WAV.</label>
+<button id="generate" disabled>Gerar fala local</button></form>
+<p id="status" role="status">Consultando disponibilidade…</p><section id="preview" hidden><audio id="sound" controls preload="metadata" aria-label="Prévia sintetizada localmente"></audio><div class="links"><a id="download" download>Baixar WAV</a><button type="button" id="clear">Limpar prévia</button></div></section><a class="back" href="/">Voltar ao estúdio</a>
+</main><script src="/web/voz_sistema.js" defer></script></body></html>

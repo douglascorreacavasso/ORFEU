@@ -141,6 +141,8 @@ INSTRUMENTOS = ["808 graves", "guitarra distorcida", "piano", "cordas", "sinteti
 TONS = ["C", "G", "D", "A", "E", "Am", "Em", "Dm", "F", "Bb"]
 
 app = Flask(__name__, static_folder=None)
+from voz_sistema import register as _register_vozes_sistema
+_register_vozes_sistema(app)
 
 
 # ------------------------------------------------------ DIRETRIZ DE ERROS
