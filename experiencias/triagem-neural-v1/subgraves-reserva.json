@@ -1,0 +1,17 @@
+{
+  "promover": false,
+  "grupos": {
+    "subgrave_intencional": {
+      "revisar_grave": 0,
+      "sem_alerta": 0,
+      "abster": 32
+    },
+    "oscilacao_indesejada": {
+      "revisar_grave": 32,
+      "sem_alerta": 0,
+      "abster": 0
+    }
+  },
+  "total": 64,
+  "treino_nesta_prova": false
+}

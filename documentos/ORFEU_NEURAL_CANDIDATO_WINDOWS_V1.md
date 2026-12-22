@@ -37,6 +37,7 @@ pelo candidato principal.
   coexistência com fallback 119/120, 37 abstenções do MLP.
   O fallback é somente comparação de laboratório; na interface o modelo
   abstém explicitamente e não alterna método escondido. Não promovido.
+- Contraprova separada: absteve-se em 32/32 baixos intencionais e sinalizou 32/32 oscilações subgraves procedurais sem ajustar pesos. A evidência não generaliza para música real.
 - Teste do grafo 4/4. Em bancada, 14 testes de grafo/dados/lançador/retomada
   aprovados, um caso de alias de diretório pulado; demais 8/8 em qualidade
   e teste HTTP sintético do novo endpoint. Nada foi escrito no perfil antigo.

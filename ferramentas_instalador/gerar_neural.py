@@ -18,7 +18,7 @@ def main():
     s="\n".join(line for line in s.splitlines() if "autoatualizar" not in line
                   and "_atualizador" not in line
                   and line not in ("[UninstallRun]","[UninstallDelete]"))
-    s=s.replace("CloseApplications=yes","CloseApplications=no")
+    s=s.replace("CloseApplications=yes","CloseApplications=no").replace("Compression=lzma2/max","Compression=lzma2/fast")
     new="function PrepareToInstall(var NeedsRestart: Boolean): String;\nbegin\n  Result := '';\nend;\n"
     s,n=re.subn(r"function PrepareToInstall\(var NeedsRestart: Boolean\): String;\n.*?(?=\nprocedure InitializeWizard\(\);)",lambda _:new,s,count=1,flags=re.S)
     if n!=1 or "DownloadTemporaryFile" in s or "ExecutionPolicy" in s:raise RuntimeError("Modelo do instalador mudou")

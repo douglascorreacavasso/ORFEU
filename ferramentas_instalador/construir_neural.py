@@ -1,5 +1,5 @@
 """Build only after installing requirements in the dedicated Windows Python 3.12 environment."""
-import sys
+import sys, shutil
 from pathlib import Path
 import construir as c
 import configuracao as config
@@ -17,5 +17,6 @@ def main():
     c.pip=lambda *args:None  # This build never writes venv/global Python dependencies.
     payload=c.modo_python(cfg,root,out)
     (payload/"versao.txt").write_text(cfg["versao"]+"\n",encoding="ascii")
+    shutil.copyfile(root/"documentos"/"AVISOS_ORFEU_NEURAL.md",payload/"AVISOS_ORFEU_NEURAL.md")
     print("PAYLOAD="+str(payload))
 if __name__=="__main__":main()
