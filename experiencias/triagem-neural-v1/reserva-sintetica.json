@@ -1,0 +1,108 @@
+{
+  "treino": 256,
+  "holdout": 120,
+  "familias_treino": [
+    0,
+    1,
+    2,
+    3
+  ],
+  "familias_reserva": [
+    4,
+    5,
+    6
+  ],
+  "perdas": [
+    0.807102016835755,
+    0.009843844191463644
+  ],
+  "limiar": 0.05,
+  "bandas": [
+    0,
+    1
+  ],
+  "resultados": [
+    {
+      "acertos": 60,
+      "total": 120,
+      "erro_fp": 0,
+      "erro_fn": 60,
+      "metodo": "majoritario"
+    },
+    {
+      "acertos": 117,
+      "total": 120,
+      "erro_fp": 3,
+      "erro_fn": 0,
+      "metodo": "limiar_calibrado"
+    },
+    {
+      "acertos": 119,
+      "total": 120,
+      "erro_fp": 0,
+      "erro_fn": 1,
+      "metodo": "mlp_sem_abstencao"
+    },
+    {
+      "acertos": 119,
+      "total": 120,
+      "erro_fp": 1,
+      "erro_fn": 0,
+      "metodo": "mlp_com_fallback_para_limiar"
+    }
+  ],
+  "por_familia": {
+    "4": [
+      {
+        "acertos": 39,
+        "total": 40,
+        "erro_fp": 1,
+        "erro_fn": 0,
+        "metodo": "baseline"
+      },
+      {
+        "acertos": 40,
+        "total": 40,
+        "erro_fp": 0,
+        "erro_fn": 0,
+        "metodo": "mlp+regra"
+      }
+    ],
+    "5": [
+      {
+        "acertos": 38,
+        "total": 40,
+        "erro_fp": 2,
+        "erro_fn": 0,
+        "metodo": "baseline"
+      },
+      {
+        "acertos": 39,
+        "total": 40,
+        "erro_fp": 1,
+        "erro_fn": 0,
+        "metodo": "mlp+regra"
+      }
+    ],
+    "6": [
+      {
+        "acertos": 40,
+        "total": 40,
+        "erro_fp": 0,
+        "erro_fn": 0,
+        "metodo": "baseline"
+      },
+      {
+        "acertos": 40,
+        "total": 40,
+        "erro_fp": 0,
+        "erro_fn": 0,
+        "metodo": "mlp+regra"
+      }
+    ]
+  },
+  "mlp_abstencoes": 37,
+  "pesos_replicaveis": true,
+  "promoveu": false,
+  "escopo": "sinais sint├®ticos e triagem consultiva; sem efeito autom├ítico"
+}

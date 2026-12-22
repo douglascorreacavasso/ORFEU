@@ -23,7 +23,7 @@ class TestDesktopEntry(unittest.TestCase):
                 root=E.prepare()
                 marker=root/D.MARKER
                 before=marker.read_bytes()
-                self.assertEqual(root,Path(tmp).resolve()/"ORFEU"/"Dados")
+                self.assertEqual(root,Path(tmp).resolve()/"ORFEU Studio Neural Candidato"/"Dados")
                 self.assertEqual(E.prepare(),root)
                 self.assertEqual(marker.read_bytes(),before)
     def test_exe_not_python_or_pip(self):

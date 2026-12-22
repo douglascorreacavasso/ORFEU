@@ -1,6 +1,7 @@
 name: ORFEU - candidato EXE Windows
 on:
   push:
+    branches-ignore: [experimento/orfeu-neural-windows-v1]
     paths:
       - 'instalador.json'
       - 'programa/desktop_entry.py'

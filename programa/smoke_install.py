@@ -22,6 +22,24 @@ def main():
     if response.status_code!=200 or not response.data.startswith(b"MThd"):
         raise RuntimeError("Exportação MIDI falhou.")
     response.close()
+    from triagem_neural import consultar
+    from grafo_vozes import features
+    import numpy as np
+    import wave
+    import tempfile
+    from pathlib import Path
+    y=.1*np.sin(2*np.pi*240*np.arange(16000)/16000.)
+    f=features(y.astype(np.float32))
+    assert f
+    with tempfile.TemporaryDirectory() as tmp:
+        p=Path(tmp)/"sintetico.wav"
+        with wave.open(str(p),"wb") as w:
+            w.setparams((1,2,16000,0,"NONE","not compressed"))
+            w.writeframes((y*32767).astype("<i2").tobytes())
+        resultado=consultar(p)
+        assert resultado["modelo"]=="orfeu.mlp-audio-triagem.v1" and not resultado["aplicou_efeito"]
+    assert c.post("/api/qualidade/triagem-neural",json={}).status_code==400
+    print("ORFEU: extrator do grafo e inferência neural consultiva aprovados em áudio sintético.")
     from midi_studio import sintetizar
     y,meta=sintetizar({"notas":[{"inicio":0,"duracao":480,"nota":69}]})
     assert len(y)==24000 and meta["taxa_hz"]==48000

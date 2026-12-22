@@ -11,7 +11,7 @@ def prepare():
     if os.getenv("ORFEU_DATA_DIR"):
         return root_for()
     base=Path(os.environ.get("LOCALAPPDATA",str(Path.home()/ "AppData"/"Local")))
-    dest=(base/"ORFEU"/"Dados").resolve()
+    dest=(base/"ORFEU Studio Neural Candidato"/"Dados").resolve()
     dest.parent.mkdir(parents=True,exist_ok=True)
     if not dest.exists():
         from backup_local import ROOTS, _inventory

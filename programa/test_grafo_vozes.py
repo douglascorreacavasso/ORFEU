@@ -1,3 +1,4 @@
+from contextlib import closing
 import tempfile,unittest
 import numpy as np
 from grafo_vozes import Graph,SR
@@ -22,7 +23,7 @@ class GrafoTest(unittest.TestCase):
             self.assertTrue(Graph(tmp).summary()["vozes"][0]["audios"])
             self.assertNotIn("arestas",g.summary())
             import sqlite3
-            with sqlite3.connect(g.cortex.path) as c:
+            with closing(sqlite3.connect(g.cortex.path)) as c, c:
                 self.assertEqual(c.execute("SELECT value FROM meta WHERE key='formato'").fetchone()[0],"ORFEU-NGB-1")
                 self.assertEqual(c.execute("SELECT count(*) FROM episodes").fetchone()[0],2)
                 self.assertGreater(c.execute("SELECT max(hebb_count) FROM edges").fetchone()[0],1)
@@ -30,7 +31,7 @@ class GrafoTest(unittest.TestCase):
                 # Disable the actual sensory route: ranking must change, proving inference uses the graph.
                 c.execute("UPDATE nodes SET threshold=2 WHERE key LIKE 'timbre:%'")
             self.assertEqual(g.recognize(a,one["id"])["vozes_candidatas"],[])
-            with sqlite3.connect(g.cortex.path) as c:c.execute("UPDATE nodes SET threshold=.025 WHERE key LIKE 'timbre:%'")
+            with closing(sqlite3.connect(g.cortex.path)) as c, c:c.execute("UPDATE nodes SET threshold=.025 WHERE key LIKE 'timbre:%'")
             with self.assertRaises(ValueError):g.evaluate(a,one["id"])
             novel=(.35*np.sin(2*np.pi*221*x)).astype(np.float32)
             evaluation=g.evaluate(novel,one["id"])
@@ -54,11 +55,11 @@ class GrafoTest(unittest.TestCase):
             self.assertLess(path_similarity([1,2,3],[3,2,1]),.5)
             scores=brain.lexical_candidates(seq)
             self.assertGreater(scores["frase:"+code("abrir")],scores.get("frase:"+code("fechar"),0))
-            with sqlite3.connect(brain.path) as db:
+            with closing(sqlite3.connect(brain.path)) as db, db:
                 count=db.execute("SELECT sum(hebb_count) FROM edges").fetchone()[0]
                 db.execute("DELETE FROM acoustic_paths")
             brain.load(Path(tmp)/"old.json")
-            with sqlite3.connect(brain.path) as db:
+            with closing(sqlite3.connect(brain.path)) as db, db:
                 self.assertEqual(db.execute("SELECT sum(hebb_count) FROM edges").fetchone()[0],count)
                 self.assertEqual(db.execute("SELECT count(*) FROM acoustic_paths").fetchone()[0],2)
                 db.execute("DELETE FROM edges WHERE tipo='unidade_evento'")

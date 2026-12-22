@@ -33,6 +33,7 @@ function draw(){
     actions.append(button('▶ A',()=>window.__ORFEU.tocar(item.url,item.nome)));
     if(item.result){actions.append(button('▶ B',()=>window.__ORFEU.tocar(item.result,item.nome+' · tratado')));const dl=document.createElement('a');dl.className='btn sm';dl.href=item.result;dl.download='';dl.textContent='⬇';dl.setAttribute('aria-label','Baixar versão de '+item.nome);actions.append(dl);}
     actions.append(button('Curva / histórico',()=>inspect(item)));
+    if (/\.(wav|flac)$/i.test(item.url)) actions.append(button('Triagem neural (experimental)',()=>triagem(item)));
     td(tr,actions);
   }
   if(!rows.rows.length){const tr=rows.insertRow(),c=tr.insertCell();c.colSpan=7;c.textContent='Nenhum áudio nesta lista. Importe arquivos ou carregue a Biblioteca.';}
@@ -40,6 +41,17 @@ function draw(){
 }
 function count(){q('count').textContent=state.selected.size+' selecionada(s) · '+state.items.size+' na lista';}
 function lock(busy){state.busy=busy;for(const id of ['import','reload','all','none','run','measure','clear','profile','mode','target','peak','format'])q(id).disabled=busy;q('stop').disabled=!busy;q('resume').disabled=busy||!state.resume?.pending?.length;draw();}
+async function triagem(item){
+  if(state.busy)return;
+  lock(true);q('status').textContent='Triagem local (somente início da faixa, até 8 s)…';
+  try{
+    const r=await window.__ORFEU.API.post('/api/qualidade/triagem-neural',{url:item.url,consentimento_triagem:true});
+    const texto={revisar_grave:'Revisar subgrave no trecho',sem_alerta:'Sem alerta de subgrave no trecho',abster:'Sem conclusão para este trecho'}[r.estado]||'Sem conclusão';
+    item.status=texto+' · experimental; nenhum efeito aplicado.';
+    q('status').textContent=item.status;
+  }catch(e){q('status').textContent='Triagem indisponível: '+e.message;}
+  finally{lock(false);}
+}
 async function reload(){const r=await window.__ORFEU.API.get('/api/biblioteca');for(const x of r.sons||[])if(isAudio(x)&&!state.items.has(x.url))add(x,false,false);const h=await window.__ORFEU.API.get('/api/qualidade/historico');state.versions=h.registros||[];for(const v of [...state.versions].reverse()){const x=state.items.get(v.fonte);if(x){x.before=v.antes;x.after=v.depois;x.result=v.url;x.status='Recuperada do histórico';}}draw();}
 async function run(measureOnly,resuming=false){
   if(state.busy)return;const urls=resuming?[...state.resume.pending]:[...state.selected];if(!urls.length){q('status').textContent='Selecione pelo menos um áudio.';return;}

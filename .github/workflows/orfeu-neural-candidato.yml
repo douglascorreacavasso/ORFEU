@@ -1,0 +1,50 @@
+name: ORFEU - Neural candidato Windows
+on:
+  push:
+    branches: [experimento/orfeu-neural-windows-v1]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Ambiente exclusivo
+        shell: pwsh
+        run: |
+          python -m venv .venv-orfeu
+          & .\.venv-orfeu\Scripts\python.exe -m pip install -r programa/requirements-core.txt pyinstaller==6.22.3
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Grafo, triagem e qualidade
+        shell: pwsh
+        run: |
+          Push-Location programa
+          & ..\.venv-orfeu\Scripts\python.exe -B -X utf8 -m unittest test_grafo_vozes test_data_root test_desktop_entry test_triagem_neural test_qualidade_sonora
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          & ..\.venv-orfeu\Scripts\python.exe -B -X utf8 prova_triagem_neural.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Pop-Location
+      - name: Build e validação de instalação, upgrade e remoção em QA
+        shell: pwsh
+        run: |
+          $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
+          if (-not (Test-Path $iscc)) { throw 'Inno Setup 6 ausente' }
+          & .\.venv-orfeu\Scripts\python.exe -B -X utf8 ferramentas_instalador/construir_neural.py _build_neural
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          & .\ferramentas_instalador\compilar_neural.ps1 -QA
+          if (-not (Test-Path '_build_neural/setup/qa-resultado.txt')) { throw 'QA não concluiu' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ORFEU-Neural-1.0.17-Windows-x64
+          path: |
+            _build_neural/setup/ORFEU-Neural-1.0.17-Windows-x64.exe
+            _build_neural/setup/ORFEU-Neural-1.0.17-Windows-x64.exe.sha256
+            _build_neural/setup/qa-resultado.txt
+            _build_neural/setup/smoke-QA-resumo.log
+          if-no-files-found: error

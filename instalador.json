@@ -1,10 +1,10 @@
 {
-  "app_id": "douglas.orfeu.studio",
-  "nome": "ORFEU",
-  "versao": "1.0.16",
+  "app_id": "douglas.orfeu.studio.neural.candidato",
+  "nome": "ORFEU Studio Neural Candidato",
+  "versao": "1.0.17",
   "modo": "python",
   "executavel": "ORFEU.exe",
-  "pasta": "ORFEU",
+  "pasta": "ORFEU Studio Neural Candidato",
   "icone": "programa/web/orfeu.ico",
   "webview2": true,
   "python": {
@@ -16,15 +16,16 @@
     ],
     "dados": [
       "programa/web;web",
-      "programa/conhecimento;conhecimento",
-      "programa/gostos.json;.",
-      "programa/aprendidos.json;."
+      "programa/conhecimento;conhecimento"
     ],
     "coletar": [
       "librosa",
       "imageio_ffmpeg",
       "webview",
-      "mido"
+      "mido",
+      "numba",
+      "llvmlite",
+      "soxr"
     ],
     "coletar_dados": [],
     "ocultos": [
@@ -52,7 +53,12 @@
       "smr_studio",
       "backup_local",
       "recuperacao_local",
-      "portabilidade"
+      "portabilidade",
+      "triagem_neural",
+      "grafo_vozes",
+      "cortex_acustico",
+      "librosa.effects",
+      "librosa.feature"
     ]
   },
   "teste_fumaca": {

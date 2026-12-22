@@ -1,6 +1,7 @@
 # Núcleo local: compatibilidade com Python 3.10–3.12 e motores legados.
 Flask>=3.0,<4
-numpy>=1.26,<2.3
+numpy==2.2.6
+numba==0.61.2
 soundfile>=0.12,<1
 imageio-ffmpeg>=0.5,<1
 librosa>=0.10.2,<0.12

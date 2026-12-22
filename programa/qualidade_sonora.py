@@ -117,6 +117,16 @@ def registrar(app, resolver, out_dir, ffmpeg, cadastrar):
             return jsonify(antes=a, depois=b)
         except (ValueError, RuntimeError, OSError, subprocess.TimeoutExpired, AttributeError) as e:
             return jsonify(erro=str(e)), 422
+    @app.post("/api/qualidade/triagem-neural")
+    def qualidade_triagem_neural():
+        try:
+            d=request.get_json(silent=True)
+            if not isinstance(d,dict) or d.get("consentimento_triagem") is not True:
+                return jsonify(erro="Acione a triagem experimental para esta faixa."), 400
+            from triagem_neural import consultar
+            return jsonify(consultar(fonte(d.get("url"))))
+        except (ValueError, TypeError, RuntimeError, OSError, KeyError) as e:
+            return jsonify(erro=str(e)), 422
     @app.post("/api/qualidade/analisar")
     def qualidade_analisar():
         try:
