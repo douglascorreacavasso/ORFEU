@@ -1,6 +1,7 @@
 """Masterizacao mensuravel: normalizacao entre faixas e nivelamento interno."""
 import json
 import math
+import os
 import re
 import subprocess
 import tempfile
@@ -124,6 +125,21 @@ def registrar(app, resolver, out_dir, ffmpeg, cadastrar):
             return jsonify(medir(ffmpeg(), fonte(d.get("url"))))
         except (ValueError, RuntimeError, OSError, subprocess.TimeoutExpired, AttributeError) as e:
             return jsonify(erro=str(e)), 422
+    @app.post("/api/qualidade/sugerir-experimental")
+    def qualidade_sugerir_experimental():
+        # Adesão explícita local. Não treina, exporta ou cadastra áudio.
+        base=os.environ.get("ORFEU_MASTER_MEMORIA")
+        if not base:
+            return jsonify(erro="Laboratório de masterização não está habilitado."),404
+        try:
+            from aprender_master import modelo, sugerir
+            raiz=Path(base)
+            if not raiz.is_absolute():
+                raise ValueError("ORFEU_MASTER_MEMORIA deve ser um caminho absoluto.")
+            d=request.get_json(silent=True) or {}
+            return jsonify(sugerir(ffmpeg(), fonte(d.get("url")), modelo(raiz)))
+        except (ValueError, RuntimeError, OSError, subprocess.TimeoutExpired, AttributeError) as e:
+            return jsonify(erro=str(e)),422
     @app.post("/api/qualidade/processar")
     def qualidade_processar():
         try:

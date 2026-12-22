@@ -1,0 +1,417 @@
+{
+  "escopo": "tons sintéticos próprios; custo = erro do alvo LUFS + 0,4 × mudança de dinâmica + penalidade de pico",
+  "grupos": {
+    "treino": [
+      "seno",
+      "harmonicos",
+      "quadrado",
+      "batimento"
+    ],
+    "teste": [
+      "triangular",
+      "chirp",
+      "ruido_filtrado"
+    ]
+  },
+  "pares_treino": 16,
+  "pares_teste": 12,
+  "comparacao": {
+    "nativo_uniformizar": {
+      "erro_lufs": 2.660833333333333,
+      "desvio_dinamica_lu": 0.04166666666666711,
+      "custo": 2.6775
+    },
+    "regra_forte_folga_dinamica": {
+      "erro_lufs": 2.6358333333333333,
+      "desvio_dinamica_lu": 0.11666666666666699,
+      "custo": 2.6825
+    },
+    "memoria": {
+      "erro_lufs": 2.660833333333333,
+      "desvio_dinamica_lu": 0.04166666666666711,
+      "custo": 2.6775
+    },
+    "oraculo_executa_os_dois": {
+      "erro_lufs": 2.6566666666666667,
+      "desvio_dinamica_lu": 0.04166666666666711,
+      "custo": 2.6733333333333333
+    }
+  },
+  "abstencoes": 0,
+  "nivelar_escolhido": 0,
+  "violacoes_pico": 0,
+  "casos": [
+    {
+      "familia": "triangular",
+      "perfil": "uniforme",
+      "medidas": {
+        "lufs": -19.46,
+        "pico_dbtp": -13.96,
+        "faixa_momentanea": 0.0,
+        "duracao_s": 7.0,
+        "folga_db": 8.8
+      },
+      "resultados": {
+        "uniformizar": {
+          "erro_lufs": 0.03999999999999915,
+          "pico_dbtp": -10.5,
+          "desvio_dinamica_lu": 0.0,
+          "custo": 0.03999999999999915
+        },
+        "nivelar": {
+          "erro_lufs": 0.0,
+          "pico_dbtp": -9.55,
+          "desvio_dinamica_lu": 1.8000000000000007,
+          "custo": 0.7200000000000003
+        }
+      },
+      "candidato": {
+        "estado": "sem_troca",
+        "modo": "uniformizar",
+        "ganho_estimado": -0.4387059042141457
+      },
+      "regra": "uniformizar"
+    },
+    {
+      "familia": "triangular",
+      "perfil": "picos",
+      "medidas": {
+        "lufs": -26.55,
+        "pico_dbtp": -1.51,
+        "faixa_momentanea": 9.599999999999998,
+        "duracao_s": 7.0,
+        "folga_db": -10.74
+      },
+      "resultados": {
+        "uniformizar": {
+          "erro_lufs": 10.739999999999998,
+          "pico_dbtp": -1.7,
+          "desvio_dinamica_lu": 3.552713678800501e-15,
+          "custo": 10.74
+        },
+        "nivelar": {
+          "erro_lufs": 10.77,
+          "pico_dbtp": -1.7,
+          "desvio_dinamica_lu": 0.10000000000000142,
+          "custo": 10.81
+        }
+      },
+      "candidato": {
+        "estado": "sem_troca",
+        "modo": "uniformizar",
+        "ganho_estimado": 0.10366079287920632
+      },
+      "regra": "nivelar"
+    },
+    {
+      "familia": "triangular",
+      "perfil": "blocos",
+      "medidas": {
+        "lufs": -16.01,
+        "pico_dbtp": -8.99,
+        "faixa_momentanea": 14.9,
+        "duracao_s": 7.0,
+        "folga_db": 7.2799999999999985
+      },
+      "resultados": {
+        "uniformizar": {
+          "erro_lufs": 0.010000000000001563,
+          "pico_dbtp": -8.98,
+          "desvio_dinamica_lu": 0.0,
+          "custo": 0.010000000000001563
+        },
+        "nivelar": {
+          "erro_lufs": 0.009999999999999787,
+          "pico_dbtp": -8.92,
+          "desvio_dinamica_lu": 0.0,
+          "custo": 0.009999999999999787
+        }
+      },
+      "candidato": {
+        "estado": "sem_troca",
+        "modo": "uniformizar",
+        "ganho_estimado": -0.0053929682588775745
+      },
+      "regra": "uniformizar"
+    },
+    {
+      "familia": "triangular",
+      "perfil": "rajadas",
+      "medidas": {
+        "lufs": -17.03,
+        "pico_dbtp": -4.35,
+        "faixa_momentanea": 17.1,
+        "duracao_s": 7.0,
+        "folga_db": 1.6199999999999983
+      },
+      "resultados": {
+        "uniformizar": {
+          "erro_lufs": 0.019999999999999574,
+          "pico_dbtp": -3.32,
+          "desvio_dinamica_lu": 0.09999999999999787,
+          "custo": 0.05999999999999872
+        },
+        "nivelar": {
+          "erro_lufs": 0.010000000000001563,
+          "pico_dbtp": -3.33,
+          "desvio_dinamica_lu": 0.09999999999999787,
+          "custo": 0.05000000000000071
+        }
+      },
+      "candidato": {
+        "estado": "sem_troca",
+        "modo": "uniformizar",
+        "ganho_estimado": 0.02095423079698158
+      },
+      "regra": "uniformizar"
+    },
+    {
+      "familia": "chirp",
+      "perfil": "uniforme",
+      "medidas": {
+        "lufs": -16.97,
+        "pico_dbtp": -13.15,
+        "faixa_momentanea": 0.3999999999999986,
+        "duracao_s": 7.0,
+        "folga_db": 10.480000000000002
+      },
+      "resultados": {
+        "uniformizar": {
+          "erro_lufs": 0.0,
+          "pico_dbtp": -12.18,
+          "desvio_dinamica_lu": 0.0,
+          "custo": 0.0
+        },
+        "nivelar": {
+          "erro_lufs": 0.0,
+          "pico_dbtp": -12.12,
+          "desvio_dinamica_lu": 0.0,
+          "custo": 0.0
+        }
+      },
+      "candidato": {
+        "estado": "sem_troca",
+        "modo": "uniformizar",
+        "ganho_estimado": -0.19350083425260758
+      },
+      "regra": "uniformizar"
+    },
+    {
+      "familia": "chirp",
+      "perfil": "picos",
+      "medidas": {
+        "lufs": -24.09,
+        "pico_dbtp": -0.75,
+        "faixa_momentanea": 10.0,
+        "duracao_s": 7.0,
+        "folga_db": -9.04
+      },
+      "resultados": {
+        "uniformizar": {
+          "erro_lufs": 9.04,
+          "pico_dbtp": -1.7,
+          "desvio_dinamica_lu": 0.09999999999999787,
+          "custo": 9.079999999999998
+        },
+        "nivelar": {
+          "erro_lufs": 9.010000000000002,
+          "pico_dbtp": -1.7,
+          "desvio_dinamica_lu": 0.09999999999999787,
+          "custo": 9.05
+        }
+      },
+      "candidato": {
+        "estado": "sem_troca",
+        "modo": "uniformizar",
+        "ganho_estimado": -0.07479286968947335
+      },
+      "regra": "nivelar"
+    },
+    {
+      "familia": "chirp",
+      "perfil": "blocos",
+      "medidas": {
+        "lufs": -13.54,
+        "pico_dbtp": -7.27,
+        "faixa_momentanea": 14.999999999999998,
+        "duracao_s": 7.0,
+        "folga_db": 8.030000000000001
+      },
+      "resultados": {
+        "uniformizar": {
+          "erro_lufs": 0.009999999999999787,
+          "pico_dbtp": -9.73,
+          "desvio_dinamica_lu": 0.0,
+          "custo": 0.009999999999999787
+        },
+        "nivelar": {
+          "erro_lufs": 0.009999999999999787,
+          "pico_dbtp": -9.64,
+          "desvio_dinamica_lu": 1.7763568394002505e-15,
+          "custo": 0.010000000000000498
+        }
+      },
+      "candidato": {
+        "estado": "sem_troca",
+        "modo": "uniformizar",
+        "ganho_estimado": 0.013143735870041608
+      },
+      "regra": "uniformizar"
+    },
+    {
+      "familia": "chirp",
+      "perfil": "rajadas",
+      "medidas": {
+        "lufs": -14.57,
+        "pico_dbtp": -3.48,
+        "faixa_momentanea": 17.1,
+        "duracao_s": 7.0,
+        "folga_db": 3.21
+      },
+      "resultados": {
+        "uniformizar": {
+          "erro_lufs": 0.010000000000001563,
+          "pico_dbtp": -4.91,
+          "desvio_dinamica_lu": 0.10000000000000142,
+          "custo": 0.05000000000000213
+        },
+        "nivelar": {
+          "erro_lufs": 0.0,
+          "pico_dbtp": -4.87,
+          "desvio_dinamica_lu": 0.10000000000000142,
+          "custo": 0.04000000000000057
+        }
+      },
+      "candidato": {
+        "estado": "sem_troca",
+        "modo": "uniformizar",
+        "ganho_estimado": 0.025255423949846333
+      },
+      "regra": "uniformizar"
+    },
+    {
+      "familia": "ruido_filtrado",
+      "perfil": "uniforme",
+      "medidas": {
+        "lufs": -21.39,
+        "pico_dbtp": -13.27,
+        "faixa_momentanea": 0.10000000000000142,
+        "duracao_s": 7.0,
+        "folga_db": 6.18
+      },
+      "resultados": {
+        "uniformizar": {
+          "erro_lufs": 0.0,
+          "pico_dbtp": -7.88,
+          "desvio_dinamica_lu": 1.7763568394002505e-15,
+          "custo": 7.105427357601002e-16
+        },
+        "nivelar": {
+          "erro_lufs": 0.0,
+          "pico_dbtp": -5.71,
+          "desvio_dinamica_lu": 5.5,
+          "custo": 2.2
+        }
+      },
+      "candidato": {
+        "estado": "sem_troca",
+        "modo": "uniformizar",
+        "ganho_estimado": -0.4807084105934734
+      },
+      "regra": "uniformizar"
+    },
+    {
+      "familia": "ruido_filtrado",
+      "perfil": "picos",
+      "medidas": {
+        "lufs": -28.43,
+        "pico_dbtp": -2.33,
+        "faixa_momentanea": 9.399999999999999,
+        "duracao_s": 7.0,
+        "folga_db": -11.799999999999999
+      },
+      "resultados": {
+        "uniformizar": {
+          "erro_lufs": 11.82,
+          "pico_dbtp": -1.7,
+          "desvio_dinamica_lu": 3.552713678800501e-15,
+          "custo": 11.820000000000002
+        },
+        "nivelar": {
+          "erro_lufs": 11.52,
+          "pico_dbtp": -1.7,
+          "desvio_dinamica_lu": 0.8000000000000043,
+          "custo": 11.840000000000002
+        }
+      },
+      "candidato": {
+        "estado": "sem_troca",
+        "modo": "uniformizar",
+        "ganho_estimado": 0.10116520128673608
+      },
+      "regra": "nivelar"
+    },
+    {
+      "familia": "ruido_filtrado",
+      "perfil": "blocos",
+      "medidas": {
+        "lufs": -17.95,
+        "pico_dbtp": -8.3,
+        "faixa_momentanea": 14.899999999999999,
+        "duracao_s": 7.0,
+        "folga_db": 4.650000000000001
+      },
+      "resultados": {
+        "uniformizar": {
+          "erro_lufs": 0.0,
+          "pico_dbtp": -6.35,
+          "desvio_dinamica_lu": 0.10000000000000142,
+          "custo": 0.04000000000000057
+        },
+        "nivelar": {
+          "erro_lufs": 0.009999999999999787,
+          "pico_dbtp": -5.64,
+          "desvio_dinamica_lu": 0.9000000000000021,
+          "custo": 0.37000000000000066
+        }
+      },
+      "candidato": {
+        "estado": "sem_troca",
+        "modo": "uniformizar",
+        "ganho_estimado": -0.0019478534259307148
+      },
+      "regra": "uniformizar"
+    },
+    {
+      "familia": "ruido_filtrado",
+      "perfil": "rajadas",
+      "medidas": {
+        "lufs": -18.96,
+        "pico_dbtp": -4.43,
+        "faixa_momentanea": 17.1,
+        "duracao_s": 7.0,
+        "folga_db": -0.23000000000000131
+      },
+      "resultados": {
+        "uniformizar": {
+          "erro_lufs": 0.23999999999999844,
+          "pico_dbtp": -1.7,
+          "desvio_dinamica_lu": 0.09999999999999787,
+          "custo": 0.2799999999999976
+        },
+        "nivelar": {
+          "erro_lufs": 1.3000000000000007,
+          "pico_dbtp": -1.7,
+          "desvio_dinamica_lu": 1.0,
+          "custo": 1.7000000000000006
+        }
+      },
+      "candidato": {
+        "estado": "sem_troca",
+        "modo": "uniformizar",
+        "ganho_estimado": 0.020609903387934583
+      },
+      "regra": "uniformizar"
+    }
+  ]
+}

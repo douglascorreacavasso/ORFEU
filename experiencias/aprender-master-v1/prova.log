@@ -1,0 +1,43 @@
+{
+  "escopo": "tons sintéticos próprios; custo = erro do alvo LUFS + 0,4 × mudança de dinâmica + penalidade de pico",
+  "grupos": {
+    "treino": [
+      "seno",
+      "harmonicos",
+      "quadrado",
+      "batimento"
+    ],
+    "teste": [
+      "triangular",
+      "chirp",
+      "ruido_filtrado"
+    ]
+  },
+  "pares_treino": 16,
+  "pares_teste": 12,
+  "comparacao": {
+    "nativo_uniformizar": {
+      "erro_lufs": 2.660833333333333,
+      "desvio_dinamica_lu": 0.04166666666666711,
+      "custo": 2.6775
+    },
+    "regra_forte_folga_dinamica": {
+      "erro_lufs": 2.6358333333333333,
+      "desvio_dinamica_lu": 0.11666666666666699,
+      "custo": 2.6825
+    },
+    "memoria": {
+      "erro_lufs": 2.660833333333333,
+      "desvio_dinamica_lu": 0.04166666666666711,
+      "custo": 2.6775
+    },
+    "oraculo_executa_os_dois": {
+      "erro_lufs": 2.6566666666666667,
+      "desvio_dinamica_lu": 0.04166666666666711,
+      "custo": 2.6733333333333333
+    }
+  },
+  "abstencoes": 0,
+  "nivelar_escolhido": 0,
+  "violacoes_pico": 0
+}

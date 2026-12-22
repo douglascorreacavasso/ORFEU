@@ -1,0 +1,405 @@
+{
+  "versao": "orfeu-master-memoria/1",
+  "exemplos": [
+    {
+      "id": "141d4263e268c2e31c41b343ea3f53926bb8281b995ef8686fc86df3a1a76981",
+      "grupo": "6ce7df8d2ab955155158316ac836828f6bb39706bfc308d303348ba50c93aea8",
+      "features": {
+        "lufs": -16.86,
+        "pico_dbtp": -13.15,
+        "faixa_momentanea": 0.0,
+        "duracao_s": 7.0,
+        "folga_db": 10.590000000000002
+      },
+      "resultados": {
+        "uniformizar": {
+          "erro_lufs": 0.05999999999999872,
+          "pico_dbtp": -12.29,
+          "desvio_dinamica_lu": 0.0,
+          "custo": 0.05999999999999872
+        },
+        "nivelar": {
+          "erro_lufs": 0.03999999999999915,
+          "pico_dbtp": -12.18,
+          "desvio_dinamica_lu": 0.0,
+          "custo": 0.03999999999999915
+        }
+      }
+    },
+    {
+      "id": "f8b5e4537cd47fc1b2e4879eb19702487fa283afe227ed17d5ce19f4a3f39943",
+      "grupo": "6ce7df8d2ab955155158316ac836828f6bb39706bfc308d303348ba50c93aea8",
+      "features": {
+        "lufs": -24.04,
+        "pico_dbtp": -0.07,
+        "faixa_momentanea": 9.600000000000001,
+        "duracao_s": 7.0,
+        "folga_db": -9.669999999999998
+      },
+      "resultados": {
+        "uniformizar": {
+          "erro_lufs": 9.64,
+          "pico_dbtp": -1.7,
+          "desvio_dinamica_lu": 0.0,
+          "custo": 9.64
+        },
+        "nivelar": {
+          "erro_lufs": 9.629999999999999,
+          "pico_dbtp": -1.7,
+          "desvio_dinamica_lu": 0.0,
+          "custo": 9.629999999999999
+        }
+      }
+    },
+    {
+      "id": "c2e69b956b14846ba2849570ddfa1bfa9f4bd3b5ceff31db0106084410b54b5e",
+      "grupo": "6ce7df8d2ab955155158316ac836828f6bb39706bfc308d303348ba50c93aea8",
+      "features": {
+        "lufs": -13.49,
+        "pico_dbtp": -8.18,
+        "faixa_momentanea": 14.899999999999999,
+        "duracao_s": 7.0,
+        "folga_db": 8.989999999999998
+      },
+      "resultados": {
+        "uniformizar": {
+          "erro_lufs": 0.0,
+          "pico_dbtp": -10.69,
+          "desvio_dinamica_lu": 0.10000000000000142,
+          "custo": 0.04000000000000057
+        },
+        "nivelar": {
+          "erro_lufs": 0.0,
+          "pico_dbtp": -10.54,
+          "desvio_dinamica_lu": 0.0,
+          "custo": 0.0
+        }
+      }
+    },
+    {
+      "id": "8d257aa1a54f1d448f5e0b641bfad4596db8efd8d4235b4c6d793dc5d612267d",
+      "grupo": "6ce7df8d2ab955155158316ac836828f6bb39706bfc308d303348ba50c93aea8",
+      "features": {
+        "lufs": -14.48,
+        "pico_dbtp": -3.48,
+        "faixa_momentanea": 17.2,
+        "duracao_s": 7.0,
+        "folga_db": 3.3
+      },
+      "resultados": {
+        "uniformizar": {
+          "erro_lufs": 0.030000000000001137,
+          "pico_dbtp": -5.0,
+          "desvio_dinamica_lu": 0.0,
+          "custo": 0.030000000000001137
+        },
+        "nivelar": {
+          "erro_lufs": 0.0,
+          "pico_dbtp": -4.97,
+          "desvio_dinamica_lu": 0.0,
+          "custo": 0.0
+        }
+      }
+    },
+    {
+      "id": "732877775392aefc8b13a294950ffd3cb329aa5487d2bd9b0a3100e495d9550b",
+      "grupo": "bb7e888fdcf684fb24f5f607197ab068d747e73fac4469a17460c1d18b42883e",
+      "features": {
+        "lufs": -19.16,
+        "pico_dbtp": -14.85,
+        "faixa_momentanea": 0.0,
+        "duracao_s": 7.0,
+        "folga_db": 9.99
+      },
+      "resultados": {
+        "uniformizar": {
+          "erro_lufs": 0.05999999999999872,
+          "pico_dbtp": -11.69,
+          "desvio_dinamica_lu": 0.0,
+          "custo": 0.05999999999999872
+        },
+        "nivelar": {
+          "erro_lufs": 0.009999999999999787,
+          "pico_dbtp": -10.76,
+          "desvio_dinamica_lu": 1.5999999999999996,
+          "custo": 0.6499999999999997
+        }
+      }
+    },
+    {
+      "id": "7e615aed34fd8ef4ef22d217dd8745aa8d5a58019c7a2f4489babda5ccf38e0e",
+      "grupo": "bb7e888fdcf684fb24f5f607197ab068d747e73fac4469a17460c1d18b42883e",
+      "features": {
+        "lufs": -26.3,
+        "pico_dbtp": -1.64,
+        "faixa_momentanea": 9.600000000000001,
+        "duracao_s": 7.0,
+        "folga_db": -10.360000000000001
+      },
+      "resultados": {
+        "uniformizar": {
+          "erro_lufs": 10.350000000000001,
+          "pico_dbtp": -1.7,
+          "desvio_dinamica_lu": 3.552713678800501e-15,
+          "custo": 10.350000000000003
+        },
+        "nivelar": {
+          "erro_lufs": 10.07,
+          "pico_dbtp": -1.7,
+          "desvio_dinamica_lu": 0.1999999999999993,
+          "custo": 10.15
+        }
+      }
+    },
+    {
+      "id": "076880206f7f072957ba41a77f6126f583eae7604370f025a7f4d3aad23049cd",
+      "grupo": "bb7e888fdcf684fb24f5f607197ab068d747e73fac4469a17460c1d18b42883e",
+      "features": {
+        "lufs": -15.74,
+        "pico_dbtp": -9.87,
+        "faixa_momentanea": 14.9,
+        "duracao_s": 7.0,
+        "folga_db": 8.43
+      },
+      "resultados": {
+        "uniformizar": {
+          "erro_lufs": 0.010000000000001563,
+          "pico_dbtp": -10.13,
+          "desvio_dinamica_lu": 0.0,
+          "custo": 0.010000000000001563
+        },
+        "nivelar": {
+          "erro_lufs": 0.009999999999999787,
+          "pico_dbtp": -10.04,
+          "desvio_dinamica_lu": 0.0,
+          "custo": 0.009999999999999787
+        }
+      }
+    },
+    {
+      "id": "3b13735296027a7d095a243134353f4be37eec14eb300054914fe7584fba0073",
+      "grupo": "bb7e888fdcf684fb24f5f607197ab068d747e73fac4469a17460c1d18b42883e",
+      "features": {
+        "lufs": -16.78,
+        "pico_dbtp": -5.18,
+        "faixa_momentanea": 17.2,
+        "duracao_s": 7.0,
+        "folga_db": 2.6999999999999984
+      },
+      "resultados": {
+        "uniformizar": {
+          "erro_lufs": 0.019999999999999574,
+          "pico_dbtp": -4.4,
+          "desvio_dinamica_lu": 0.0,
+          "custo": 0.019999999999999574
+        },
+        "nivelar": {
+          "erro_lufs": 0.0,
+          "pico_dbtp": -4.36,
+          "desvio_dinamica_lu": 0.0,
+          "custo": 0.0
+        }
+      }
+    },
+    {
+      "id": "658aac97fe09d714a8047fc244b07d3c38ac06a722e9ff7fe77ffb5d5bc59de7",
+      "grupo": "29a3e1b8b61afcc8909fa95df5b5f8c1c0bb63200863827f743394311830a2d6",
+      "features": {
+        "lufs": -17.66,
+        "pico_dbtp": -16.05,
+        "faixa_momentanea": 0.0,
+        "duracao_s": 7.0,
+        "folga_db": 12.690000000000001
+      },
+      "resultados": {
+        "uniformizar": {
+          "erro_lufs": 0.05999999999999872,
+          "pico_dbtp": -14.39,
+          "desvio_dinamica_lu": 0.0,
+          "custo": 0.05999999999999872
+        },
+        "nivelar": {
+          "erro_lufs": 0.0,
+          "pico_dbtp": -14.06,
+          "desvio_dinamica_lu": 0.5,
+          "custo": 0.2
+        }
+      }
+    },
+    {
+      "id": "609bdc973e9c9f45423e97558a32ef9a0c248d3987daed03cd0579bdee4cdf4c",
+      "grupo": "29a3e1b8b61afcc8909fa95df5b5f8c1c0bb63200863827f743394311830a2d6",
+      "features": {
+        "lufs": -24.85,
+        "pico_dbtp": -2.62,
+        "faixa_momentanea": 9.7,
+        "duracao_s": 7.0,
+        "folga_db": -7.9300000000000015
+      },
+      "resultados": {
+        "uniformizar": {
+          "erro_lufs": 7.920000000000002,
+          "pico_dbtp": -1.7,
+          "desvio_dinamica_lu": 0.10000000000000142,
+          "custo": 7.960000000000003
+        },
+        "nivelar": {
+          "erro_lufs": 8.260000000000002,
+          "pico_dbtp": -1.7,
+          "desvio_dinamica_lu": 0.40000000000000213,
+          "custo": 8.420000000000002
+        }
+      }
+    },
+    {
+      "id": "9a9cb3db1fe199b173f68739821c4043f3511678c88f48e0a270ddfaa8d69651",
+      "grupo": "29a3e1b8b61afcc8909fa95df5b5f8c1c0bb63200863827f743394311830a2d6",
+      "features": {
+        "lufs": -14.31,
+        "pico_dbtp": -11.08,
+        "faixa_momentanea": 14.900000000000002,
+        "duracao_s": 7.0,
+        "folga_db": 11.07
+      },
+      "resultados": {
+        "uniformizar": {
+          "erro_lufs": 0.0,
+          "pico_dbtp": -12.77,
+          "desvio_dinamica_lu": 0.09999999999999787,
+          "custo": 0.03999999999999915
+        },
+        "nivelar": {
+          "erro_lufs": 0.0,
+          "pico_dbtp": -12.6,
+          "desvio_dinamica_lu": 3.552713678800501e-15,
+          "custo": 1.4210854715202005e-15
+        }
+      }
+    },
+    {
+      "id": "2aae63bc3c90c10cc3c73c99b8ad07fc20617b3997592d6d3831283029614986",
+      "grupo": "29a3e1b8b61afcc8909fa95df5b5f8c1c0bb63200863827f743394311830a2d6",
+      "features": {
+        "lufs": -15.33,
+        "pico_dbtp": -6.38,
+        "faixa_momentanea": 17.2,
+        "duracao_s": 7.0,
+        "folga_db": 5.35
+      },
+      "resultados": {
+        "uniformizar": {
+          "erro_lufs": 0.019999999999999574,
+          "pico_dbtp": -7.05,
+          "desvio_dinamica_lu": 0.0,
+          "custo": 0.019999999999999574
+        },
+        "nivelar": {
+          "erro_lufs": 0.010000000000001563,
+          "pico_dbtp": -7.05,
+          "desvio_dinamica_lu": 0.0,
+          "custo": 0.010000000000001563
+        }
+      }
+    },
+    {
+      "id": "b6403813d123beb51d0ccc0143448de5d638c6fef8ceb88ce496cab8dc5a0798",
+      "grupo": "9591eaf31b310c0e978e2bb7693c75cd54181b91de15b011554e1e03d714f77f",
+      "features": {
+        "lufs": -19.55,
+        "pico_dbtp": -12.81,
+        "faixa_momentanea": 0.3999999999999986,
+        "duracao_s": 7.0,
+        "folga_db": 7.5600000000000005
+      },
+      "resultados": {
+        "uniformizar": {
+          "erro_lufs": 0.0,
+          "pico_dbtp": -9.26,
+          "desvio_dinamica_lu": 3.552713678800501e-15,
+          "custo": 1.4210854715202005e-15
+        },
+        "nivelar": {
+          "erro_lufs": 0.0,
+          "pico_dbtp": -8.23,
+          "desvio_dinamica_lu": 1.5,
+          "custo": 0.6000000000000001
+        }
+      }
+    },
+    {
+      "id": "f4205e7801c3eeafd0355a8856f1e7bfdff850bd8966a7c7fcc3ab1d68ac85d1",
+      "grupo": "9591eaf31b310c0e978e2bb7693c75cd54181b91de15b011554e1e03d714f77f",
+      "features": {
+        "lufs": -26.79,
+        "pico_dbtp": -0.44,
+        "faixa_momentanea": 8.8,
+        "duracao_s": 7.0,
+        "folga_db": -12.049999999999999
+      },
+      "resultados": {
+        "uniformizar": {
+          "erro_lufs": 12.05,
+          "pico_dbtp": -1.7,
+          "desvio_dinamica_lu": 0.0,
+          "custo": 12.05
+        },
+        "nivelar": {
+          "erro_lufs": 11.850000000000001,
+          "pico_dbtp": -1.7,
+          "desvio_dinamica_lu": 0.09999999999999787,
+          "custo": 11.89
+        }
+      }
+    },
+    {
+      "id": "6b94d6ba712c92bd1cdbd65812f532b7b4595baae14d357a20dbfc00788ad1a2",
+      "grupo": "9591eaf31b310c0e978e2bb7693c75cd54181b91de15b011554e1e03d714f77f",
+      "features": {
+        "lufs": -16.0,
+        "pico_dbtp": -7.84,
+        "faixa_momentanea": 15.0,
+        "duracao_s": 7.0,
+        "folga_db": 6.14
+      },
+      "resultados": {
+        "uniformizar": {
+          "erro_lufs": 0.0,
+          "pico_dbtp": -7.84,
+          "desvio_dinamica_lu": 0.0,
+          "custo": 0.0
+        },
+        "nivelar": {
+          "erro_lufs": 0.0,
+          "pico_dbtp": -7.8,
+          "desvio_dinamica_lu": 0.10000000000000142,
+          "custo": 0.04000000000000057
+        }
+      }
+    },
+    {
+      "id": "fd5fced9976afcdf4b9804d414e17bde1f859ed933634a49251588d96fa678e9",
+      "grupo": "9591eaf31b310c0e978e2bb7693c75cd54181b91de15b011554e1e03d714f77f",
+      "features": {
+        "lufs": -17.12,
+        "pico_dbtp": -3.7,
+        "faixa_momentanea": 17.3,
+        "duracao_s": 7.0,
+        "folga_db": 0.879999999999999
+      },
+      "resultados": {
+        "uniformizar": {
+          "erro_lufs": 0.019999999999999574,
+          "pico_dbtp": -2.58,
+          "desvio_dinamica_lu": 0.09999999999999787,
+          "custo": 0.05999999999999872
+        },
+        "nivelar": {
+          "erro_lufs": 0.0,
+          "pico_dbtp": -2.41,
+          "desvio_dinamica_lu": 0.09999999999999787,
+          "custo": 0.03999999999999915
+        }
+      }
+    }
+  ]
+}
