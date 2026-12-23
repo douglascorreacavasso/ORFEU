@@ -126,8 +126,22 @@ def medir_voz(voc, sr):
     f0 = librosa.yin(y, fmin=70, fmax=900, sr=16000, frame_length=1024, hop_length=256)
     n = min(len(f0), len(rms))
     ok = (rms[:n] > rms.max() * 0.2) & (f0[:n] > 70) & (f0[:n] < 900)
-    if ok.sum() < 20:
+    # Conservative voiced periodicity gate; YIN alone can assign F0 to noise.
+    # No speaker ID or voice identity is inferred from this signal property.
+    padded = np.pad(y, (512, 512))
+    periodic = np.zeros(n, dtype=bool)
+    for i in np.flatnonzero(ok):
+        lag = int(round(16000 / float(f0[i])))
+        frame = padded[i*256:i*256+1024]
+        if len(frame) != 1024 or not 1 <= lag < len(frame)//2:
+            continue
+        left, right = frame[:-lag], frame[lag:]
+        left, right = left - left.mean(), right - right.mean()
+        den = float(np.linalg.norm(left) * np.linalg.norm(right))
+        periodic[i] = den > 1e-10 and float(np.dot(left, right) / den) >= 0.72
+    if ok.sum() < 20 or periodic.sum() < 20 or periodic.sum() / max(1, ok.sum()) < 0.70:
         return None
+    ok = ok & periodic
     f = f0[:n][ok]
     st = 12 * np.log2(f / 440.0)
     med = float(np.median(f))
@@ -156,6 +170,8 @@ def medir_voz(voc, sr):
         hnr = float(10 * np.log10((harm ** 2).sum() / max(1e-9, ((y - harm) ** 2).sum())))
     except Exception:
         hnr = 0.0
+    if vib_st < 0.3:
+        vib_hz = 0.0  # do not report peak in an essentially stable pitch.
     return {"voz_hz": round(med, 1), "extensao_st": round(float(np.percentile(st, 90) - np.percentile(st, 10)), 1),
             "registro": "grave" if med < 165 else ("media" if med < 255 else "aguda"),
             "estabilidade": round(float(np.median(np.abs(np.diff(st)))), 3),
