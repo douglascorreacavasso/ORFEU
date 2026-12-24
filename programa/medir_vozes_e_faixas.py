@@ -37,9 +37,19 @@ def pitch(y):
         if periodicity>=.72:out[i]=f0[i]
     return out
 
+def _validated_pitch_metadata(v):
+    """Only evidence in the declared YIN measurement domain counts as voiced.
+    Missing/invalid frames abstain; never fill or shift them.
+    """
+    v=np.asarray(v,dtype=np.float64)
+    if v.ndim!=1:raise ValueError("Metadados de frequência devem ser unidimensionais.")
+    valid=np.isfinite(v)&(v>=65.)&(v<=1000.)
+    return v,valid
+
 def pitch_compare(a,b):
-    n=min(len(a),len(b));both=np.isfinite(a[:n])&np.isfinite(b[:n])
-    coverage=float(both.sum()/max(1,np.isfinite(a).sum(),np.isfinite(b).sum()))
+    a,va=_validated_pitch_metadata(a);b,vb=_validated_pitch_metadata(b)
+    n=min(len(a),len(b));both=va[:n]&vb[:n]
+    coverage=float(both.sum()/max(1,va.sum(),vb.sum()))
     result={"cobertura_vozeada":round(coverage,4),"quadros_comparaveis":int(both.sum()),
             "erro_mediano_cents":None,"proporcao_ate_50_cents":None,"deslocamento_mediano_cents":None}
     if both.sum()>=10:
@@ -51,18 +61,23 @@ def pitch_compare(a,b):
 
 def pitch_timeline(a,b,window_seconds=.5):
     """Compact fixed-time comparison; gaps are not bridged or invented."""
-    step=max(1,round(window_seconds*SR/HOP))
+    a,va=_validated_pitch_metadata(a);b,vb=_validated_pitch_metadata(b)
+    if isinstance(window_seconds,(bool,np.bool_)) or not isinstance(window_seconds,(int,float,np.integer,np.floating)) or not math.isfinite(window_seconds) or window_seconds<=0:
+        raise ValueError("Janela temporal deve ser positiva e finita.")
+    length=max(len(a),len(b))
+    step=max(1,round(min(window_seconds,max(1,length)*HOP/SR)*SR/HOP))
     result=[]
-    for i in range(0,max(len(a),len(b)),step):
+    for i in range(0,length,step):
         x,y=a[i:i+step],b[i:i+step]
-        def median(v):
-            v=v[np.isfinite(v)&(v>0)]
+        vx,vy=va[i:i+step],vb[i:i+step]
+        def median(v,valid):
+            v=v[valid]
             return round(float(np.median(69+12*np.log2(v/440))),3) if len(v)>=3 else None
         n=min(len(x),len(y))
-        valid=np.isfinite(x[:n])&np.isfinite(y[:n])&(x[:n]>0)&(y[:n]>0)
+        valid=vx[:n]&vy[:n]
         err=None
         if valid.sum()>=3:err=round(float(np.median(np.abs(1200*np.log2(y[:n][valid]/x[:n][valid])))),1)
-        result.append({"t":round(i*HOP/SR,3),"original":median(x),"candidata":median(y),"erro_cents":err})
+        result.append({"t":round(i*HOP/SR,3),"original":median(x,vx),"candidata":median(y,vy),"erro_cents":err})
     return result
 
 def analyse(faixas,sr):
