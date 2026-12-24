@@ -1,0 +1,11 @@
+# ORFEU – cobertura explícita da análise R1 (candidata, não release)
+
+Pin e7d0c603ed9f9431f060fba689c3f13317c96043. `programa/analise.py`: blob e592c910a62843a4d4a86e1a6c170ec2dd17bede, mesma revisão verificável em a089f93cc02f36551118130e8951b8ad458937ac, b96c757604ff4aac3ecc48f830a9dcab124ff41a e 19338af2e61c5dac4c0aabf8a941fbd475f62cca. Não identifica quem introduziu originalmente o código. R6 histórico de 80 testes continua sem fonte recuperada.
+
+**Limite encontrado:** após análise aproximada em ~16 janelas, a lista de resultados era cortada a 12 sem contador, aviso nem acesso posterior. A granularidade da análise não é verificação de transcrição fiel.
+
+**Correção:** as janelas tornam-se configuráveis por parâmetros nomeados, preservando o default anterior; paginação de resultados com número total, offset, próximo offset, quantidade fora da página e número efetivo de janelas/frames. A lista de 12 do contrato padrão permanece compatível. A nova metadata explicita escopo de estimativa aproximada. Matriz inválida, não finita ou negativa e cursor inválido rejeitados, sem acesso a material não autorizado. Não altera motor de voz, biblioteca ou instalação. O teto de 1000 por página é operacional, com continuidade; não elimina itens da análise. Reutilizar somente em arquivos autorizados; não é geração musical, transcrição fiel, clonagem ou reconstrução.
+
+**Prova:** Python/NumPy real, cinco testes aprovados em matriz de características numéricas aleatórias independente, sem produzir áudio, partitura, notas de saída, arquivos de mídia, chamadas FFmpeg/librosa ou motor vocal. Teste compara comprimento/compatibilidade da lista antiga, reconcilia paginação, verifica resolução, ausência de itens e erro explícito. A importação do motor de voz é isolada deliberadamente por módulo vazio; não demonstra pipeline completo. Código blob 038120ad9049e97cb942cee03e0409d510b7bfdb, commit d3ae1667b339cddf31cc6e08dc232aee240a13c0, testes 9fcc2000f871c1eb3c96bffb1f5996db66de7ee9. Reprodução: `python -B experiencias/analise-exploracao-r1/test_metadata.py`.
+
+UI não integrada às páginas, análise de mídia real não feita. Homologação interna somente da função numérica; nenhuma alteração de main/instalação ou alegação de evolução do R6 completo.
