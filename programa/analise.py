@@ -59,7 +59,7 @@ def _niveis(path):
     return lufs, pico, rms
 
 
-def _acordes(chroma):
+def _acordes(chroma, *, janelas=16, offset=0, limite=12, detalhes=False):
     import numpy as np
     templates, nomes = [], []
     for i in range(12):
@@ -74,8 +74,12 @@ def _acordes(chroma):
         templates.append(mn)
         nomes.append(NOTAS[i] + "m")
     T = np.array(templates, dtype="float32")
+    if type(janelas) is not int or janelas < 1 or type(offset) is not int or offset < 0 or type(limite) is not int or limite < 1 or limite > 1000 or type(detalhes) is not bool:
+        raise ValueError("Janela e paginação inválidas.")
+    if chroma.ndim != 2 or chroma.shape[0] != 12 or chroma.shape[1] < 1 or not np.isfinite(chroma).all() or np.any(chroma < 0):
+        raise ValueError("Matriz de características inválida.")
     prog = []
-    step = max(1, chroma.shape[1] // 16)
+    step = max(1, chroma.shape[1] // janelas)
     for c in range(0, chroma.shape[1], step):
         col = np.mean(chroma[:, c:c + step], axis=1)
         if col.sum() < 1e-6:
@@ -84,10 +88,21 @@ def _acordes(chroma):
         nome = nomes[int(np.argmax(T @ col))]
         if not prog or prog[-1] != nome:
             prog.append(nome)
-    return prog[:12]
+    total = len(prog)
+    inicio = min(offset, total)
+    fim = min(inicio + limite, total)
+    itens = prog[inicio:fim]
+    if not detalhes:
+        return itens
+    return {"itens": itens, "total": total, "offset": inicio, "limite": limite,
+            "proximo_offset": fim if fim < total else None,
+            "omitidos_na_pagina": total - len(itens),
+            "janelas_solicitadas": janelas, "janelas_avaliadas": (chroma.shape[1] + step - 1) // step,
+            "frames_entrada": chroma.shape[1], "frames_por_janela": step,
+            "escopo": "estimativas em janelas, não transcrição musical"}
 
 
-def analisar(caminho):
+def analisar(caminho, *, janelas_acordes=16, offset_acordes=0, limite_acordes=12):
     import numpy as np
     import librosa
     wav = MV.normalizar(caminho, os.path.join(os.path.dirname(caminho), "_an.wav"))
@@ -106,7 +121,8 @@ def analisar(caminho):
     mx = max(chroma_media) or 1.0
     chroma_norm = [round(x / mx, 3) for x in chroma_media]
     tom, escala, conf = _detectar_tom(chroma_media)
-    acordes = _acordes(chroma)
+    detalhes_acordes = _acordes(chroma, janelas=janelas_acordes, offset=offset_acordes, limite=limite_acordes, detalhes=True)
+    acordes = detalhes_acordes.pop("itens")
 
     lufs, pico, rms = _niveis(wav)
 
@@ -123,5 +139,6 @@ def analisar(caminho):
         "rms_db": rms,
         "cromatograma": chroma_norm,
         "acordes": acordes,
+        "acordes_detalhes": detalhes_acordes,
         "notas": NOTAS,
     }
