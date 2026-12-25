@@ -103,11 +103,110 @@ def espera_online(url, tentativas=60):
 
 def abre_janela_nativa(url):
     import webview
-    webview.create_window("ORFEU — estudio", url,
-                          width=1320, height=860, min_size=(940, 640),
-                          background_color="#0E0B14")
-    webview.start()  # bloqueia ate fechar a janela
+    class Janela:
+        def minimizar(self):
+            janela.minimize()
+            return True
+        def alternar(self):
+            if sys.platform == 'win32':
+                from System.Windows.Forms import FormWindowState
+                if janela.native.WindowState == FormWindowState.Maximized:
+                    janela.restore()
+                else:
+                    janela.maximize()
+                return True
+            return False
+        def fechar(self):
+            janela.destroy()
+            return True
+        def arrastar(self):
+            if sys.platform != 'win32':
+                return False
+            import ctypes
+            from System import Action
+            n = janela.native
+            def drag():
+                ctypes.windll.user32.ReleaseCapture()
+                ctypes.windll.user32.SendMessageW(int(n.Handle.ToInt64()), 0xA1, 2, 0)
+            n.BeginInvoke(Action(drag))
+            return True
+        def redimensionar(self, w, h):
+            janela.resize(max(940, min(4096, int(w))), max(640, min(2160, int(h))))
+            return True
 
+    def moldura(sender=None, args=None):
+        from System.Drawing import Region
+        from System.Drawing.Drawing2D import GraphicsPath
+        from System.Windows.Forms import FormWindowState
+        n = janela.native
+        old = n.Region
+        if n.WindowState == FormWindowState.Maximized:
+            n.Region = None
+        else:
+            w, h = int(n.Width), int(n.Height)
+            if w < 30 or h < 30:
+                return
+            r = 14
+            g = GraphicsPath()
+            g.AddArc(0, 0, 2*r, 2*r, 180, 90)
+            g.AddLine(r, 0, w-r, 0)
+            g.AddArc(w-2*r, 0, 2*r, 2*r, 270, 90)
+            g.AddLine(w,r,w,h-r)
+            g.AddArc(w-2*r,h-2*r,2*r,2*r,0,90)
+            g.AddLine(w-r,h,r,h)
+            g.AddArc(0,h-2*r,2*r,2*r,90,90)
+            g.AddLine(0,h-r,0,r)
+            g.CloseFigure()
+            n.Region = Region(g)
+            g.Dispose()
+        if old is not None:
+            old.Dispose()
+
+    def decoracao():
+        if sys.platform != 'win32':
+            return
+        try:
+            from System import Action
+            n = janela.native
+            def configure():
+                n.Resize += moldura
+                moldura()
+            if not getattr(decoracao, 'aplicada', False):
+                decoracao.aplicada = True
+                n.BeginInvoke(Action(configure))
+        except Exception as e:
+            log('Moldura nativa: ' + repr(e))
+
+    janela = webview.create_window("ORFEU", url, width=1320, height=860,
+                          min_size=(940, 640), frameless=sys.platform=='win32',
+                          easy_drag=False, js_api=Janela(),
+                          background_color="#0E0B14")
+    def controles():
+        if sys.platform == 'win32':
+            try:
+                janela.evaluate_js("""
+(() => {
+ const top=document.querySelector('.topbar'), brand=document.querySelector('.brand');
+ if(!top || !brand || document.getElementById('orfeu-native-window-controls'))return false;
+ const css=document.createElement('style');css.id='orfeu-native-window-style';
+ css.textContent='.orfeu-native-window-controls{display:flex;flex-shrink:0;align-items:center;margin-left:5px;border-left:1px solid #33475b;padding-left:6px;gap:3px}.orfeu-native-window-controls button{color:#a5b8c9;background:transparent;border:1px solid transparent;border-radius:5px;width:28px;height:28px;cursor:pointer;font-size:15px}.orfeu-native-window-controls button:hover{border-color:#426b85;background:#243e55}.orfeu-native-window-controls button[data-win="close"]:hover{background:#a44254;color:white}.orfeu-native-resize{position:fixed;right:0;bottom:0;width:12px;height:12px;cursor:nwse-resize;z-index:2147483647;background:linear-gradient(135deg,transparent 45%,#426b85 45%,#426b85 57%,transparent 57%,transparent 71%,#426b85 71%,#426b85 83%,transparent 83%)}';
+ document.head.append(css);
+ const bar=document.createElement('div');bar.id='orfeu-native-window-controls';bar.className='orfeu-native-window-controls';
+ for(const [id,label,text,method] of [['min','Minimizar','−','minimizar'],['max','Maximizar ou restaurar','□','alternar'],['close','Fechar','×','fechar']]){
+   const b=document.createElement('button');b.type='button';b.dataset.win=id;b.title=label;b.setAttribute('aria-label',label);b.textContent=text;
+   b.addEventListener('click',()=>window.pywebview?.api?.[method]?.());bar.append(b);
+ }
+ top.append(bar);brand.style.cursor='move';brand.addEventListener('mousedown',e=>{if(e.button===0)window.pywebview?.api?.arrastar?.()});
+ const grip=document.createElement('div');grip.className='orfeu-native-resize';grip.setAttribute('aria-label','Redimensionar janela');document.body.append(grip);
+ grip.addEventListener('pointerdown',e=>{if(e.button!==0)return; e.preventDefault(); const start=[e.screenX,e.screenY,innerWidth,innerHeight];grip.setPointerCapture(e.pointerId);const finish=f=>{grip.removeEventListener('pointerup',finish);window.pywebview?.api?.redimensionar?.(start[2]+f.screenX-start[0],start[3]+f.screenY-start[1])};grip.addEventListener('pointerup',finish,{once:true})});
+ return true;
+})()
+""")
+            except Exception as e:
+                log('Controles nativos: ' + repr(e))
+    janela.events.loaded += decoracao
+    janela.events.loaded += controles
+    webview.start()
 
 def abre_app_mode(url):
     """Fallback: janela de aplicativo do Edge/Chrome (parece programa, sem abas)."""
