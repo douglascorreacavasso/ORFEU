@@ -2775,6 +2775,11 @@ registrar_sessao(app, os.path.join(DATA_ROOT, "dados_aprendizado"), OUT_DIR)
 from smr_studio import registrar as registrar_smr
 registrar_smr(app, OUT_DIR, os.path.join(DATA_ROOT, 'dados_aprendizado'), MV._ffmpeg, BIB.add_som)
 
+from hub_visual import register as registrar_visual_acervo
+registrar_visual_acervo(app)
+from acoustic_pulses import register as registrar_pulsos_acusticos
+registrar_pulsos_acusticos(app)
+
 if __name__ == "__main__":
     import webbrowser
     print("ORFEU rodando em http://127.0.0.1:7860")

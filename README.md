@@ -23,7 +23,7 @@ Ambiente virtual (`venv/`), motores binários (`motores/`, `motores_env/`), voze
 
 ## Identidade e paridade funcional
 
-Símbolo documentado: onda sonora de cinco barras azuis (`programa/web/orfeu.svg`), com ICO correspondente para o atalho Windows. Veja [auditoria Suno/Udio de 15/12/2026](documentos/AUDITORIA_PARIDADE_SUNO_UDIO_20261215.md). A marca do executável nativo e a barra de tarefas ainda precisam de empacotamento e homologação Windows.
+Símbolo atualizado nesta branch candidata: lira sonora azul fornecida pelo titular (programa/web/orfeu-lira.png), com ICO correspondente. A antiga arte SVG permanece no histórico. Veja [auditoria Suno/Udio de 15/12/2026](documentos/AUDITORIA_PARIDADE_SUNO_UDIO_20261215.md). A marca do executável nativo e a barra de tarefas ainda precisam de empacotamento e homologação Windows.
 
 ### Linux e macOS
 
@@ -72,3 +72,8 @@ sem sobrescrita, e a exportação JSON suporta retorno à versão anterior em c�
 separada. A variável ORFEU_DATA_DIR ativa uma raiz de dados previamente
 inicializada, sem modificar a instalação portátil. Consulte
 [instalação e migração](documentos/RODADA_15B_PROJETOS_E_DADOS_20261218.md).
+
+
+## Candidato visual e pulsos acústicos
+
+A branch candidata integra Hub/Biblioteca, janela única, visualização de descritores locais de áudio e revisão acústica por pulsos. Veja [registro técnico e limites](documentos/ORFEU_HUB_GRAFICOS_PULSOS_20261225.md). O candidato não é instalador homologado, não substitui dados existentes e não inclui mídias, corpus, bancos privados, pesos neurais ou manifestos de teste.

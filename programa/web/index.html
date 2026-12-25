@@ -3,10 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>ORFEU · Estúdio de Música e Voz por IA</title>
-<link rel="icon" type="image/svg+xml" href="/web/orfeu.svg">
+<title>ORFEU</title>
+<link rel="icon" type="image/png" href="/web/orfeu-lira.png">
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap');
+
 :root{
   --bg:#070b16;--bg2:#0A0F1E;--panel:#0e1728;--panel2:#111d33;
   --line:#1b2b45;--line2:#25395c;--blue:#2FA9FF;--cyan:#5CE1E6;
@@ -327,11 +327,12 @@ html[data-tema="suave"] .oe-inspector{background:var(--panel2)}
 #rh-track{height:224px;display:grid;grid-template-rows:repeat(4,1fr);background:#101f32}.rh-lane{display:grid;grid-template-columns:70px 1fr;min-height:0;border-bottom:1px solid #35516b}.rh-lane-label{align-self:center;padding:6px;font-size:11px;color:#b4d4ec}.rh-lane-grid{position:relative;min-width:0;background:repeating-linear-gradient(90deg,transparent 0,transparent calc(20% - 1px),#35516b calc(20% - 1px),#35516b 20%)}.rh-hit[data-instrument=bumbo]{background:#4ca8e8}.rh-hit[data-instrument=caixa]{background:#ab87ed}.rh-hit[data-instrument=chimbal]{background:#5ce1a0}.rh-hit.active{background:#ffbd62!important;border:2px solid #fff1b2}#rh-axis{padding-left:70px}#rh-editor .row{flex-wrap:wrap}#rh-timbre{max-width:240px!important}
 #rh-editor #rh-bpm,#rh-editor #rh-swing,#rh-editor #rh-strength{max-width:76px}#rh-editor .row{gap:8px}
 </style>
+<link rel="stylesheet" href="/web/ux-hub.css"><link rel="stylesheet" href="/web/acoustic_pulse_view.css">
 </head>
 <body>
 <!-- barra superior -->
 <div class="topbar">
-  <div class="brand"><span class="mk" aria-hidden="true"><i style="--h:12px;--d:0s"></i><i style="--h:22px;--d:-.3s"></i><i style="--h:32px;--d:-.6s"></i><i style="--h:23px;--d:-.9s"></i><i style="--h:13px;--d:-1.2s"></i></span> ORFEU</div>
+  <div class="brand" title="Arrastar janela"><img src="/web/orfeu-lira.png" alt="Lira sonora de ORFEU"><span class="brand-meta">ORFEU<small id="brand-screen">Hub &amp; Biblioteca</small></span></div>
   <div class="nav" id="nav"></div>
   <div class="sysmini" id="sysmini">
     <span class="st"><span class="dot"></span> <span id="sys-motores">—</span></span>
@@ -340,6 +341,7 @@ html[data-tema="suave"] .oe-inspector{background:var(--panel2)}
     <button class="iconbtn" id="btn-ajuda" title="Passo a passo desta tela (balões) e manual">❔</button>
     <button class="iconbtn" id="btn-visual" title="Visual: suave / neon / texto maior">🎨</button>
     <button class="iconbtn" id="btn-config" title="Configurações">⚙</button>
+<div class="window-controls"><button data-win="min" aria-label="Minimizar" title="Minimizar">−</button><button data-win="max" aria-label="Maximizar ou restaurar" title="Maximizar ou restaurar">□</button><button data-win="close" aria-label="Fechar" title="Fechar">×</button></div>
   </div>
 </div>
 
@@ -349,14 +351,14 @@ html[data-tema="suave"] .oe-inspector{background:var(--panel2)}
 <!-- player global -->
 <div class="player" id="player">
   <button class="pbtn" id="player-btn">▶</button>
-  <div class="pname" id="player-name">Nada tocando</div>
+  <div class="hub-player-recording"><div class="pname" id="player-name">Nada tocando</div><span id="hub-player-name">Inspeção visual · sem amostra</span></div><div id="hub-player-visual" aria-label="Forma de onda da amostra selecionada"></div><div class="hub-player-detail"><div id="hub-player-meter" class="hub-player-meters"></div><div class="hub-player-numbers"><span id="hub-player-lufs">— LUFS</span><span id="hub-player-peak">— dBTP</span></div></div>
   <div class="track" id="player-track"><div class="fill" id="player-fill"></div></div>
   <div class="ptime" id="player-time">0:00 / 0:00</div>
   <audio id="audio" style="display:none"></audio>
 </div>
 
 <div class="overlay" id="overlay"><div class="modal" id="modal"></div></div>
-<div class="toasts" id="toasts"></div>
+<div class="toasts" id="toasts"></div><span id="win-resize" title="Redimensionar janela" aria-hidden="true"></span>
 
 <script>
 /* 01/12: tema salvo (padrao suave) aplicado antes de tudo */
@@ -369,7 +371,7 @@ html[data-tema="suave"] .oe-inspector{background:var(--panel2)}
 <script src="/web/projetos_ui.js"></script>
 <script>window.ORFEUSessao.visualReady.then(()=>{const h=document.documentElement;h.dataset.tema=window.ORFEUSessao.getVisual('orfeu_tema')||'neon';h.dataset.grande=window.ORFEUSessao.getVisual('orfeu_grande')||'0';window.dispatchEvent(new Event('orfeu-tema'));});</script>
 <script src="/web/tour_orfeu.js"></script>
-<script src="/web/bancadas_extras.js"></script>
+<script src="/web/bancadas_extras.js"></script><script src="/web/acoustic_pulse_view.js"></script>
 <script src="/web/editor_musical.js"></script>
 <script src="/web/qualidade_sonora.js"></script>
 <script src="/web/arranjo.js"></script>
@@ -550,39 +552,64 @@ function estilosBox(){const cats=Object.keys(ESTILOS);const total=cats.reduce((a
 const SCREENS={};
 
 /* ---------- 1 · INÍCIO (V1: Hub + Continuar + Recentes) ---------- */
-SCREENS.inicio={ icon:'⌂', nome:'Início',
- render(){ return `
-  <div class="screen-head"><h1>Início</h1><span class="subtitle">Bem-vindo ao seu estúdio</span></div>
-  <div class="stack">
-    <div class="g2" style="grid-template-columns:repeat(auto-fit,minmax(145px,1fr))">
-      ${[['🎵','Criar música','compositor'],['🎤','Criar voz','voz'],['🎬','Gerar vídeo','video'],['🧪','Laboratório','lab'],['◉','Qualidade sonora','qualidade']].map(([ic,t,scr])=>
-        `<div class="panel" style="padding:20px;text-align:center;cursor:pointer" data-go="${scr}"><div style="font-size:24px">${ic}</div><div style="font-weight:700;font-size:13px;margin-top:6px">${t}</div></div>`).join('')}
-    </div>
-    <div style="display:grid;grid-template-columns:1.2fr 1fr;gap:14px">
-      <div class="panel"><div class="panel-t">▶ Central de Projetos</div><div style="padding:13px" id="continuar"></div></div>
-      <div class="panel"><div class="panel-t">Sistema & recentes</div><div style="padding:13px">
-        <div class="g3" id="ini-sys">
-          <div class="panel" style="padding:10px;text-align:center"><div class="lbl">GPU</div><div class="val" style="font-size:11px;margin-top:3px" id="ini-gpu">—</div></div>
-          <div class="panel" style="padding:10px;text-align:center"><div class="lbl">Fila</div><div class="val" style="font-size:11px;margin-top:3px" id="ini-fila">0</div></div>
-          <div class="panel" style="padding:10px;text-align:center"><div class="lbl">Cache</div><div class="val" style="font-size:11px;margin-top:3px" id="ini-cache">0</div></div>
-        </div>
-        <div class="divider" style="margin:11px 0"></div>
-        <div id="ini-recentes" class="stack"></div>
-      </div></div>
-    </div>
-  </div>`; },
- async init(){
-   $$('[data-go]').forEach(c=>c.onclick=()=>irPara(c.dataset.go));
-   window.ORFEUProjetos.mount($('#continuar'));
-   // sistema
-   try{ const v8=await API.get('/api/v8/status'); $('#ini-cache').textContent=(v8.cache&&v8.cache.entradas)||0; }catch(_){}
-   try{ const hw=await API.get('/api/hardware'); if(hw&&hw.gpu)$('#ini-gpu').textContent=hw.gpu.replace('GPU (CUDA): ','').replace('GPU (CUDA):','').slice(0,16)||'CPU'; }catch(_){}
-   try{ const fila=await API.get('/api/fila'); $('#ini-fila').textContent=(fila.jobs||[]).filter(j=>j.estado==='rodando'||j.estado==='fila').length; }catch(_){}
 
- }
-};
+/* Hub real, somente metadados; nenhuma onda/medição inventada. */
 
-/* ---------- 2 · COMPOSITOR (V1 Suno + marcar início/fim da referência) ---------- */
+/* Visualizador do acervo: apenas descritores/análises registrados ou previamente autorizados. */
+SCREENS.inicio={icon:'⌂',nome:'Biblioteca',render(){return `
+<section class="hub-shell" aria-label="Hub e Biblioteca">
+ <div class="hub-search"><input class="field" id="hub-search" placeholder="⌕  Pesquisar na biblioteca, vozes, músicas e instrumentos…" aria-label="Pesquisar no acervo"><div class="hub-filters">
+ <select id="hub-bpm" aria-label="Faixa de BPM"><option value="">BPM: Todos</option><option value="low">Até 90</option><option value="mid">91–130</option><option value="high">Acima de 130</option></select>
+ <select id="hub-tom" aria-label="Tom"><option value="">Tom: Todos</option></select>
+ <button class="hub-filter" id="hub-fav" aria-pressed="false">★ Favoritos</button><button class="hub-filter" id="hub-recent" aria-pressed="false">◷ Recentes</button><button class="hub-filter" id="hub-analysis" aria-pressed="false" hidden>▥ Análises locais</button>
+ <select id="hub-tag" aria-label="Filtrar por etiqueta"><option value="">Tags: Todas</option></select></div></div>
+ <div class="hub-actions"><button class="hub-action" data-hub-go="clonagem"><span class="hub-ic">≋</span><span><strong>Varredura e clonagem</strong><small>Análise e preparação de vozes</small></span></button>
+ <button class="hub-action" data-hub-go="compositor"><span class="hub-ic">♫</span><span><strong>Criar música</strong><small>Criação e arranjo assistido</small></span></button>
+ <button class="hub-action" data-hub-go="smr"><span class="hub-ic">◉</span><span><strong>Bancada ASMR</strong><small>Espacialidade e processamento</small></span></button>
+ <button class="hub-action" data-hub-go="treino"><span class="hub-ic">▤</span><span><strong>Aprendizado de áudio</strong><small>Amostras e evidências locais</small></span></button></div>
+ <div class="hub-columns"><section class="hub-panel"><header class="hub-panel-head"><span>≋</span> VOZES APRENDIDAS &amp; CRIADAS <span class="badge" id="hub-voice-count">—</span></header><div class="hub-items hub-voices" id="hub-voices"><div class="hub-empty">Consultando acervo...</div></div></section>
+ <section class="hub-panel"><header class="hub-panel-head"><span>♫</span> <span id="hub-music-title">MÚSICAS CRIADAS</span> <small id="hub-music-note">Somente origem registrada</small><span class="badge" id="hub-song-count">—</span></header><div class="hub-analysis-summary" id="hub-analysis-summary" role="status" hidden></div><div class="hub-items hub-music" id="hub-songs"><div class="hub-empty">Consultando acervo...</div></div></section></div>
+ <section class="hub-panel hub-instruments"><header class="hub-panel-head">◈ INSTRUMENTOS &amp; EFEITOS APRENDIDOS <span class="badge" id="hub-instrument-count">—</span></header><div id="hub-instruments" class="hub-items"><span class="hub-status">Consultando acervo...</span></div></section>
+ <details class="hub-projects" id="hub-projects"><summary>Central de projetos / outros áudios e ferramentas</summary><div id="continuar"></div><div class="row" style="margin-top:10px"><button class="btn sm" data-hub-go="biblioteca">Abrir acervo completo</button><span class="lbl" id="hub-other-count"></span></div><div id="ini-recentes"></div></details>
+ <div id="hub-message" class="hub-status" role="status">Acervo local · sem reprodução automática</div></section>`;
+},async init(){
+ const q=id=>document.getElementById(id),el=(tag,t,cls)=>{let x=document.createElement(tag);if(t!==undefined)x.textContent=t;if(cls)x.className=cls;return x};
+ document.querySelectorAll('[data-hub-go]').forEach(x=>x.onclick=()=>irPara(x.dataset.hubGo));
+ window.ORFEUProjetos.mount(q('continuar'));
+ const tags=x=>Array.isArray(x.tags)?x.tags.map(String):[];
+ const ns='http://www.w3.org/2000/svg';const svg=(tag,attrs)=>{const x=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))x.setAttribute(k,v);return x};
+ const finite=x=>typeof x==='number'&&Number.isFinite(x);const valid=a=>Array.isArray(a)&&a.length>0&&a.every(finite);
+ const reduce=(a,max)=>a.length<=max?a:Array.from({length:max},(_,i)=>Math.max(...a.slice(Math.floor(i*a.length/max),Math.max(Math.floor(i*a.length/max)+1,Math.floor((i+1)*a.length/max)))));
+ const features=x=>{const v=x.visual||x.medicao_visual||x.visualizacao||x.features_visual||{};const measured=typeof v.metodo==='string'&&v.metodo.length>0&&(v.origem||v.sha256||v.proveniencia);return {picos:measured&&valid(v.picos)?v.picos:null,rms:measured&&valid(v.rms)?v.rms:null,espectro:measured&&valid(v.espectro)?v.espectro:measured&&valid(v.bandas)?v.bandas:null,duracao:finite(v.duracao)?v.duracao:null,lufs:finite(v.lufs)?v.lufs:finite(x.dna?.lufs)?x.dna.lufs:null,pico_db:finite(v.pico_db)?v.pico_db:null,rms_db:finite(v.rms_db)?v.rms_db:null,metodo:measured?v.metodo:null}};
+ function chart(a,label,kind='wave',inner=null){const wrap=el('div',undefined,'hub-chart '+kind+(valid(a)?' measured':' idle'));wrap.setAttribute('role','img');wrap.setAttribute('aria-label',label+(valid(a)?', dados medidos':', sem amostra'));const s=svg('svg',{viewBox:'0 0 180 40',preserveAspectRatio:'none','aria-hidden':'true'});for(let x=0;x<=180;x+=20)s.append(svg('line',{x1:x,x2:x,y1:0,y2:40,class:'graph-grid'}));for(let y=0;y<=40;y+=10)s.append(svg('line',{x1:0,x2:180,y1:y,y2:y,class:'graph-grid'}));s.append(svg('line',{x1:0,x2:180,y1:kind==='wave'?20:38,y2:kind==='wave'?20:38,class:'graph-base'}));if(valid(a)){const b=reduce(a,100),inside=valid(inner)&&inner.length===a.length?reduce(inner,100):null,mx=1;for(let i=0;i<b.length;i++){const h=Math.min(19,Math.abs(b[i])/(kind==='spectrum'?1:mx)*19),xx=(i+.5)*180/b.length;if(kind==='wave'){s.append(svg('line',{x1:xx,x2:xx,y1:20-h,y2:20+h,class:'graph-wave','stroke-width':Math.max(.7,180/b.length*.62)}));if(inside){const r=Math.min(19,Math.abs(inside[i])*19);s.append(svg('line',{x1:xx,x2:xx,y1:20-r,y2:20+r,class:'graph-rms','stroke-width':Math.max(.7,180/b.length*.57)}))}}else {let r=svg('rect',{x:i*180/b.length+.4,y:38-h*1.9,width:Math.max(.5,180/b.length-1),height:h*1.9,class:'graph-band'});let title=svg('title',{});title.textContent=(b[i]*100).toFixed(2)+'% energia relativa';r.append(title);s.append(r);}}}wrap.append(s);if(!valid(a))wrap.append(el('span','Sem amostra','graph-empty'));return wrap}
+ function duration(t){if(!finite(t)||t<0)return '—:—';let mm=Math.floor(t/60),ss=Math.floor(t%60);return String(mm).padStart(2,'0')+':'+String(ss).padStart(2,'0')}
+ function meter(value,label){let e=el('span',undefined,'hub-meter');e.title=label+(finite(value)?' '+value.toFixed(1)+' dB':' sem medição');let bar=el('i');if(finite(value)){bar.style.width=Math.min(100,Math.max(0,(value+60)/60*100))+'%'}e.append(bar);return e}
+ function setPlayer(item){const f=features(item);const wave=q('hub-player-visual');if(!wave)return;wave.replaceChildren(chart(f.picos,'Envelope medido: pico absoluto e RMS','wave',f.rms));q('hub-player-lufs').textContent=finite(f.lufs)?f.lufs.toFixed(1)+' LUFS':'— LUFS';q('hub-player-peak').textContent=finite(f.pico_db)?f.pico_db.toFixed(1)+' dBTP':'— dBTP';q('hub-player-lufs').title='Loudness integrado registrado, não medição ao vivo';q('hub-player-peak').title='Pico verdadeiro registrado, não medição ao vivo';q('hub-player-meter').replaceChildren(meter(f.lufs,'LUFS integrado registrado'),meter(f.pico_db,'Pico verdadeiro registrado'));q('hub-player-name').textContent='Inspeção: '+String(item.nome||'Amostra');}
+ function type(x){const t=tags(x).map(a=>a.toLowerCase());const v=String(x.tipo||'').toLowerCase();if(v==='voz'||v==='locucao'||t.some(a=>['voz-clonada','voz-criada'].includes(a)))return 'voice';
+ if(v==='musica'&&t.includes('gerada')&&!t.some(a=>['cover','repaint','importado','treino','editada','mix','estudio','recriada','clonagem'].includes(a)))return 'song';
+ if(t.some(a=>['instrumento','instrumental','efeito','limpeza','camada','timbre','perfil'].includes(a))||['camada','instrumento','efeito'].includes(v))return 'instrument';return 'other';}
+ let records=[],presets=[],observations=[],obsSummary=null,showAnalysis=false,error=false,favorite=false,recent=false;
+ function relevant(x){const a=(String(x.nome||'')+' '+tags(x).join(' ')).toLowerCase(),s=q('hub-search').value.trim().toLowerCase(),b=q('hub-bpm').value,t=q('hub-tom').value,tag=q('hub-tag').value,bpm=Number(x.dna?.bpm);
+ return (!s||a.includes(s))&&(!favorite||x.favorito===true)&&(!tag||tags(x).includes(tag))&&(!t||x.dna?.tom===t)&&(!b||Number.isFinite(bpm)&&bpm>0&&(b==='low'?bpm<=90:b==='mid'?bpm>90&&bpm<=130:bpm>130));}
+ function placeholder(container,title,subtitle,kind,route){const c=el('div',undefined,'hub-card slot '+kind);const info=el('div',undefined,'hub-slot-info');info.append(el('strong',title),el('small',subtitle));if(kind==='song'){c.append(el('span','♫','hub-track-icon'),info,chart(null,'Envelope RMS'),el('span','—:—','hub-duration'))}else{c.append(info,chart(null,'Envelope RMS'));let foot=el('div',undefined,'hub-slot-foot');if(route){let b=el('button',route==='clonagem'?'Abrir clonagem':route==='voz'?'Abrir vozes':'Abrir criação','btn sm');b.onclick=()=>irPara(route);foot.append(b)}foot.append(el('span','Sem medição','hub-note'));c.append(foot)}container.append(c)}
+ function card(container,item,kind){const c=el('article',undefined,'hub-card measured-card '+kind),body=el('div',undefined,'hub-slot-info');body.append(el('strong',item.nome||'Item sem título'));const f=features(item),d=[];if(finite(item.dna?.bpm))d.push(item.dna.bpm+' BPM est.');if(item.dna?.tom)d.push(item.dna.tom);if(finite(f.lufs))d.push(f.lufs.toFixed(1)+' LUFS');if(item.preset)d.push('Receita de voz');if(finite(f.pico_db))d.push(f.pico_db.toFixed(2)+' dBTP');body.append(el('small',d.length?d.join(' · '):'Origem registrada · sem métricas'));let tagsEl=el('div',undefined,'hub-item-tags');for(const t of tags(item).slice(0,3))tagsEl.append(el('span',t));if(tagsEl.childNodes.length)body.append(tagsEl);
+ let wave=chart(f.picos,'Envelope medido: pico absoluto e RMS','wave',f.rms),sp=chart(f.espectro,'Espectro: potência relativa em 5 bandas','spectrum');const vib=el('div',undefined,'hub-graphs');vib.append(wave,sp);if(valid(f.espectro))vib.classList.add('has-bands');if(valid(f.espectro)&&!valid(f.picos))vib.classList.add('bands-only');
+ if(kind==='song'){const icon=el('button','▥','hub-track-icon');icon.type='button';icon.title='Inspecionar descritores medidos (sem reprodução)';icon.setAttribute('aria-label',icon.title);icon.onclick=()=>setPlayer(item);c.append(icon,body,vib,el('span',f.duracao!==null?duration(f.duracao):item.dna?.duracao||'—:—','hub-duration'));}else if(kind==='voice'){c.append(body,vib)}else{c.append(body)}
+ const foot=el('div',undefined,'hub-slot-foot');foot.append(el('span',f.metodo?'Medido · '+String(f.metodo).slice(0,32):'Sem medição','hub-note'));if(kind==='voice'){const b=el('button','Inspecionar','btn sm');b.onclick=()=>setPlayer(item);foot.append(b)}if(kind!=='song')c.append(foot);else{c.title=f.metodo||'Sem medição';}container.append(c)}
+ function paint(){const list=records.concat(presets).filter(relevant);if(recent)list.sort((a,b)=>Number(b.quando||0)-Number(a.quando||0));const groups={voice:list.filter(x=>type(x)==='voice'),song:list.filter(x=>type(x)==='song'),instrument:list.filter(x=>type(x)==='instrument')};
+ for(const [key,id] of [['voice','voices'],['song','songs'],['instrument','instruments']]){let container=q('hub-'+id);container.replaceChildren();q('hub-'+key+'-count').textContent=groups[key].length+(key==='voice'?' VOZES':key==='song'?' FAIXAS':' ITENS');if(error){container.append(el('div','Acervo indisponível; não simulamos dados.','hub-error'));continue}
+ if(key==='song'){q('hub-music-title').textContent=showAnalysis?'AMOSTRAS ANALISADAS':'MÚSICAS CRIADAS';q('hub-music-note').textContent=showAnalysis?'Acervo de aprendizagem · não autoral':'Somente origem registrada';const summary=q('hub-analysis-summary');summary.hidden=!showAnalysis||!obsSummary;if(showAnalysis&&obsSummary){summary.textContent='Base completa preservada · '+obsSummary.processed.toLocaleString('pt-BR')+' únicas · '+obsSummary.batch_count+' lotes · '+obsSummary.pending+' pendências · '+obsSummary.error+' erros · '+observations.length+' exemplos visuais';}if(showAnalysis){const rows=observations.filter(relevant);q('hub-song-count').textContent=rows.length+' AMOSTRAS';rows.forEach(x=>card(container,x,'song'));if(!rows.length)placeholder(container,'Sem resultados','Nenhuma amostra analisada corresponde ao filtro','song');continue}}if(groups[key].length){groups[key].forEach(x=>card(container,x,key));continue}
+ if(key==='voice'){placeholder(container,'Vozes clonadas','Amostras com cadastro próprio','voice','clonagem');placeholder(container,'Vozes criadas','Receitas de voz registradas','voice','voz');placeholder(container,'Amostra vocal','Nenhuma amostra registrada','voice');placeholder(container,'Amostra vocal','Nenhuma amostra registrada','voice');}
+ else if(key==='song'){placeholder(container,'Nenhuma música criada registrada','Treino, importados e covers excluídos','song','compositor');placeholder(container,'Nenhuma faixa','Sem origem autoral registrada','song');placeholder(container,'Nenhuma faixa','Sem origem autoral registrada','song');placeholder(container,'Nenhuma faixa','Sem origem autoral registrada','song');}
+ else {let x=el('div',undefined,'hub-instrument-empty');x.append(el('strong','Nenhum instrumento ou efeito registrado'),el('small','O catálogo mostrará os timbres e perfis identificados.'));let b=el('button','Abrir laboratório','btn sm');b.onclick=()=>irPara('lab');x.append(b);container.append(x)}}
+ q('hub-other-count').textContent=records.filter(x=>type(x)==='other').length+' itens de outras origens';q('hub-message').textContent=error?'Catálogo local indisponível; não foram simulados dados.':'Acervo local · análises registradas · visualização silenciosa';}
+ try{const [lib,v]=await Promise.all([API.get('/api/biblioteca'),API.get('/api/vozes_criadas')]);records=Array.isArray(lib.sons)?lib.sons:[];if(v.vozes&&typeof v.vozes==='object'&&!Array.isArray(v.vozes))presets=Object.keys(v.vozes).map(nome=>({nome,tipo:'voz',tags:['receita de voz'],preset:true}));}
+ catch(e){error=true;}
+ try{const obs=await API.get('/api/hub/observacoes');observations=Array.isArray(obs.items)?obs.items:[];obsSummary=obs.source_summary||null;if(observations.length){const b=q('hub-analysis');b.hidden=false;b.onclick=()=>{showAnalysis=!showAnalysis;b.classList.toggle('on',showAnalysis);b.setAttribute('aria-pressed',String(showAnalysis));paint()};}}catch(_){}
+ for(const t of [...new Set(records.map(x=>x.dna?.tom).filter(Boolean))].sort())q('hub-tom').append(new Option(t,t));for(const t of [...new Set(records.flatMap(tags))].sort())q('hub-tag').append(new Option(t,t));q('hub-search').oninput=paint;['hub-bpm','hub-tom','hub-tag'].forEach(id=>q(id).onchange=paint);q('hub-fav').onclick=()=>{favorite=!favorite;q('hub-fav').classList.toggle('on',favorite);q('hub-fav').setAttribute('aria-pressed',String(favorite));paint()};q('hub-recent').onclick=()=>{recent=!recent;q('hub-recent').classList.toggle('on',recent);q('hub-recent').setAttribute('aria-pressed',String(recent));paint()};paint();
+ if(q('hub-player-visual')){q('hub-player-visual').replaceChildren(chart(null,'Envelope RMS'));q('hub-player-meter').replaceChildren(meter(null,'RMS registrado'),meter(null,'Pico registrado'));}
+}};
+
 SCREENS.compositor={ icon:'🎵', nome:'Criar',
  render(){ return `
   <div class="screen-head"><h1>Criar</h1><span class="subtitle">Música do zero, com letra, estilo e referências — tudo no seu PC</span></div>
@@ -2324,6 +2351,8 @@ function initClonagem(scope){
 
 let telaAtual=null;
 Object.assign(SCREENS, window.ORFEU_EXTRAS || {});
+if(SCREENS.treino){const orig=SCREENS.treino.init;SCREENS.treino.init=function(){let screen=document.querySelector('#scr-treino');if(screen&&!screen.querySelector('#acoustic-review-wrapper')){let details=document.createElement('details');details.className='panel';details.id='acoustic-review-wrapper';details.style.marginBottom='12px';let summary=document.createElement('summary');summary.className='panel-t';summary.textContent='Pulsos acústicos · grafo e evidências';details.append(summary);let panel=document.createElement('div');details.append(panel);let title=screen.querySelector('.screen-head');if(title)title.after(details);else screen.prepend(details);details.addEventListener('toggle',()=>{if(details.open&&!panel.dataset.mounted){panel.dataset.mounted='1';window.ORFEUAcousticPulse.mount(panel)}})}return orig?.apply(this,arguments)};}
+
 SCREENS.smr=window.ORFEUSMR;
 SCREENS.qualidade=window.ORFEUQualidade;
 SCREENS.clonagem={icon:'🧬',nome:'Clonagem'};
@@ -2346,7 +2375,7 @@ function irPara(id){
   $$('.screen').forEach(s=>s.classList.remove('active'));
   scr.classList.add('active');
   initAll(scr);
-  if(SCREENS[id].init && (!scr.dataset.init || id==='biblioteca')){ scr.dataset.init=1; try{ SCREENS[id].init(); }catch(e){ console.error(e); } }
+  if(SCREENS[id].init && (!scr.dataset.init || id==='biblioteca'||id==='inicio')){ scr.dataset.init=1; try{ SCREENS[id].init(); }catch(e){ console.error(e); } }
   if(id==='voz'){
     const tab=scr.querySelector('[data-voztab="'+(navId==='clonagem'?'clonar':'texto')+'"]');
     if(tab)tab.click();
@@ -2359,20 +2388,26 @@ function irPara(id){
     if(title)title.textContent=navId==='dj'?'Mesa DJ':navId==='beatbox'?'Beatbox e sequenciador':'Bancada de música em código';
     if(navId==='beatbox'){const bank=scr.querySelector('#dj-banco');if(bank)bank.value='boca';}
   }
-  window.telaAtualOrfeu=id; if(window.TOUR_ORFEU) window.TOUR_ORFEU.primeiraVez(id);   // 01/12: passo a passo em balões
+  window.telaAtualOrfeu=id; if(window.TOUR_ORFEU && window.ORFEUSessao.getVisual('orfeu_tour_off')==='0') window.TOUR_ORFEU.primeiraVez(id);   // 01/12: passo a passo em balões
 }
 window.irPara=irPara;
 function abrirEditorAudio(item){if(!item?.url){toast('Selecione um áudio','err');return;}irPara('compositor');window.ORFEditor.open({url:item.url,titulo:item.titulo||item.nome||'Áudio',estilo:item.estilo||'',letra:item.letra||''},true);}
 function referenciaCompositor(item){irPara('compositor');document.querySelector('#cmp-layout')?.classList.remove('editing');document.querySelector('#cmp-editor').hidden=true;window.ORFEditor.stop();window.ORFReferences.open(item);}
 
+
 function montarNav(){
-  $('#nav').innerHTML=ORDEM.map(id=>`<button class="navbtn" data-scr="${id}"><span class="ic">${SCREENS[id].icon}</span> ${SCREENS[id].nome}</button>`).join('');
-  $$('.navbtn').forEach(b=>b.onclick=()=>irPara(b.dataset.scr));
+ const main=[['inicio','0. Biblioteca'],['clonagem','1. Clonagem'],['compositor','2. Músicas'],['mixer','3. Estúdio DAW'],['qualidade','4. Qualidade'],['dj','5. DJ'],['beatbox','6. Beatbox'],['smr','7. ASMR'],['treino','8. Aprendizado'],['orquestrador','9. Orquestrador']];
+ const extras=ORDEM.filter(id=>!main.some(([k])=>k===id));
+ $('#nav').innerHTML=main.map(([id,label])=>`<button class="navbtn" data-scr="${id}">${label}</button>`).join('')+`<details class="nav-more"><summary>Mais ▾</summary><div class="more-list">${extras.map(id=>'<button class="navbtn" data-scr="'+id+'">'+SCREENS[id].nome+'</button>').join('')}</div></details>`;
+ $$('.navbtn').forEach(b=>b.onclick=()=>{const menu=b.closest('details');if(menu)menu.open=false;irPara(b.dataset.scr);$('#brand-screen').textContent=SCREENS[b.dataset.scr].nome;});
+ document.querySelectorAll('[data-win]').forEach(b=>b.onclick=()=>{const api=window.pywebview?.api, m={min:'minimizar',max:'alternar',close:'fechar'}[b.dataset.win];if(api?.[m])api[m]();else window.chrome?.webview?.postMessage('orfeu:'+b.dataset.win)});
+ $('.brand').addEventListener('mousedown',e=>{if(e.button===0){if(window.pywebview?.api?.arrastar)window.pywebview.api.arrastar();else window.chrome?.webview?.postMessage('orfeu:drag')}});
 }
+
 async function atualizarSysmini(){
   try{ const v8=await API.get('/api/v8/status');
     $('#sys-motores').textContent=v8.audio_brain?'motores ok':'—';
-  }catch(_){ $('#sys-motores').textContent='offline'; }
+  }catch(_){ $('#sys-motores').textContent='local · visual'; }
   try{ const hw=await API.get('/api/hardware'); if(hw&&hw.gpu){ const g=hw.gpu.replace('GPU (CUDA): ','').replace('GPU (CUDA):','').trim(); $('#sys-gpu').textContent=g?g.slice(0,12):'CPU'; } }catch(_){}
   try{ const f=await API.get('/api/fila'); $('#sys-fila').textContent=(f.jobs||[]).filter(j=>j.estado==='rodando'||j.estado==='fila').length; }catch(_){}
 }
@@ -2383,7 +2418,7 @@ $('#btn-visual').onclick=()=>{ const h=document.documentElement;
   modal(`<div class="modal-h">🎨 Visual <span class="x" onclick="__ORFEU.fecharModal()">×</span></div><div class="modal-b stack">
    <div class="lbl">Escolha o jeito mais confortável para os olhos. Fica salvo.</div>
    <button class="btn ${h.dataset.tema==='suave'?'pri':''}" data-vis="suave">Suave: cores pastel, sem brilho</button>
-   <button class="btn ${h.dataset.tema==='neon'?'pri':''}" data-vis="neon">Neon TRON (padrão): azul e vidro</button>
+   <button class="btn ${h.dataset.tema==='neon'?'pri':''}" data-vis="neon">Azul e vidro (padrão)</button>
    <button class="btn ${h.dataset.grande==='1'?'pri':''}" data-vis="grande">Texto maior: ${h.dataset.grande==='1'?'ligado':'desligado'}</button></div>
    <div class="modal-f"><button class="btn pri sm" onclick="__ORFEU.fecharModal()">OK</button></div>`);
   document.querySelectorAll('[data-vis]').forEach(b=>b.onclick=()=>{ const v=b.dataset.vis;
@@ -2406,6 +2441,8 @@ $('#btn-config').onclick=()=>{modal(`<div class="modal-h">⚙ Configurações <s
 
 /* BOOT */
 montarNav();
+const handleWin=document.getElementById('win-resize');
+handleWin.addEventListener('pointerdown',e=>{if(!window.chrome?.webview&&!window.pywebview?.api?.redimensionar)return;handleWin.setPointerCapture(e.pointerId);let x=e.screenX,y=e.screenY,w=outerWidth,h=outerHeight;const move=k=>{let a=Math.round(w+k.screenX-x),b=Math.round(h+k.screenY-y);if(window.pywebview?.api?.redimensionar)window.pywebview.api.redimensionar(a,b);else window.chrome.webview.postMessage('orfeu:resize:'+a+':'+b)};handleWin.addEventListener('pointermove',move);handleWin.addEventListener('pointerup',()=>handleWin.removeEventListener('pointermove',move),{once:true});});
 irPara('inicio');
 atualizarSysmini();
 setInterval(atualizarSysmini,8000);

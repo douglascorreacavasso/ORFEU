@@ -1,0 +1,47 @@
+{
+  "schema": "orfeu-r3-qa-sanitized/1",
+  "visual": {
+    "viewports": [
+      [
+        1280,
+        850
+      ],
+      [
+        1024,
+        720
+      ]
+    ],
+    "header": 1,
+    "controls": 3,
+    "maximize": true,
+    "restore": true,
+    "minimize": true,
+    "project_create_delete": true,
+    "metadata_http_200": true,
+    "authored_sources_separated": true,
+    "observations_visualized": 5,
+    "measured_envelope_records": 2,
+    "no_pcm_or_media_copied": true
+  },
+  "pulses": {
+    "observations_policy_match": 100,
+    "observations_tested": 100,
+    "factories_complete": 100,
+    "boundaries_passed": 24,
+    "boundaries_total": 24,
+    "nodes": 15,
+    "edges": 20,
+    "hard_guards": 3,
+    "real_ui_post_http": 200,
+    "real_ui_pulses": 13,
+    "factory_state": "candidate_review_only",
+    "idempotence": true,
+    "checkpoint_resume": true,
+    "feedback_reversible": true
+  },
+  "audio_generated": false,
+  "audio_played": false,
+  "neural_training": false,
+  "private_data_published": false,
+  "official_installer_certified": false
+}
