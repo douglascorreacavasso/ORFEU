@@ -26,9 +26,9 @@ def numero(v, minimo, maximo):
 
 
 def medir(ff, path):
-    r = subprocess.run([ff, "-nostdin", "-hide_banner", "-i", str(path), "-map", "0:a:0", "-vn",
+    r = subprocess.run([ff, "-nostdin", "-hide_banner", "-threads", "1", "-filter_threads", "1", "-i", str(path), "-map", "0:a:0", "-vn",
                         "-af", "loudnorm=I=-16:TP=-1.5:LRA=11:print_format=json", "-f", "null", "-"],
-                       capture_output=True, text=True, errors="replace", timeout=900)
+                       capture_output=True, text=True, errors="replace", timeout=900, creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0))
     if r.returncode:
         raise RuntimeError("Nao foi possivel medir o audio: " + r.stderr[-300:])
     matches = re.findall(r'\{\s*"input_i"\s*:.*?\}', r.stderr, re.S)
@@ -167,11 +167,18 @@ def registrar(app, resolver, out_dir, ffmpeg, cadastrar):
                         if total > 500 * 1024 * 1024:
                             raise ValueError("Arquivo excede 500 MiB.")
                         w.write(chunk)
-                med = medir(ffmpeg(), p)
+                queue = app.extensions.get("rms_incremental")
+                med = {} if queue is not None else medir(ffmpeg(), p)
                 p.replace(dst)
             rel = "/gerados/" + nome
             rotulo = re.sub(r"[<>&\"']", "", Path(f.filename).stem)[:120] or "Audio original"
             cadastrar(rotulo, rel, tags=["importado", "fonte_original"], tipo="musica")
+            if queue is not None:
+                try:
+                    queue.add(rel,rotulo)
+                    state=queue.status()['mode']
+                    if state in ('complete','running'):queue.start()
+                except (ValueError,OSError) as e:med['queue_error']=str(e)
             return jsonify(url=rel, nome=rotulo, **med)
         except (ValueError, RuntimeError, OSError, subprocess.TimeoutExpired) as e:
             return jsonify(erro=str(e)), 422

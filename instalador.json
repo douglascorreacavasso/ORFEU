@@ -1,7 +1,7 @@
 {
   "app_id": "douglas.orfeu.studio",
   "nome": "ORFEU",
-  "versao": "1.0.22",
+  "versao": "1.0.23",
   "modo": "python",
   "executavel": "ORFEU.exe",
   "pasta": "ORFEU",
@@ -93,7 +93,8 @@
       "native_window_r5",
       "rms_long_status_r12",
       "long_A_status_candidate",
-      "long_B_status_candidate"
+      "long_B_status_candidate",
+      "rms_incremental_r13"
     ]
   },
   "teste_fumaca": {

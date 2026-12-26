@@ -11,6 +11,9 @@ def register_visual(app, qa=False):
     register_roteiro(app,root)
     register_mineracao(app,root,qa=qa)
     register_catalogo(app,root)
+    from rms_incremental_r13 import register as register_incremental
+    from backend import MV
+    register_incremental(app,root,MV._ffmpeg)
     @app.get('/api/r5/settings')
     def r5_settings():
         from backend import CFG,FILA

@@ -230,3 +230,8 @@ body.r5-performance-active #player> :not(#audio):not(.r5-libplayer){display:none
 #win-resize{position:fixed;z-index:9999;bottom:0;right:0;width:14px;height:14px;touch-action:none;cursor:nwse-resize;background:linear-gradient(135deg,transparent 65%,#85b5c8 67%,transparent 72%,#85b5c8 75%,transparent 80%)}
 
 .r5-job-cover{overflow:hidden}.r5-job-cover img{width:100%;height:100%;object-fit:cover}.r5-job-track span{overflow-wrap:anywhere}
+
+.r5-mining-side #r5-jobs{overflow:auto;min-height:0;flex:0 1 auto;align-items:stretch}.r5-job-card{flex:0 0 auto;height:auto;min-height:90px;max-height:none;overflow:hidden;box-sizing:border-box}.r5-job-card>div:last-child{min-width:0;overflow:hidden}.r5-job-card span,.r5-job-card small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}.r5-mining-side #r5-add-jobs{flex:0 0 auto;position:sticky;bottom:0;z-index:2}.r5-job-head h2{min-width:0;overflow-wrap:anywhere}.r5-mining-detail{min-width:0}
+
+/* R13: reserve actual geometry for add action, no overlay. */
+.r5-mining-side>h2{order:-2}.r5-mining-side #r5-add-jobs{order:-1;position:static;z-index:auto}.r5-mining-side #r5-jobs{flex:0 0 auto;max-height:min(39vh,410px)}.r5-mining-side .r5-spacer{display:none}
