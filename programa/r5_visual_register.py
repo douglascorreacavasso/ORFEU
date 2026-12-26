@@ -31,6 +31,8 @@ def register_visual(app, qa=False):
         return jsonify({'data_root':str(root.resolve()),'generated_root':str((root/'gerados').resolve()),'app_root':str(__import__('pathlib').Path(__file__).resolve().parent),'paths':{k:str((root/k).resolve()) for k in ('dados_aprendizado','gerados','uploads','processed','vozes_clonadas')},'config':{k:conf.get(k) for k in ('qualidade','formato_padrao','previa_ao_vivo','motores_off')},'active':sum(x.get('estado') in ('rodando','fila') for x in jobs),'backups':len(backup_items),'backup_items':backup_items,'resource':resource,'preview':qa or os.getenv('ORFEU_R5_PREVIEW')=='1','scope':'current authorized local root'})
     from hybrid_desktop_r5 import register_desktop
     register_desktop(app,root)
+    from mining_pipeline_r15 import register as register_mining_pipeline
+    register_mining_pipeline(app,root,MV._ffmpeg)
     from hybrid_speech_bridge_r5 import register_speech
     register_speech(app,root)
     from ops_review_desktop_r5 import register_ops_review

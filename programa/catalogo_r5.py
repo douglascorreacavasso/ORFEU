@@ -74,10 +74,15 @@ def register(app,data):
             for raw in iter(lambda:f.read(1024*1024),b''):h.update(raw)
         return h.hexdigest()
     def workflow(items,images):
-        receipts=workflow_load();inputs=[];approved=[];pending=[];other=[]
+        receipts=workflow_load();inputs=[];archived=[];approved=[];pending=[];other=[]
+        pipeline=app.extensions.get('r15_pipeline');tech=app.extensions.get('rms_incremental')
+        j=pipeline.status()['jobs'] if pipeline else {};by_url={x['url']:x['sha'] for x in tech.status()['items']} if tech else {}
         for x in items:
             if x.get('source_kind')=='native_biblioteca' and ('fonte_original' in (x.get('tags') or []) or 'importado' in (x.get('tags') or [])):
-                inputs.append({**x,'workflow_stage':'input','product_status':'not_produced'})
+                job=j.get(by_url.get(x['url']),{})
+                row={**x,'workflow_stage':'input','product_status':'not_produced'}
+                if job.get('state')=='archived':archived.append({**row,'workflow_stage':'archived','mining_receipt_sha256':job.get('receipt_sha256')})
+                else:inputs.append(row)
                 continue
             st=product_stat(x)
             if st is None:other.append(x);continue
@@ -85,8 +90,19 @@ def register(app,data):
             if isinstance(r,dict) and r.get('status')=='approved' and r.get('stat')==st[1] and re.fullmatch('[0-9a-f]{64}',str(r.get('sha256',''))):
                 approved.append({**x,'product_status':'approved','approval_receipt':r['sha256']})
             else:pending.append({**x,'product_status':'awaiting_validation','artifact_exists':True})
-        return {'inputs':inputs,'approved':approved,'awaiting_validation':pending,'other_workspaces':other,'images':images,
-                'counts':{'inputs':len(inputs),'approved':len(approved),'awaiting_validation':len(pending),'other_workspaces':len(other)},'csrf':workflow_csrf}
+        return {'inputs':inputs,'archived_inputs':archived,'approved':approved,'awaiting_validation':pending,'other_workspaces':other,'images':images,
+                'counts':{'inputs':len(inputs),'archived':len(archived),'approved':len(approved),'awaiting_validation':len(pending),'other_workspaces':len(other)},'csrf':workflow_csrf}
+    def approve_products(products):
+        if not isinstance(products,list) or not products:raise ValueError('Sem artefatos')
+        with LOCK:
+            items,_=inventory();receipts=workflow_load()
+            for p in products:
+                x=next((x for x in items if x.get('url')==p['url'] and 'r15' in (x.get('tags') or [])),None)
+                st=product_stat(x) if x else None
+                if not st or artifact_sha(st[0])!=p['sha256'] or product_stat(x)[1]!=st[1]:raise ValueError('Artefato não verificável')
+                receipts[x['candidate_id']]={'status':'approved','stat':st[1],'sha256':p['sha256'],'approved_utc':time.time(),'confirmed_by_user':True}
+            tmp=workflow_db.with_suffix('.tmp');tmp.write_text(json.dumps(receipts,ensure_ascii=False),encoding='utf8');os.replace(tmp,workflow_db)
+    app.extensions['r14_approve_products']=approve_products
     @app.get('/api/r5/catalogo/fluxo')
     def r5_workflow():
         with LOCK:

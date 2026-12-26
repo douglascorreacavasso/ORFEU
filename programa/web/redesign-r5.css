@@ -237,3 +237,5 @@ body.r5-performance-active #player> :not(#audio):not(.r5-libplayer){display:none
 .r5-mining-side>h2{order:-2}.r5-mining-side #r5-add-jobs{order:-1;position:static;z-index:auto}.r5-mining-side #r5-jobs{flex:0 0 auto;max-height:min(39vh,410px)}.r5-mining-side .r5-spacer{display:none}
 
 .r5-flow-stage{display:flex;flex-wrap:wrap;gap:6px 14px;border:1px solid #4c7b85;padding:8px 12px;border-radius:10px;color:#bde7e3;font-size:13px;margin:5px 0}.r5-flow-stage strong,.r5-flow-stage small{flex-basis:100%}.r5-validation-row{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%}.r5-mining-head .r5-mining-progress{white-space:normal;flex-wrap:wrap}.r5-flow-stage small{color:#d6e8c0}
+
+.r15-stage{display:flex;flex-direction:column;gap:9px;padding:12px;border:1px solid #72c8c1;border-radius:12px;background:#0e2933}.r15-output{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:5px;border-bottom:1px solid #284e58}.r15-output span{min-width:0;overflow-wrap:anywhere}.r15-archive{max-height:190px;overflow:auto;font-size:13px}.r15-stage progress{width:100%}.r15-stage small{color:#b1ced1}
