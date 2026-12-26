@@ -21,3 +21,7 @@ A revisão local validou a janela nativa candidata em 123 verificações e 17 te
 
 Este branch não é um instalador oficial nem uma recomendação para substituir uma instalação existente. Antes de promover uma atualização, valide a raiz de dados pretendida, faça backup verificável, mantenha os executáveis e pesos originais e teste rollback. Não mescle automaticamente raízes de instalação, candidatos ou acervos. Não há alteração de versão oficial ou release nesta entrega.
 A publicação deste branch é exclusivamente de código; o CI automático não foi disparado nesta rodada, e nenhuma release ou artefato de instalador foi publicado.
+
+## Refinamento visual R7
+A comparação DJ recebeu a navegação Criar remix / Versões / Editor / Gravações com destinos do programa existente e três linhas A/B/E explicitamente indisponíveis quando não há stems registrados. A onda do mix aparece somente se estiver registrada no catálogo. Capas ilustrativas de demonstração usadas em QA ficaram fora do código, do pacote e da biblioteca real; nenhuma imagem privada de referência foi publicada. Os motores, raízes e limitações anteriores continuam inalterados.
+QA nativa R7: 129 verificações aprovadas, incluindo os destinos reais das quatro abas DJ e a ausência de ondas inventadas nas três subtrilhas. A demonstração local de capas não faz parte desta publicação.
