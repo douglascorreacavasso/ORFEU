@@ -105,7 +105,8 @@ def espera_online(url, tentativas=60):
 
 def abre_janela_nativa(url):
     import webview
-    webview.create_window("ORFEU — estudio", url,
+    from hybrid_desktop_r5 import NativeDSPApi
+    webview.create_window("ORFEU — estudio", url, js_api=NativeDSPApi(),
                           width=1320, height=860, min_size=(940, 640),
                           background_color="#0E0B14")
     webview.start()  # bloqueia ate fechar a janela

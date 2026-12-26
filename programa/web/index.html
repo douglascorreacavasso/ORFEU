@@ -365,9 +365,12 @@ html[data-tema="suave"] .oe-inspector{background:var(--panel2)}
 (function(){ var t='neon', g='0'; try{ if(!localStorage.getItem('orfeu_tron_restaurado')){localStorage.setItem('orfeu_tema','neon');localStorage.setItem('orfeu_tron_restaurado','1')} t=localStorage.getItem('orfeu_tema')||'neon'; g=localStorage.getItem('orfeu_grande')||'0'; }catch(e){}
   document.documentElement.setAttribute('data-tema',t); document.documentElement.setAttribute('data-grande',g); })();
 </script>
+<script src="/web/hybrid-speech-r5.js"></script>
+<link rel="stylesheet" href="/web/hybrid-separation-r5.css"><script src="/web/hybrid-separation-r5.js"></script>
 <script src="/web/roteiro-r5.js"></script>
 <script src="/web/catalogo-r5.js"></script>
 <script src="/web/biblioteca-r5.js"></script>
+<link rel="stylesheet" href="/web/biblioteca-revisao-local.css"><script src="/web/biblioteca-revisao-local.js"></script>
 <script src="/web/fluxo-r5.js"></script>
 <script src="/web/mineracao-r5.js"></script>
 <script src="/web/musicas-r5.js"></script>
@@ -2456,5 +2459,9 @@ function mostrarAvisoUpdate(){
 }
 setTimeout(verificarAtualizacao,3000);
 </script>
-<script src="/web/studio-r5.js"></script><script src="/web/performance-r5.js"></script><script src="/web/settings-r5.js"></script><script src="/web/native-chrome-r5.js"></script></body>
+<script src="/web/hybrid-dsp-r5.js"></script>
+<link rel="stylesheet" href="/web/hybrid-multiband-r5.css"><script src="/web/hybrid-multiband-r5.js"></script>
+<link rel="stylesheet" href="/web/edicao-avancada-r9.css"><script src="/web/edicao-avancada-r9.js"></script>
+<script src="/web/studio-r5.js"></script><script src="/web/temporal-r5.js"></script>
+<script src="/web/performance-r5.js"></script><script src="/web/settings-r5.js"></script><script src="/web/native-chrome-r5.js"></script></body>
 </html>

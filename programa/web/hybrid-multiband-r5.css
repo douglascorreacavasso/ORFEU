@@ -1,0 +1,13 @@
+#r5-multiband{padding:16px;border:1px solid #8b67ac!important;background:#061923!important;color:#edf6f8;border-radius:12px;display:grid;gap:12px;font-family:'Segoe UI',sans-serif;min-width:0}
+#r5-multiband[hidden],#r5-multiband [hidden]{display:none!important}
+#r5-multiband header,.mb-row{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+#r5-multiband header h3{flex:1;margin:0;font-size:21px}#r5-multiband small{color:#b6cbd6;font-size:13px;line-height:1.4}
+#r5-multiband button,#r5-multiband input{font:inherit;color:#edf6f8;background:#0b2634;border:1px solid #7195a5;border-radius:8px;padding:8px 10px;box-sizing:border-box}
+#r5-multiband button{cursor:pointer}#r5-multiband button:disabled{opacity:.48;cursor:not-allowed}#r5-multiband button:focus-visible,#r5-multiband input:focus-visible{outline:3px solid #54ebbb;outline-offset:2px}
+#r5-multiband #mb-prepare,#r5-multiband #mb-confirm,#r5-multiband button[aria-pressed=true]{background:#10e9d5;color:#08202a;font-weight:750}
+#r5-multiband label{display:flex;flex-direction:column;font-size:13px;gap:4px;min-width:0}#r5-multiband label input{width:100%;min-width:0}#r5-multiband .mb-row label{flex:1;min-width:135px;max-width:260px}#r5-multiband .mb-check{flex-direction:row;align-items:center;max-width:none}#r5-multiband input[type=checkbox]{width:18px;accent-color:#10e9d5}
+#r5-multiband .mb-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:12px 0}#r5-multiband fieldset{min-width:0;border:1px solid #557986;padding:10px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;border-radius:10px}#r5-multiband fieldset:nth-child(2){border-color:#a275f0}#r5-multiband legend{font-weight:700;color:#86edda}#r5-multiband fieldset:nth-child(2) legend{color:#d0b1f8}
+#r5-multiband #mb-status{font-size:14px;padding:9px;border-left:3px solid #54ebbb;background:#102b39;overflow-wrap:anywhere}#r5-multiband[data-state=error] #mb-status{border-color:#ff987f;color:#ffd0c9}#r5-multiband[data-state=processing] #mb-status{border-color:#a275f0}
+#r5-multiband .mb-confirm,#r5-multiband .mb-report{border:1px solid #739aa8;border-radius:12px;padding:12px;background:#091e2b}#r5-multiband .mb-confirm button{margin-right:8px}#r5-multiband .mb-meter{display:grid;gap:5px}#r5-multiband meter{width:100%;height:18px;accent-color:#54ebbb}#r5-multiband #mb-receipt,#r5-multiband #mb-source-label{overflow-wrap:anywhere;font-size:13px}#r5-multiband #mb-details{font-size:15px}
+@media(max-width:800px){#r5-multiband .mb-grid{grid-template-columns:1fr}#r5-multiband fieldset{grid-template-columns:repeat(2,minmax(0,1fr))}}
+

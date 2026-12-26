@@ -26,4 +26,18 @@ def register_visual(app, qa=False):
         except Exception:pass
         backup_items=[{'name':x['nome'],'bytes':x['bytes'],'integrity':'not verified in list'} for x in listar(root)]
         return jsonify({'data_root':str(root.resolve()),'generated_root':str((root/'gerados').resolve()),'app_root':str(__import__('pathlib').Path(__file__).resolve().parent),'paths':{k:str((root/k).resolve()) for k in ('dados_aprendizado','gerados','uploads','processed','vozes_clonadas')},'config':{k:conf.get(k) for k in ('qualidade','formato_padrao','previa_ao_vivo','motores_off')},'active':sum(x.get('estado') in ('rodando','fila') for x in jobs),'backups':len(backup_items),'backup_items':backup_items,'resource':resource,'preview':qa or os.getenv('ORFEU_R5_PREVIEW')=='1','scope':'current authorized local root'})
+    from hybrid_desktop_r5 import register_desktop
+    register_desktop(app,root)
+    from hybrid_speech_bridge_r5 import register_speech
+    register_speech(app,root)
+    from ops_review_desktop_r5 import register_ops_review
+    register_ops_review(app,root)
+    from ops_review_desktop_r5 import flags
+    from edicao_avancada_r9 import registrar as registrar_edicao
+    import arranjo,smr_studio
+    registrar_edicao(app,root/"gerados",enabled=flags(root).get("advanced_edit") is True,legacy_locks=(arranjo.RENDER_LOCK,smr_studio.LOCK))
+    from temporal_desktop_r5 import register_temporal_desktop
+    register_temporal_desktop(app,root)
+    from rms_control_desktop_r5 import register_rms_desktop
+    register_rms_desktop(app,root)
     app.extensions['r5_visual_registered']=True

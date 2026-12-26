@@ -19,3 +19,37 @@
 *.docx binary
 *.xlsx binary
 # --- fim do bloco ---
+
+# Exact pinned local worker/engine bytes (no newline normalization)
+programa/biblioteca_revisao.py -text
+programa/biblioteca_revisao_gep_contract.py -text
+programa/edicao_avancada_r9.py -text
+programa/hybrid_dsp_registry.py -text
+programa/hybrid_eq3.py -text
+programa/hybrid_multiband.py -text
+programa/hybrid_spectral.py -text
+programa/hybrid_speech.py -text
+programa/ops_production.py -text
+programa/ops_production_api.py -text
+programa/ops_production_mount.py -text
+programa/ops_ranker.py -text
+programa/ops_receipt_adapter.py -text
+programa/rms_controle_r10.py -text
+programa/separation_external_adapter.py -text
+programa/temporal_edit.py -text
+programa/temporal_edit_api.py -text
+programa/temporal_edit_mount.py -text
+programa/temporal_legacy_adapter.py -text
+programa/separation_worker_src/hybrid_dsp_registry.py -text
+programa/separation_worker_src/hybrid_eq3.py -text
+programa/separation_worker_src/hybrid_separation.py -text
+programa/separation_worker_src/hybrid_spectral.py -text
+programa/separation_worker_src/separation_worker.py -text
+programa/web/biblioteca-revisao-local.css -text
+programa/web/biblioteca-revisao-local.js -text
+programa/web/edicao-avancada-r9.css -text
+programa/web/edicao-avancada-r9.js -text
+programa/web/hybrid-multiband-r5.css -text
+programa/web/hybrid-multiband-r5.js -text
+programa/web/ops_production_panel.html -text
+programa/web/ops_production_panel.js -text
