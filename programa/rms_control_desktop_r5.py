@@ -6,7 +6,7 @@ def register_rms_desktop(app,root):
         if not p.is_file() or p.is_symlink() or p.stat().st_size>16384:return None
         c=json.loads(p.read_text(encoding="utf-8-sig"))
         fields={"schema","directory","plan_sha","worker_sha","python","python_sha","gate","gate_sha","version","installation_sha","enabled"}
-        if set(c)!=fields or c["schema"]!="orfeu-rms-control-local/1" or type(c["enabled"]) is not bool:raise ValueError("config")
+        if set(c) not in (fields,fields|{'quarantine_sha'}) or c["schema"]!="orfeu-rms-control-local/1" or type(c["enabled"]) is not bool:raise ValueError("config")
         from rms_controle_r10 import Controller,registrar
         from rms_status_r5 import config
         ref=config(root).get("rms",{})

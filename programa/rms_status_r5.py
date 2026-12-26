@@ -90,7 +90,7 @@ def rms_status(cfg, now=None, worker_live=None):
                 raise ValueError("current key")
         if complete + blocked + pending + (index is not None) != total:
             raise ValueError("partition")
-        if mode == "complete" and (complete != total or blocked or pending or index is not None):
+        if mode == "complete" and (complete+blocked != total or pending or index is not None or (blocked and j.get("reason")!="complete_with_quarantine")):
             raise ValueError("terminal")
         stamp = dt.datetime.fromisoformat(j["updated_utc"].replace("Z","+00:00"))
         if stamp.tzinfo is None:
@@ -106,7 +106,7 @@ def rms_status(cfg, now=None, worker_live=None):
                 raise ValueError("worker creation")
             valid_worker = bool(worker_live(pid, created))
         active = mode == "running" and valid_worker and age <= 180
-        state = mode if mode != "running" or active else "unconfirmed"
+        state = "complete_with_quarantine" if mode=="complete" and blocked else (mode if mode != "running" or active else "unconfirmed")
         return {"available": True, "active": active, "state": state, "reported_state": mode,
                 "worker_validated": valid_worker, "worker_pid": pid if active else None,
                 "updated_utc": stamp.isoformat(), "age_seconds": round(max(0,age),1),
