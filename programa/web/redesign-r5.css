@@ -222,3 +222,9 @@ body.r5-performance-active #player> :not(#audio):not(.r5-libplayer){display:none
 /* Master A/B stays distinct from batch queue; compact real compressor controls. */
 #scr-qualidade[data-quality=master] #r5-quality-progress[hidden],#scr-qualidade[data-quality=master] .qs-grid[hidden]{display:none!important}
 .r5-master-bench #r5-multiband{gap:6px;padding:10px}.r5-master-bench #r5-multiband .mb-grid{gap:8px;margin:6px 0}.r5-master-bench #r5-multiband fieldset{padding:6px;gap:5px}.r5-master-bench #r5-multiband label{gap:2px}.r5-master-bench #r5-multiband input,.r5-master-bench #r5-multiband button{padding:5px 8px}.r5-master-bench #r5-multiband #mb-status{padding:5px}
+
+/* Real native frameless controls, also used in clone QA. */
+.window-controls{display:flex;gap:4px;align-items:center;justify-content:flex-end}
+.window-controls button{width:30px;height:28px;background:transparent;border:1px solid transparent;color:#dbe7ef;font:600 15px 'Segoe UI',sans-serif;border-radius:5px;cursor:pointer}
+.window-controls button:hover{background:#234456;border-color:#53788b}.window-controls button[data-win=close]:hover{background:#9b2636;border-color:#dd6371}
+#win-resize{position:fixed;z-index:9999;bottom:0;right:0;width:14px;height:14px;touch-action:none;cursor:nwse-resize;background:linear-gradient(135deg,transparent 65%,#85b5c8 67%,transparent 72%,#85b5c8 75%,transparent 80%)}
