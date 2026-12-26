@@ -235,3 +235,5 @@ body.r5-performance-active #player> :not(#audio):not(.r5-libplayer){display:none
 
 /* R13: reserve actual geometry for add action, no overlay. */
 .r5-mining-side>h2{order:-2}.r5-mining-side #r5-add-jobs{order:-1;position:static;z-index:auto}.r5-mining-side #r5-jobs{flex:0 0 auto;max-height:min(39vh,410px)}.r5-mining-side .r5-spacer{display:none}
+
+.r5-flow-stage{display:flex;flex-wrap:wrap;gap:6px 14px;border:1px solid #4c7b85;padding:8px 12px;border-radius:10px;color:#bde7e3;font-size:13px;margin:5px 0}.r5-flow-stage strong,.r5-flow-stage small{flex-basis:100%}.r5-validation-row{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%}.r5-mining-head .r5-mining-progress{white-space:normal;flex-wrap:wrap}.r5-flow-stage small{color:#d6e8c0}

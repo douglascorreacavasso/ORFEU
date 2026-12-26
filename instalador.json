@@ -1,7 +1,7 @@
 {
   "app_id": "douglas.orfeu.studio",
   "nome": "ORFEU",
-  "versao": "1.0.23",
+  "versao": "1.0.24",
   "modo": "python",
   "executavel": "ORFEU.exe",
   "pasta": "ORFEU",

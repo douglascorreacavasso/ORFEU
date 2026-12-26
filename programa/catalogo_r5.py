@@ -1,5 +1,5 @@
 """R5 candidate display-name and image-cover overlay, isolated data root only."""
-import hashlib,json,math,os,pathlib,re,threading,io
+import hashlib,json,math,os,pathlib,re,threading,io,secrets,time
 from flask import request,jsonify
 from PIL import Image
 LOCK=threading.RLock()
@@ -49,6 +49,63 @@ def register(app,data):
     def r5_catalog(): 
         with LOCK:
             items,images=inventory();return jsonify(items=items,images=images,scope='candidate display overlay; no source mutation or training')
+    workflow_db=data/'catalogo-resultados-r14.json'
+    workflow_csrf=secrets.token_hex(32)
+    def workflow_load():
+        if not workflow_db.exists():return {}
+        try:
+            d=json.loads(workflow_db.read_text(encoding='utf8'))
+            return d if isinstance(d,dict) else {}
+        except (OSError,ValueError):return {}
+    def product_stat(x):
+        if x.get('source_kind')!='native_biblioteca':return None
+        tags=x.get('tags') or []
+        if 'fonte_original' in tags or 'importado' in tags:return None
+        u=x.get('url')
+        if not isinstance(u,str) or not re.fullmatch(r'/gerados/[^/\\?#]+\.(wav|mp3|flac|ogg|opus|m4a|aac|aiff?|wma|mp4|webm)',u,re.I):return None
+        artifact=output/pathlib.Path(u).name
+        if artifact.is_symlink() or not artifact.is_file() or artifact.resolve().parent!=output.resolve():return None
+        st=artifact.stat()
+        if st.st_size<=0:return None
+        return artifact,{'url':u,'bytes':st.st_size,'mtime_ns':st.st_mtime_ns}
+    def artifact_sha(p):
+        h=hashlib.sha256()
+        with p.open('rb') as f:
+            for raw in iter(lambda:f.read(1024*1024),b''):h.update(raw)
+        return h.hexdigest()
+    def workflow(items,images):
+        receipts=workflow_load();inputs=[];approved=[];pending=[];other=[]
+        for x in items:
+            if x.get('source_kind')=='native_biblioteca' and ('fonte_original' in (x.get('tags') or []) or 'importado' in (x.get('tags') or [])):
+                inputs.append({**x,'workflow_stage':'input','product_status':'not_produced'})
+                continue
+            st=product_stat(x)
+            if st is None:other.append(x);continue
+            r=receipts.get(x['candidate_id'])
+            if isinstance(r,dict) and r.get('status')=='approved' and r.get('stat')==st[1] and re.fullmatch('[0-9a-f]{64}',str(r.get('sha256',''))):
+                approved.append({**x,'product_status':'approved','approval_receipt':r['sha256']})
+            else:pending.append({**x,'product_status':'awaiting_validation','artifact_exists':True})
+        return {'inputs':inputs,'approved':approved,'awaiting_validation':pending,'other_workspaces':other,'images':images,
+                'counts':{'inputs':len(inputs),'approved':len(approved),'awaiting_validation':len(pending),'other_workspaces':len(other)},'csrf':workflow_csrf}
+    @app.get('/api/r5/catalogo/fluxo')
+    def r5_workflow():
+        with LOCK:
+            items,images=inventory();return jsonify(workflow(items,images))
+    @app.post('/api/r5/catalogo/validar-resultado')
+    def r5_approve_result():
+        if not origin_ok() or request.headers.get('X-ORFEU-RESULT-CSRF')!=workflow_csrf:return jsonify(error='origem/token'),403
+        d=request.get_json(silent=True)
+        if not isinstance(d,dict) or set(d)!={'id','confirmed'} or d['confirmed'] is not True:return jsonify(error='confirmação explícita requerida'),400
+        with LOCK:
+            items,images=inventory();x=next((i for i in items if i['candidate_id']==d['id']),None)
+            candidate=product_stat(x) if x else None
+            if not candidate:return jsonify(error='Resultado produzido local não comprovado; original não é produto.'),422
+            p,st=candidate;dig=artifact_sha(p)
+            current=product_stat(x)
+            if not current or current[1]!=st:return jsonify(error='Arquivo mudou durante validação'),409
+            receipts=workflow_load();receipts[x['candidate_id']]={'status':'approved','stat':st,'sha256':dig,'approved_utc':time.time(),'confirmed_by_user':True}
+            tmp=workflow_db.with_suffix('.tmp');tmp.write_text(json.dumps(receipts,ensure_ascii=False),encoding='utf8');os.replace(tmp,workflow_db)
+            return jsonify(saved=True,product_status='approved',artifact_sha256=dig)
     def origin_ok():return request.headers.get('Origin') in (None,request.host_url.rstrip('/'))
     @app.post('/api/r5/catalogo/editar')
     def r5_edit():
