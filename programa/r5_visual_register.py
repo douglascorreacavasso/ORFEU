@@ -41,3 +41,4 @@ def register_visual(app, qa=False):
     from rms_control_desktop_r5 import register_rms_desktop
     register_rms_desktop(app,root)
     app.extensions['r5_visual_registered']=True
+

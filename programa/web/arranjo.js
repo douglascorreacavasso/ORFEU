@@ -230,3 +230,4 @@ function mount(target){
 function importTemporal(project){if(!root||busy||!project||!Array.isArray(project.pistas)||!Array.isArray(project.clips))return false;const old=clone(p);p=clone(project);selected=null;undo.push(old);if(undo.length>50)undo.shift();redo=[];invalidate();draw();msg('Plano temporal importado exatamente; desfazer disponível. Sem render ou salvamento automático.');return true}
 return {mount,importStems,importTemporal,stop,readyForImport:()=>!!root&&!busy};
 })();
+

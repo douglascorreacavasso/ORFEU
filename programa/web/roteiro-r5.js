@@ -2,11 +2,11 @@
 const $=(s,el=document)=>el.querySelector(s),$$=(s,el=document)=>Array.from(el.querySelectorAll(s));
 const palette=['#54ebbb','#56ddeb','#a275f0','#f1c775','#f29d90','#8edfa2'];
 const profiles=['Propaganda comercial','Anúncio circense','Documentário','Mistério e suspense','Terror','Narração cinematográfica','Romance e melancolia','Humor e descontração','Jornalismo','Audiolivro','Personalizado'];
-const example=()=>({schema:1,title:'Roteiro de demonstração',voices:[{id:'V1',name:'Locutor 1'},{id:'V2',name:'Locutor 2'}],segments:[
-{id:'s1',text:'A primeira fala começa aqui.',voices:['V1'],start:0,end:4,marks:[{kind:'emocao',value:'Neutra',from:0,to:0}]},
-{id:'s2',text:'A segunda fala entra depois.',voices:['V2'],start:3.5,end:6,marks:[{kind:'emocao',value:'Calma',from:0,to:0}]},
-{id:'s3',text:'Trecho de demonstração.',voices:['V1'],start:6,end:8,marks:[{kind:'emocao',value:'Suave',from:0,to:0}]},
-{id:'s4',text:'Fim.',voices:['V1','V2'],start:8,end:9,marks:[{kind:'emocao',value:'Neutra',from:0,to:0}]}],profile:'Personalizado',automatic:false,learn_intent:false});
+const example=()=>({schema:1,title:'Café de inverno',voices:[{id:'V1',name:'Lia'},{id:'V2',name:'Caio'}],segments:[
+{id:'s1',text:'Lá fora está frio. Já passou o café?',voices:['V1'],start:0,end:4,marks:[{kind:'emocao',value:'Curiosa',from:0,to:34}]},
+{id:'s2',text:'Já. Sente o aroma?',voices:['V2'],start:3.5,end:6,marks:[{kind:'emocao',value:'Acolhedora',from:0,to:17}]},
+{id:'s3',text:'Café de inverno.',voices:['V1'],start:6,end:8,marks:[{kind:'emocao',value:'Suave',from:0,to:16}]},
+{id:'s4',text:'Juntos.',voices:['V1','V2'],start:8,end:9,marks:[{kind:'emocao',value:'Alegre',from:0,to:7}]}],profile:'Propaganda comercial',automatic:true,learn_intent:false});
 let model=example();for(const seg of model.segments)for(const mark of seg.marks)mark.to=Array.from(seg.text).length;let selected='s1',selection=null,visible=true,sync=true,popup=null,root=null,ready=false,dirty=false,helpIndex=0,highlight=null;
 const current=()=>model.segments.find(s=>s.id===selected)||model.segments[0];
 const color=id=>palette[Math.max(0,model.voices.findIndex(v=>v.id===id))%palette.length];

@@ -30,3 +30,9 @@ function init(){const e=$('#btn-config');if(e&&!nativeConfig){nativeConfig=e.onc
 window.ORFEUSettingsR5={init};
 init();
 })();
+
+
+
+
+
+

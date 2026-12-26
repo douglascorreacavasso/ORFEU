@@ -22,3 +22,6 @@ function render(){return '<div class="r5-versions r5-remix"><div class="r7-remix
 async function init(){root=$('#scr-remixVersoesR5 .r5-remix');if(!root)return;window.ORFEUSeparation?.mount(root.lastElementChild,{selectSource:()=>window.pywebview.api.select_hybrid_source()});$('#r5-remix-back',root).onclick=()=>djView('create');$('#r5-remix-dj',root).onclick=()=>djView('live');$('#r5-remix-record',root).onclick=()=>djView('record');$('#r5-remix-arr',root).onclick=()=>ORFEUStudioR5.openDJ('tracks');$('#r8-add-assigned',root).onclick=addAssigned;$('#r5-remix-edit',root).onclick=()=>{if(picked[selected])window.abrirEditorAudio(picked[selected])};const rev=++epoch;try{let res=await fetch('/api/biblioteca');if(!res.ok)throw Error('Acervo indisponível');const j=await res.json();if(rev!==epoch)return;const old=picked.map(x=>x?.url);items=(j.sons||[]).filter(x=>typeof x.url==='string'&&/^\/gerados\/[^/?#]+\.(wav|mp3|flac|ogg|opus|m4a|aac|aiff?)$/i.test(x.url));picked=old.map(u=>items.find(x=>x.url===u)||null);paint()}catch(e){say(e.message)}}
 window.ORFEURemixR5={icon:'DJ',nome:'Versões de remix',render,init};
 })();
+
+
+

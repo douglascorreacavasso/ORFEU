@@ -73,3 +73,13 @@ function smr(){
 function visit(id){if(['dj','beatbox','codigo'].includes(id))dj(id);if(id==='smr')smr()}
 window.ORFEUPerformanceR5={visit};
 })();
+
+
+
+
+
+
+
+
+
+

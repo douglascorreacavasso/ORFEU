@@ -7,19 +7,13 @@ from pathlib import Path
 from data_root import APP, root_for, new_root, migrate
 
 def prepare():
-    # ORFEU_DATA_DIR explícito deve ter sido inicializado; não escolher outra pasta.
     if os.getenv("ORFEU_DATA_DIR"):
         return root_for()
-    base=Path(os.environ.get("LOCALAPPDATA",str(Path.home()/ "AppData"/"Local")))
+    base=Path(os.environ.get("LOCALAPPDATA",str(Path.home()/"AppData"/"Local")))
     dest=(base/"ORFEU"/"Dados").resolve()
-    dest.parent.mkdir(parents=True,exist_ok=True)
-    if not dest.exists():
-        from backup_local import ROOTS, _inventory
-        files,_=_inventory(APP)
-        if files or any((APP/n).is_file() for n in ("gostos.json","aprendidos.json")):
-            migrate(APP,dest)
-        else:
-            new_root(dest)
+    marker=dest/"orfeu_dados.json"
+    if not marker.is_file() or marker.is_symlink():
+        raise ValueError("Atualizacao requer raiz ORFEU existente e inicializada; nenhuma migracao automatica.")
     os.environ["ORFEU_DATA_DIR"]=str(dest)
     return root_for()
 

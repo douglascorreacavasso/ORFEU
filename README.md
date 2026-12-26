@@ -23,7 +23,7 @@ Ambiente virtual (`venv/`), motores binários (`motores/`, `motores_env/`), voze
 
 ## Identidade e paridade funcional
 
-Símbolo documentado: onda sonora de cinco barras azuis (`programa/web/orfeu.svg`), com ICO correspondente para o atalho Windows. Veja [auditoria Suno/Udio de 15/12/2026](documentos/AUDITORIA_PARIDADE_SUNO_UDIO_20261215.md). A marca do executável nativo e a barra de tarefas ainda precisam de empacotamento e homologação Windows.
+Símbolo oficial nesta versão: imagem exata da lira azul com onda e ramos enviada pelo autor. Matriz preservada em `programa/web/orfeu-lira-master.png`; somente o fundo cinza uniforme foi tornado transparente, sem recorte, recoloração ou redesenho dos traços. O cabeçalho, favicon, ícone do executável e instalador utilizam variantes de tamanho derivadas da mesma matriz (`programa/web/orfeu-lira-aprovada.png` e `programa/web/orfeu-lira-aprovada.ico`).
 
 ### Linux e macOS
 

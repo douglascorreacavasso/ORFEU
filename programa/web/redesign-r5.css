@@ -228,3 +228,5 @@ body.r5-performance-active #player> :not(#audio):not(.r5-libplayer){display:none
 .window-controls button{width:30px;height:28px;background:transparent;border:1px solid transparent;color:#dbe7ef;font:600 15px 'Segoe UI',sans-serif;border-radius:5px;cursor:pointer}
 .window-controls button:hover{background:#234456;border-color:#53788b}.window-controls button[data-win=close]:hover{background:#9b2636;border-color:#dd6371}
 #win-resize{position:fixed;z-index:9999;bottom:0;right:0;width:14px;height:14px;touch-action:none;cursor:nwse-resize;background:linear-gradient(135deg,transparent 65%,#85b5c8 67%,transparent 72%,#85b5c8 75%,transparent 80%)}
+
+.r5-job-cover{overflow:hidden}.r5-job-cover img{width:100%;height:100%;object-fit:cover}.r5-job-track span{overflow-wrap:anywhere}

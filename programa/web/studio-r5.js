@@ -46,3 +46,7 @@ function video(){const r=$('#scr-video');if(!r||!$('#vid-style'))return;heading(
 function visit(id){if(id==='mixer'){djContext=pendingDJ;pendingDJ=false;mixer(mode)}else{djContext=false;if(id==='qualidade')quality();if(id==='video')video()}}
 function openDJ(next){pendingDJ=true;mode=next;window.ORFEUFlow.go('musica','estudio');mixer(next)}window.ORFEUStudioR5={visit,select,openDJ,setQualityMode};
 })();
+
+
+
+

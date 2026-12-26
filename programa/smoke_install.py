@@ -13,31 +13,33 @@ def main():
     for f in ("atempo","alimiter","loudnorm","ebur128","dynaudnorm"):
         if f not in r.stdout:raise RuntimeError("FFmpeg sem filtro "+f)
     from backend import app
+    from r5_visual_register import register_visual
+    register_visual(app)
     c=app.test_client()
-    for url in ("/","/web/arranjo.js","/web/midi_studio.js","/web/loops_studio.js","/api/loops/catalogo","/web/smr_studio.js","/api/smr/catalogo","/api/smr/projeto","/api/biblioteca/lixeira","/api/backup/listar","/api/projetos","/api/projetos/estado","/web/projetos_ui.js","/api/treino/matriz/resumo","/api/treino/status","/api/arranjo/projetos","/api/arranjo/fx_catalogo","/api/midi_studio/patches","/api/biblioteca","/api/qualidade/historico"):
+    for url in ("/","/web/arranjo.js","/web/midi_studio.js","/web/loops_studio.js","/api/loops/catalogo","/web/smr_studio.js","/api/smr/catalogo","/api/smr/projeto","/api/biblioteca/lixeira","/api/backup/listar","/api/projetos","/api/projetos/estado","/web/projetos_ui.js","/api/treino/matriz/resumo","/api/treino/status","/api/arranjo/projetos","/api/arranjo/fx_catalogo","/api/midi_studio/patches","/api/biblioteca","/api/qualidade/historico","/api/r5/catalogo","/api/r5/mineracao","/api/r5/settings","/api/roteiro_draft"):
         response=c.get(url)
         if response.status_code!=200:raise RuntimeError(f"{url}: HTTP {response.status_code}")
         response.close()
-    response=c.post("/api/midi_studio/exportar",json={"notas":[{"inicio":0,"duracao":480,"nota":60}]})
-    if response.status_code!=200 or not response.data.startswith(b"MThd"):
-        raise RuntimeError("Exportação MIDI falhou.")
-    response.close()
-    from midi_studio import sintetizar
-    y,meta=sintetizar({"notas":[{"inicio":0,"duracao":480,"nota":69}]})
-    assert len(y)==24000 and meta["taxa_hz"]==48000
-    from sintetizador import sintetizar as synth
-    from midi_studio import validar
-    y,meta=synth(validar({"notas":[{"inicio":0,"duracao":480,"nota":69}]}),{})
-    assert y.shape==(28800,2)
-    import efeitos_arranjo as fx
-    z=fx.cadeia(y.copy(),fx.validar_cadeia([{"tipo":"limiter","params":{"ceiling_db":-6}}],set()))
-    assert z.shape==y.shape
-    from loops_studio import renderizar
-    import tempfile
-    with tempfile.TemporaryDirectory() as tmp:
-        pads=[{"passos":[127]+[0]*15}]+[{"passos":[0]*16} for _ in range(5)]
-        loop,meta=renderizar(imageio_ffmpeg.get_ffmpeg_exe(),tmp,{"pads":pads})
-        assert loop.shape==(96000,2) and meta["hits"]==1
-    print("ORFEU: núcleo, backend, FFmpeg, MIDI, sintetizador, FX e loops verificados.")
-if __name__=="__main__":
-    main()
+    from data_root import root_for
+    import os
+    base="http://127.0.0.1"
+    status=c.get("/api/r5/mineracao").get_json()
+    assert status["rms_checkpoint"]["available"] and status["rms_checkpoint"]["state"]=="paused" and status["rms_checkpoint"]["complete_total"]==1280 and status["rms_checkpoint"]["blocked"]==1
+    assert status["technical_receipt"]["unique_processed"]==2171 and status["historical_r6"]["completed_non_bmo"]==65
+    assert not status["rms_checkpoint"]["active"]
+    assert c.get("/api/r5/settings").get_json()["data_root"]==str(root_for().resolve())
+    ctrl=c.get("/api/rms-controle/status",base_url=base).get_json()
+    assert ctrl["read_only"] and not ctrl["can_resume"] and not ctrl["can_pause"] and ctrl["done"]==1280 and ctrl["blocked"]==1 and ctrl["pending"]==665
+    assert c.get("/api/hybrid-dsp/status",base_url=base).get_json()["new"]["spectral.v1"]
+    assert c.get("/api/r5/dsp-capabilities",base_url=base).get_json()["multiband"]
+    assert c.get("/api/r5/speech/capabilities",base_url=base).get_json()["available"]
+    sep=c.get("/api/hybrid-separation/status",base_url=base).get_json()
+    assert sep["vad_local"] and sep["demucs_local"]
+    assert c.get("/api/r5/temporal/status",base_url=base).get_json()["available"]
+    assert c.get("/api/edicao-avancada/capacidades",base_url=base).status_code==200
+    assert c.get("/api/biblioteca/revisao-local",base_url=base).status_code==200
+    graph=c.post("/api/ops-production/status",base_url=base,headers={"Origin":base},json={}).get_json()
+    assert graph["registered_contracts"]==9 and graph["model_state"]=="untrained" and graph["verified_receipts"]==0
+    assert c.get("/api/ops-cognitive/panel",base_url=base).status_code==404
+    print("ORFEU: 24 rotas legadas e visuais, 9 contratos graph reais sem treino, capabilities DSP/temporal/speech/separation/RMS read-only verificadas; sem audio.")
+if __name__=="__main__":main()

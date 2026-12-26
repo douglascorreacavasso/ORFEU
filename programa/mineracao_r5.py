@@ -36,7 +36,9 @@ def register(app,data,qa=False):
         from receipt_summary_r5 import summary
         from rms_status_r5 import status as technical_status
         rms,r6=technical_status(data)
-        pct=s.get('percentual');return jsonify({'technical_receipt':summary(data),'rms_checkpoint':rms,'historical_r6':r6,'training':{'state':s.get('estado'),'stage':s.get('etapa'),'current':s.get('atual'),'total':s.get('total'),'processed':s.get('processados'),'percent':pct if type(pct) in (int,float) and 0<=pct<=100 else None,'success':s.get('sucessos'),'failures':s.get('falhas')},'records':records(s),'technical_jobs':clean,'reviews':reviews(),'qa_fixture':qa,'scope':'native read-only status; no inferred percent per song or voice identity'})
+        from rms_long_status_r12 import statuses as long_status
+        long=long_status(data)
+        pct=s.get('percentual');return jsonify({'technical_receipt':summary(data),'rms_checkpoint':rms,'rms_long_a_checkpoint':long['A'],'rms_long_b_checkpoint':long['B'],'historical_r6':r6,'training':{'state':s.get('estado'),'stage':s.get('etapa'),'current':s.get('atual'),'total':s.get('total'),'processed':s.get('processados'),'percent':pct if type(pct) in (int,float) and 0<=pct<=100 else None,'success':s.get('sucessos'),'failures':s.get('falhas')},'records':records(s),'technical_jobs':clean,'reviews':reviews(),'qa_fixture':qa,'scope':'native read-only status; no inferred percent per song or voice identity'})
     @app.post('/api/r5/revisao')
     def r5_review():
         if request.content_length is None or request.content_length>16384:return jsonify(error='size'),413

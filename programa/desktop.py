@@ -112,7 +112,8 @@ def abre_janela_nativa(url):
                           frameless=True, easy_drag=False, resizable=True,
                           background_color="#0E0B14")
     api._bind(win)
-    webview.start()  # bloqueia ate fechar a janela
+    icon=os.path.join(APP_DIR,"web","orfeu-lira-aprovada.ico")
+    webview.start(icon=icon if os.path.isfile(icon) else None)  # bloqueia ate fechar a janela
 
 
 def abre_app_mode(url):

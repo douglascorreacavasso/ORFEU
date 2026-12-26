@@ -46,7 +46,7 @@ def register(app,data):
         output_images=[{**v,'favorito':d['favorites'].get(k,False)} for k,v in images.items() if img_url(v.get('url'))]
         return items,output_images
     @app.get('/api/r5/catalogo')
-    def r5_catalog():
+    def r5_catalog(): 
         with LOCK:
             items,images=inventory();return jsonify(items=items,images=images,scope='candidate display overlay; no source mutation or training')
     def origin_ok():return request.headers.get('Origin') in (None,request.host_url.rstrip('/'))
