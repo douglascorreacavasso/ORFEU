@@ -1,7 +1,11 @@
 """Read-only aggregate receipt bridge. Optional explicitly configured local audit; no media, DB mutation, inference or training."""
 import os,json,pathlib,hashlib,re
-def summary():
+def summary(root=None):
     path=os.environ.get('ORFEU_R5_RECEIPT_AUDIT','');pin=os.environ.get('ORFEU_R5_RECEIPT_AUDIT_SHA','').lower()
+    if root is not None and not path:
+        from rms_status_r5 import config
+        ref=config(root).get('r4',{})
+        if isinstance(ref,dict):path=ref.get('path','');pin=str(ref.get('sha256','')).lower()
     if not path or not re.fullmatch(r'[0-9a-f]{64}',pin):return {'available':False,'reason':'No explicit verified receipt audit configured.'}
     try:
         p=pathlib.Path(path)
