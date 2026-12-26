@@ -5,7 +5,7 @@
   "modo": "python",
   "executavel": "ORFEU.exe",
   "pasta": "ORFEU",
-  "icone": "programa/web/orfeu.ico",
+  "icone": "programa/web/orfeu-lira-20261225.ico",
   "webview2": true,
   "python": {
     "entrada": "programa/desktop_entry.py",

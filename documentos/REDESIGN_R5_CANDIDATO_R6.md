@@ -1,0 +1,23 @@
+# ORFEU — redesign visual R5 (candidato R6)
+
+**Branch candidata, não é versão publicada de produção.** Base canônica: ORFEU 1.0.16, commit e7d0c603ed9f9431f060fba689c3f13317c96043. A versão instalada, o branch main, as fontes dos motores e as raízes de dados existentes não são substituídos.
+
+## O que muda
+
+- Interface reorganizada em Biblioteca, Composição/Estúdio, Roteiro, DJ, Beatbox, ASMR e Configurações. A navegação para as telas e comandos anteriores permanece disponível.
+- Biblioteca com filtros, favoritos, capas não destrutivas, comparação de fontes e importação de originais pela API nativa.
+- Roteiro com múltiplos locutores, tempos e marcações em rascunho. Não confundir o plano visual com geração de diálogo multivoz em produção: o teste experimental de locução stock foi isolado e não integra este branch.
+- Comparação de versões locais, preparação manual de dois decks, controles e efeitos existentes de DJ/arranjador; sequenciador Beatbox e sua representação do padrão atual; panorama estéreo e edição de recortes ASMR.
+- Configurações com preferências visuais persistidas, lista de atalhos existentes, caminhos/backup em leitura e medição pontual de CPU/RAM.
+- Rotas visuais são registradas de forma aditiva; backend e motores canônicos não foram reimplementados. A leitura opcional de auditoria de recibos técnicos exige caminho local explícito e SHA-256 correspondente. Não importa, treina ou reinicia mineração.
+
+## Limites e estado de homologação
+
+A interface é uma adaptação funcional dos recursos legados, não uma reprodução pixel a pixel de todos os conceitos desenhados. Recursos não fornecidos pelo motor atual são indicados, desativados ou mantidos no fluxo legado: por exemplo automação de reverb e espectro/vectorscópio completos, ajuste fonêmico e geração multivoz por linha em produção, remix por IA, extração/atribuição arbitrária de sample vocal, encadeamento de múltiplos padrões, gravação/classificação gestual e espacialização HRTF/objetos 3D. Medidores, curvas, capas, instrumentos e progresso dependem de dados ou cálculos reais; não há resultados musicais simulados.
+
+## QA e preservação
+
+A revisão local validou a janela nativa candidata em 123 verificações e 17 testes unitários selecionados dos motores; verificações do mapa de rotas mantiveram 165 rotas existentes, com 8 novas rotas aditivas. A recuperação de backup foi ensaiada exclusivamente em um perfil clone; hashes da origem foram preservados. O programa congelado em embalagem de teste separada passou smoke e abriu em janela nativa. A demonstração pública de roteiro neste branch usa frases genéricas próprias; as referências privadas de design, dados de perfil, mídias, pesos, capturas e instalações não foram incluídos.
+
+Este branch não é um instalador oficial nem uma recomendação para substituir uma instalação existente. Antes de promover uma atualização, valide a raiz de dados pretendida, faça backup verificável, mantenha os executáveis e pesos originais e teste rollback. Não mescle automaticamente raízes de instalação, candidatos ou acervos. Não há alteração de versão oficial ou release nesta entrega.
+A publicação deste branch é exclusivamente de código; o CI automático não foi disparado nesta rodada, e nenhuma release ou artefato de instalador foi publicado.

@@ -39,6 +39,8 @@ def porta_livre():
 def sobe_servidor(port):
     try:
         from backend import app
+        from r5_visual_register import register_visual
+        register_visual(app)
         app.run(host="127.0.0.1", port=port, debug=False, use_reloader=False, threaded=True)
     except Exception as e:
         log("Servidor caiu: " + repr(e))

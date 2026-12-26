@@ -1,0 +1,106 @@
+"""R5 candidate display-name and image-cover overlay, isolated data root only."""
+import hashlib,json,math,os,pathlib,re,threading,io
+from flask import request,jsonify
+from PIL import Image
+LOCK=threading.RLock()
+def register(app,data):
+    data=pathlib.Path(data);output=data/'gerados';db=data/'catalogo-visual-r5.json'
+    def load():
+        if not db.exists():return {'aliases':{},'covers':{},'favorites':{},'images':{}}
+        return json.loads(db.read_text(encoding='utf8'))
+    def save(d):
+        tmp=db.with_suffix('.tmp');tmp.write_text(json.dumps(d,ensure_ascii=False),encoding='utf8');os.replace(tmp,db)
+    def key(prefix,x):return prefix+hashlib.sha256(str(x).encode('utf8')).hexdigest()[:32]
+    def get_view(route):
+        rule=next((r for r in app.url_map.iter_rules() if r.rule==route and 'GET' in r.methods),None)
+        if not rule:return {}
+        resp=app.view_functions[rule.endpoint]()
+        return resp.get_json() or {}
+    def img_url(u):
+        if not isinstance(u,str) or not re.fullmatch(r'/gerados/[^/\\?]+\.(png|jpg|jpeg|webp)',u,re.I):return False
+        p=(output/pathlib.Path(u).name).resolve()
+        return p.is_relative_to(output.resolve()) and p.is_file()
+    def inventory():
+        d=load();sons=get_view('/api/biblioteca').get('sons',[]);projects=get_view('/api/projetos').get('projetos',[]);v=get_view('/api/vozes_criadas').get('vozes',{})
+        items=[];images=dict(d['images'])
+        for x in sons:
+            if not isinstance(x,dict) or not x.get('url'):continue
+            k=key('b-',x['url']);item={**x,'candidate_id':k,'original_name':x.get('nome',''),'samples':[{'url':x['url'],'nome':x.get('nome',''),'duration':x.get('duration',x.get('duracao')),'waveform':x.get('waveform')}],'source_kind':'native_biblioteca'}
+            u=x.get('capa') or x.get('cover')
+            if img_url(u):
+                image_id=key('i-',u);images.setdefault(image_id,{'id':image_id,'url':u,'name':pathlib.Path(u).name,'source':'capa existente'})
+            items.append(item)
+        for x in projects:
+            if isinstance(x,dict) and 'id' in x:items.append({**x,'candidate_id':key('p-',x['id']),'original_name':x.get('nome',''),'tipo':'projeto','samples':[],'source_kind':'native_project'})
+        if isinstance(v,dict):
+            for name,params in v.items():items.append({'candidate_id':key('v-',name),'nome':name,'original_name':name,'tipo':'voz','tags':['Perfil de efeitos'],'samples':[],'source_kind':'native_voice_profile'})
+        try:g=get_view('/api/treino/vozes').get('vozes',[])
+        except Exception:g=[]
+        for x in g:
+            if isinstance(x,dict) and x.get('id'):
+                items.append({'candidate_id':key('g-',x['id']),'nome':x.get('nome'),'original_name':x.get('nome'),'tipo':'voz','tags':['Amostras registradas'],'samples':x.get('audios',[]),'source_kind':'native_graph','confidence':x.get('confianca'),'validation':x.get('validacao')})
+        for x in items:
+            k=x['candidate_id'];x['nome']=d['aliases'].get(k,x.get('nome','Sem nome'));x['favorito']=d['favorites'].get(k,x.get('favorito',False))
+            cover=d['covers'].get(k)
+            if cover and cover['image_id'] in images:x['capa']=images[cover['image_id']]['url'];x['cover_transform']=cover
+        output_images=[{**v,'favorito':d['favorites'].get(k,False)} for k,v in images.items() if img_url(v.get('url'))]
+        return items,output_images
+    @app.get('/api/r5/catalogo')
+    def r5_catalog():
+        with LOCK:
+            items,images=inventory();return jsonify(items=items,images=images,scope='candidate display overlay; no source mutation or training')
+    def origin_ok():return request.headers.get('Origin') in (None,request.host_url.rstrip('/'))
+    @app.post('/api/r5/catalogo/editar')
+    def r5_edit():
+        if not origin_ok():return jsonify(error='origin'),403
+        if request.content_length is None or request.content_length>8192:return jsonify(error='size'),413
+        x=request.get_json(silent=True)
+        if not isinstance(x,dict) or set(x)!={'id','kind','value'}:return jsonify(error='schema'),400
+        with LOCK:
+            items,images=inventory();ids={i['candidate_id'] for i in items};imageids={i['id'] for i in images};d=load()
+            if x['kind']=='alias':
+                if x['id'] not in ids or not isinstance(x['value'],str) or not 1<=len(x['value'].strip())<=120:return jsonify(error='alias'),400
+                d['aliases'][x['id']]=x['value'].strip()
+            elif x['kind']=='favorite':
+                if x['id'] not in ids|imageids or type(x['value']) is not bool:return jsonify(error='favorite'),400
+                d['favorites'][x['id']]=x['value']
+            else:return jsonify(error='kind'),400
+            save(d);return jsonify(saved=True,source_changed=False)
+    @app.post('/api/r5/catalogo/capa')
+    def r5_cover():
+        if not origin_ok():return jsonify(error='origin'),403
+        if request.content_length is None or request.content_length>8192:return jsonify(error='size'),413
+        x=request.get_json(silent=True)
+        if not isinstance(x,dict) or set(x)!={'item_id','image_id','zoom','rotation','x','y'}:return jsonify(error='schema'),400
+        if type(x['rotation']) is not int or x['rotation'] not in (0,90,180,270):return jsonify(error='rotation'),400
+        for key_,lo,hi in [('zoom',1,3),('x',0,100),('y',0,100)]:
+            v=x[key_]
+            if type(v) not in (int,float) or not math.isfinite(v) or not lo<=v<=hi:return jsonify(error='geometry'),400
+        with LOCK:
+            items,images=inventory()
+            if x['item_id'] not in {i['candidate_id'] for i in items} or x['image_id'] not in {i['id'] for i in images}:return jsonify(error='reference'),404
+            d=load();d['covers'][x['item_id']]={k:x[k] for k in ('image_id','zoom','rotation','x','y')};save(d)
+        return jsonify(saved=True,source_changed=False,scope='cover display transform in isolated candidate')
+    @app.post('/api/r5/catalogo/imagem')
+    def r5_image():
+        if not origin_ok():return jsonify(error='origin'),403
+        if request.content_length is None or request.content_length>21*1024*1024:return jsonify(error='size'),413
+        f=request.files.get('image')
+        if not f:return jsonify(error='image'),400
+        raw=f.stream.read(20*1024*1024+1)
+        if len(raw)>20*1024*1024:return jsonify(error='size'),413
+        try:
+            with Image.open(io.BytesIO(raw)) as im:
+                if im.format not in ('PNG','JPEG','WEBP') or im.width*im.height>30_000_000:raise ValueError()
+                fmt={'PNG':'png','JPEG':'jpg','WEBP':'webp'}[im.format];im.verify()
+        except Exception:return jsonify(error='invalid image'),400
+        digest=hashlib.sha256(raw).hexdigest();ident=key('i-',digest);name='r5-img-'+digest+'.'+fmt;p=output/name
+        with LOCK:
+            for existing in inventory()[1]:
+                q=output/pathlib.Path(existing['url']).name
+                if q.is_file() and hashlib.sha256(q.read_bytes()).hexdigest()==digest:return jsonify(saved=True,id=existing['id'],url=existing['url'],sha256=digest,source_changed=False,deduplicated=True)
+            if not p.exists():
+                tmp=p.with_suffix('.tmp');tmp.write_bytes(raw);os.replace(tmp,p)
+            elif hashlib.sha256(p.read_bytes()).hexdigest()!=digest:return jsonify(error='hash conflict'),409
+            d=load();d['images'].setdefault(ident,{'id':ident,'url':'/gerados/'+name,'name':pathlib.Path(f.filename or name).name[:120],'source':'importação autorizada pelo operador, bytes preservados'});save(d)
+        return jsonify(saved=True,id=ident,url='/gerados/'+name,sha256=digest,source_changed=False)

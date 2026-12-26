@@ -327,22 +327,24 @@ html[data-tema="suave"] .oe-inspector{background:var(--panel2)}
 #rh-track{height:224px;display:grid;grid-template-rows:repeat(4,1fr);background:#101f32}.rh-lane{display:grid;grid-template-columns:70px 1fr;min-height:0;border-bottom:1px solid #35516b}.rh-lane-label{align-self:center;padding:6px;font-size:11px;color:#b4d4ec}.rh-lane-grid{position:relative;min-width:0;background:repeating-linear-gradient(90deg,transparent 0,transparent calc(20% - 1px),#35516b calc(20% - 1px),#35516b 20%)}.rh-hit[data-instrument=bumbo]{background:#4ca8e8}.rh-hit[data-instrument=caixa]{background:#ab87ed}.rh-hit[data-instrument=chimbal]{background:#5ce1a0}.rh-hit.active{background:#ffbd62!important;border:2px solid #fff1b2}#rh-axis{padding-left:70px}#rh-editor .row{flex-wrap:wrap}#rh-timbre{max-width:240px!important}
 #rh-editor #rh-bpm,#rh-editor #rh-swing,#rh-editor #rh-strength{max-width:76px}#rh-editor .row{gap:8px}
 </style>
+<link rel="stylesheet" href="/web/ux-hub.css"><link rel="stylesheet" href="/web/redesign-r5.css">
 </head>
 <body>
 <!-- barra superior -->
 <div class="topbar">
-  <div class="brand"><span class="mk" aria-hidden="true"><i style="--h:12px;--d:0s"></i><i style="--h:22px;--d:-.3s"></i><i style="--h:32px;--d:-.6s"></i><i style="--h:23px;--d:-.9s"></i><i style="--h:13px;--d:-1.2s"></i></span> ORFEU</div>
+  <div class="brand"><img src="/web/orfeu-lira.png" alt="Lira sonora ORFEU"><span class="brand-meta">ORFEU<small id="brand-screen">Biblioteca</small></span></div>
   <div class="nav" id="nav"></div>
   <div class="sysmini" id="sysmini">
     <span class="st"><span class="dot"></span> <span id="sys-motores">—</span></span>
     <span>GPU <b id="sys-gpu">—</b></span>
     <span>Fila <b id="sys-fila">0</b></span>
-    <button class="iconbtn" id="btn-ajuda" title="Passo a passo desta tela (balões) e manual">❔</button>
+    <button class="iconbtn" id="btn-ajuda" title="Passo a passo desta tela (balões) e manual">ⓘ Como usar</button>
     <button class="iconbtn" id="btn-visual" title="Visual: suave / neon / texto maior">🎨</button>
     <button class="iconbtn" id="btn-config" title="Configurações">⚙</button>
   </div>
 </div>
 
+<div class="r5-flowbar" id="r5-flowbar" hidden></div>
 <!-- telas -->
 <div class="stage" id="stage"></div>
 
@@ -363,7 +365,14 @@ html[data-tema="suave"] .oe-inspector{background:var(--panel2)}
 (function(){ var t='neon', g='0'; try{ if(!localStorage.getItem('orfeu_tron_restaurado')){localStorage.setItem('orfeu_tema','neon');localStorage.setItem('orfeu_tron_restaurado','1')} t=localStorage.getItem('orfeu_tema')||'neon'; g=localStorage.getItem('orfeu_grande')||'0'; }catch(e){}
   document.documentElement.setAttribute('data-tema',t); document.documentElement.setAttribute('data-grande',g); })();
 </script>
-<script src="/web/bancada_codigo.js"></script>
+<script src="/web/roteiro-r5.js"></script>
+<script src="/web/catalogo-r5.js"></script>
+<script src="/web/biblioteca-r5.js"></script>
+<script src="/web/fluxo-r5.js"></script>
+<script src="/web/mineracao-r5.js"></script>
+<script src="/web/musicas-r5.js"></script>
+<script src="/web/versoes-r5.js"></script>
+<script src="/web/remix-r5.js"></script><script src="/web/bancada_codigo.js"></script>
 <script src="/web/fluxo_nos.js"></script>
 <script src="/web/sessao_local.js"></script>
 <script src="/web/projetos_ui.js"></script>
@@ -2327,7 +2336,10 @@ Object.assign(SCREENS, window.ORFEU_EXTRAS || {});
 SCREENS.smr=window.ORFEUSMR;
 SCREENS.qualidade=window.ORFEUQualidade;
 SCREENS.clonagem={icon:'🧬',nome:'Clonagem'};
-const ORDEM=['inicio','treino','compositor','voz','clonagem','dj','beatbox','mixer'].concat(window.BANCADA_CODIGO?['codigo']:[]) .concat(['smr','lab','qualidade','video','biblioteca','motores','orquestrador']);
+SCREENS.roteiro=window.ORFEURoteiro;SCREENS.remixVersoesR5=window.ORFEURemixR5;
+SCREENS.bibliotecaR5=window.ORFEUBibliotecaR5;
+SCREENS.mineracaoR5=window.ORFEUMineracaoR5.mine;SCREENS.revisaoR5=window.ORFEUMineracaoR5.review;SCREENS.versoesR5=window.ORFEUVersoesR5;
+const ORDEM=['inicio','bibliotecaR5','mineracaoR5','revisaoR5','treino','compositor','versoesR5','roteiro','voz','clonagem','dj','beatbox','mixer'].concat(window.BANCADA_CODIGO?['codigo']:[]) .concat(['smr','lab','qualidade','video','biblioteca','motores','orquestrador']);
 function irPara(id){
   if(id!=='smr')window.ORFEUSMR?.stop();
   if(id!=='mixer'){window.ORFEUStopMixer?.();window.ORFEUArranjo?.stop();window.ORFEUMidi?.stop();window.ORFEULoops?.stop();}
@@ -2339,14 +2351,16 @@ function irPara(id){
   if(codMesa) id='codigo';
   if(id==='clonagem') id='voz';
   telaAtual=navId;
-  $$('.navbtn').forEach(b=>b.classList.toggle('active',b.dataset.scr===navId));
+  document.body.classList.toggle('r5-performance-active',['dj','beatbox','smr','remixVersoesR5','video'].includes(navId));document.body.classList.toggle('r5-music-active',['compositor','versoesR5','mixer','qualidade'].includes(navId));document.body.classList.toggle('r5-library-active',['bibliotecaR5','mineracaoR5','revisaoR5'].includes(navId));if(!['mineracaoR5','revisaoR5'].includes(navId))window.ORFEUMineracaoR5?.stop();document.body.classList.toggle('r5-roteiro-active',navId==='roteiro');if(navId!=='roteiro')window.ORFEURoteiro?.close();
+  $$('.navbtn').forEach(b=>b.classList.toggle('active',b.dataset.scr===(['mineracaoR5','revisaoR5'].includes(navId)?'bibliotecaR5':navId==='versoesR5'?'compositor':navId==='remixVersoesR5'?'dj':navId)));
   const stage=$('#stage');
   let scr=$('#scr-'+id);
   if(!scr){ scr=el(`<div class="screen" id="scr-${id}"></div>`); scr.innerHTML=SCREENS[id].render(); stage.appendChild(scr); }
   $$('.screen').forEach(s=>s.classList.remove('active'));
   scr.classList.add('active');
   initAll(scr);
-  if(SCREENS[id].init && (!scr.dataset.init || id==='biblioteca')){ scr.dataset.init=1; try{ SCREENS[id].init(); }catch(e){ console.error(e); } }
+  if(SCREENS[id].init && (!scr.dataset.init || id==='biblioteca'||id==='inicio'||id==='bibliotecaR5'||id==='mineracaoR5'||id==='revisaoR5'||id==='versoesR5'||id==='remixVersoesR5')){ scr.dataset.init=1; try{ SCREENS[id].init(); }catch(e){ console.error(e); } }
+  if(id==='compositor')window.ORFEUMusicR5?.mount();
   if(id==='voz'){
     const tab=scr.querySelector('[data-voztab="'+(navId==='clonagem'?'clonar':'texto')+'"]');
     if(tab)tab.click();
@@ -2359,16 +2373,20 @@ function irPara(id){
     if(title)title.textContent=navId==='dj'?'Mesa DJ':navId==='beatbox'?'Beatbox e sequenciador':'Bancada de música em código';
     if(navId==='beatbox'){const bank=scr.querySelector('#dj-banco');if(bank)bank.value='boca';}
   }
-  window.telaAtualOrfeu=id; if(window.TOUR_ORFEU) window.TOUR_ORFEU.primeiraVez(id);   // 01/12: passo a passo em balões
+  window.telaAtualOrfeu=id;window.ORFEUFlow?.visit(navId);window.ORFEUStudioR5?.visit(id);window.ORFEUPerformanceR5?.visit(navId); if(window.TOUR_ORFEU && window.ORFEUSessao.getVisual('orfeu_tour_off')==='0') window.TOUR_ORFEU.primeiraVez(id);   // 01/12: passo a passo em balões
 }
 window.irPara=irPara;
 function abrirEditorAudio(item){if(!item?.url){toast('Selecione um áudio','err');return;}irPara('compositor');window.ORFEditor.open({url:item.url,titulo:item.titulo||item.nome||'Áudio',estilo:item.estilo||'',letra:item.letra||''},true);}
 function referenciaCompositor(item){irPara('compositor');document.querySelector('#cmp-layout')?.classList.remove('editing');document.querySelector('#cmp-editor').hidden=true;window.ORFEditor.stop();window.ORFReferences.open(item);}
 
 function montarNav(){
-  $('#nav').innerHTML=ORDEM.map(id=>`<button class="navbtn" data-scr="${id}"><span class="ic">${SCREENS[id].icon}</span> ${SCREENS[id].nome}</button>`).join('');
-  $$('.navbtn').forEach(b=>b.onclick=()=>irPara(b.dataset.scr));
+ const main=[['compositor','Músicas'],['roteiro','Áudios'],['dj','DJ'],['beatbox','Beatbox'],['smr','ASMR']];
+ const extras=ORDEM.filter(id=>!['bibliotecaR5','mineracaoR5','revisaoR5','versoesR5'].includes(id)&&!main.some(([k])=>k===id));
+ $('#nav').innerHTML=main.map(([id,label])=>'<button class="navbtn" data-scr="'+id+'">'+label+'</button>').join('')+'<details class="nav-more"><summary>Ferramentas</summary><div class="more-list">'+extras.map(id=>'<button class="navbtn" data-scr="'+id+'">'+SCREENS[id].nome+'</button>').join('')+'<button id="r5-visual-menu" class="navbtn">Visual</button></div></details><button class="navbtn" data-scr="bibliotecaR5">Biblioteca</button>';
+ $$('.navbtn[data-scr]').forEach(b=>b.onclick=()=>{const menu=b.closest('details');if(menu)menu.open=false;window.ORFEUFlow.top(b.dataset.scr);$('#brand-screen').textContent=SCREENS[b.dataset.scr].nome;});
+ const vm=$('#r5-visual-menu');if(vm)vm.onclick=()=>{vm.closest('details').open=false;$('#btn-visual').click();};
 }
+
 async function atualizarSysmini(){
   try{ const v8=await API.get('/api/v8/status');
     $('#sys-motores').textContent=v8.audio_brain?'motores ok':'—';
@@ -2377,7 +2395,7 @@ async function atualizarSysmini(){
   try{ const f=await API.get('/api/fila'); $('#sys-fila').textContent=(f.jobs||[]).filter(j=>j.estado==='rodando'||j.estado==='fila').length; }catch(_){}
 }
 /* 01/12: botão ❔ passo a passo (balões) da tela aberta */
-$('#btn-ajuda').onclick=()=>{ if(window.TOUR_ORFEU) window.TOUR_ORFEU.abrir(window.telaAtualOrfeu||'inicio'); };
+$('#btn-ajuda').onclick=()=>{ if(window.telaAtualOrfeu==='roteiro'){window.ORFEURoteiro.help();return;} if(window.telaAtualOrfeu==='bibliotecaR5'){window.ORFEUBibliotecaR5.help();return;} if(window.TOUR_ORFEU) window.TOUR_ORFEU.abrir(window.telaAtualOrfeu||'inicio'); };
 /* 01/12: botão 🎨 Visual (conforto visual) */
 $('#btn-visual').onclick=()=>{ const h=document.documentElement;
   modal(`<div class="modal-h">🎨 Visual <span class="x" onclick="__ORFEU.fecharModal()">×</span></div><div class="modal-b stack">
@@ -2406,7 +2424,7 @@ $('#btn-config').onclick=()=>{modal(`<div class="modal-h">⚙ Configurações <s
 
 /* BOOT */
 montarNav();
-irPara('inicio');
+irPara('bibliotecaR5');
 atualizarSysmini();
 setInterval(atualizarSysmini,8000);
 
@@ -2438,5 +2456,5 @@ function mostrarAvisoUpdate(){
 }
 setTimeout(verificarAtualizacao,3000);
 </script>
-</body>
+<script src="/web/studio-r5.js"></script><script src="/web/performance-r5.js"></script><script src="/web/settings-r5.js"></script><script src="/web/native-chrome-r5.js"></script></body>
 </html>
