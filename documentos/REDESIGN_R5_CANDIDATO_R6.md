@@ -25,3 +25,12 @@ A publicação deste branch é exclusivamente de código; o CI automático não 
 ## Refinamento visual R7
 A comparação DJ recebeu a navegação Criar remix / Versões / Editor / Gravações com destinos do programa existente e três linhas A/B/E explicitamente indisponíveis quando não há stems registrados. A onda do mix aparece somente se estiver registrada no catálogo. Capas ilustrativas de demonstração usadas em QA ficaram fora do código, do pacote e da biblioteca real; nenhuma imagem privada de referência foi publicada. Os motores, raízes e limitações anteriores continuam inalterados.
 QA nativa R7: 129 verificações aprovadas, incluindo os destinos reais das quatro abas DJ e a ausência de ondas inventadas nas três subtrilhas. A demonstração local de capas não faz parte desta publicação.
+
+## R8 — conexões dos recursos existentes
+
+- DJ: atribuição manual independente de arquivos locais A/B/E; usa o importador canônico do arranjo e seu desfazer, sem separação automática, renderização ou salvamento implícitos.
+- Backup: confirmação explícita, verificação do manifesto nativo e recuperação em cópia independente, sem ativação ou substituição da raiz atual.
+- Qualidade: contagem de itens contabilizados, sucesso/falha, medição atual e tempo decorrido; nenhuma porcentagem individual ou estimativa fictícia.
+- QA nativa isolada: 135 verificações positivas; três fontes silenciosas inseridas e desfeitas, duas medições reais, backup e recuperação de 15 hashes, raiz preservada. Nenhum material de biblioteca real usado.
+- Simulação de rollback por troca de diretórios em clone verificou hashes originais e metadados independentes. Não executou instalação, edição de registro ou migração. A atualização real deve testar o AppId original em ambiente clonado, escolher explicitamente a raiz e verificar restauração antes de promover; o candidato mantém AppId e dados separados.
+- Permanecem conceituais os motores de remix IA, extração automática de stems, controle fonético fino, HRTF/gestos, automação musical avançada e processamento espectral não implementados na base. Esta revisão liga apenas capacidades existentes; não declara equivalência integral das propostas, treinamento ou atualização de produção.

@@ -79,12 +79,14 @@ function loadDoc(d){p=normalizeProject(clone(d.projeto));autoTrack=null;autoPoin
 function revisions(){q('revisions').replaceChildren(opt('','Revisões anteriores…'),...hist.slice().reverse().map(h=>opt(String(h.rev),'Revisão '+h.rev)));q('restore').disabled=!hist.length;}
 async function listSources(){const old=q('source').value;const r=await API().get('/api/biblioteca');q('source').replaceChildren(opt('','Escolha áudio do acervo…'),...(r.sons||[]).filter(x=>typeof x.url==='string'&&x.url.startsWith('/gerados/')&&/\.(wav|flac|mp3|ogg|opus|aiff?|m4a|aac)$/i.test(x.url)).map(x=>opt(x.url,x.nome||x.url)));q('source').value=old;}
 function makeClip(info,tid,start=0){const length=Math.min(info.duracao_ms,300000-start);if(length<20)throw Error('Não há espaço para este clip.');return {id:uid(),pista:tid,nome:info.nome.slice(0,120),url:info.url,identidade:info.identidade,inicio_ms:start,recorte_ms:0,duracao_ms:length,fade_in_ms:0,fade_out_ms:0,ganho_db:0,warp:[]};}
-async function importStems(stems){
-  if(!root||busy||!stems.length)return;
+async function importStems(stems,message='Pistas separadas importadas desde zero.'){
+  if(!root||busy||!Array.isArray(stems)||!stems.length)return {ok:false,reason:'Arranjador indisponível ou ocupado.'};
+  let added=0;
   await task(async()=>{if(p.pistas.length+stems.length>16||p.clips.length+stems.length>48)throw Error('Limite de pistas/clips atingido.');
     const infos=[];for(const f of stems)infos.push(await API().post('/api/arranjo/fonte',{url:f.url}));
-    const old=clone(p);for(let i=0;i<infos.length;i++){const f=stems[i],t=track(f.nome||infos[i].nome);t.ganho_db=f.db||0;t.balanco=f.pan||0;t.mudo=!!f.mudo;t.solo=!!f.solo;p.pistas.push(t);p.clips.push(makeClip(infos[i],t.id));}
-    undo.push(old);if(undo.length>50)undo.shift();redo=[];invalidate();msg('Pistas separadas importadas desde zero.');root.scrollIntoView({block:'start'});});
+    const newTracks=[],newClips=[];for(let i=0;i<infos.length;i++){const f=stems[i],t=track(f.nome||infos[i].nome);t.ganho_db=f.db||0;t.balanco=f.pan||0;t.mudo=!!f.mudo;t.solo=!!f.solo;newTracks.push(t);newClips.push(makeClip(infos[i],t.id));}
+    const old=clone(p);p.pistas.push(...newTracks);p.clips.push(...newClips);undo.push(old);if(undo.length>50)undo.shift();redo=[];invalidate();added=newClips.length;msg(message);root.scrollIntoView({block:'start'});});
+  return {ok:added===stems.length,count:added,reason:added===stems.length?null:'Fontes não adicionadas; veja o estado real no arranjador.'};
 }
 function automationTrack(){return p.pistas.find(t=>t.id===autoTrack)||p.pistas[0]}
 function points(t=automationTrack()){return t.automacao?.[autoParam]||[]}
@@ -225,5 +227,5 @@ function mount(target){
   window.addEventListener('beforeunload',e=>{if(dirty()){e.preventDefault();e.returnValue='';}});
   revisions();draw();task(async()=>{await listProjects();await listSources();});
 }
-return {mount,importStems,stop};
+return {mount,importStems,stop,readyForImport:()=>!!root&&!busy};
 })();
