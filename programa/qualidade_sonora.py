@@ -1,5 +1,6 @@
 """Masterizacao mensuravel: normalizacao entre faixas e nivelamento interno."""
 import json
+import hashlib
 import math
 import re
 import subprocess
@@ -13,6 +14,42 @@ PERFIS = {"original": "anull", "hifi": VINIL_HIFI, "vintage": VINIL_VINTAGE}
 MODOS = ("nenhum", "uniformizar", "nivelar", "nivelar_forte")
 FORMATOS = ("wav", "flac", "mp3")
 EXTENSOES = {".wav", ".flac", ".mp3", ".m4a", ".aac", ".ogg", ".opus", ".aiff", ".aif", ".wma"}
+# Restrict accepted video containers to their actual demuxers.
+VIDEO_DEMUXERS = {
+    ".mp4":"mov", ".m4v":"mov", ".mov":"mov", ".webm":"matroska",
+    ".mkv":"matroska", ".avi":"avi", ".mpeg":"mpeg", ".mpg":"mpeg",
+}
+EXTENSOES |= set(VIDEO_DEMUXERS)
+
+class VideoImportError(ValueError):
+    def __init__(self, code, message):
+        super().__init__(message)
+        self.code = code
+
+def video_input_options(path):
+    demuxer = VIDEO_DEMUXERS.get(Path(path).suffix.lower())
+    if not demuxer:
+        return []
+    return ["-protocol_whitelist", "file,pipe", "-f", demuxer]
+
+def conferir_audio_video(ff, path):
+    """Check first audio stream is decodable, not a full measurement receipt."""
+    result = subprocess.run(
+        [ff, "-nostdin", "-hide_banner", "-loglevel", "error", "-xerror",
+         "-threads", "1", *video_input_options(path), "-i", str(path),
+         "-map", "0:a:0", "-vn", "-sn", "-dn", "-frames:a", "1",
+         "-c:a", "pcm_s16le", "-f", "s16le", "pipe:1"],
+        capture_output=True, timeout=45,
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    err = result.stderr.decode("utf-8", "replace")
+    if result.returncode:
+        if re.search(r"matches no streams|does not contain any stream", err, re.I):
+            raise VideoImportError("video_sem_audio", "O video nao possui uma faixa de audio.")
+        raise VideoImportError("video_audio_invalido", "Video corrompido ou faixa de audio nao decodificavel.")
+    if not result.stdout:
+        raise VideoImportError("video_audio_vazio", "A faixa de audio do video nao possui amostras.")
+    return {"audio_stream_index": 0, "audio_probe": "first_frame_decoded", "source_kind": "video"}
+
 
 
 def numero(v, minimo, maximo):
@@ -26,7 +63,7 @@ def numero(v, minimo, maximo):
 
 
 def medir(ff, path):
-    r = subprocess.run([ff, "-nostdin", "-hide_banner", "-threads", "1", "-filter_threads", "1", "-i", str(path), "-map", "0:a:0", "-vn",
+    r = subprocess.run([ff, "-nostdin", "-hide_banner", "-threads", "1", "-filter_threads", "1", *video_input_options(path), "-i", str(path), "-map", "0:a:0", "-vn",
                         "-af", "loudnorm=I=-16:TP=-1.5:LRA=11:print_format=json", "-f", "null", "-"],
                        capture_output=True, text=True, errors="replace", timeout=900, creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0))
     if r.returncode:
@@ -153,32 +190,58 @@ def registrar(app, resolver, out_dir, ffmpeg, cadastrar):
     def qualidade_importar():
         f = request.files.get("arquivo")
         ext = Path(f.filename or "").suffix.lower() if f else ""
+        grupo = request.form.get("grupo_usuario", "").strip()
+        if len(grupo) > 80 or any(ord(c) < 32 or ord(c) == 127 for c in grupo):
+            return jsonify(erro="Rotulo de grupo invalido (maximo 80 caracteres)."), 400
         if ext not in EXTENSOES:
-            return jsonify(erro="Formato de audio nao aceito."), 400
+            return jsonify(erro="Formato de audio/video nao aceito.", code="formato_nao_aceito"), 400
         nome = "fonte_" + uuid.uuid4().hex + ext
         dst = out / nome
         try:
             with tempfile.TemporaryDirectory(dir=out) as tmp:
                 p = Path(tmp) / nome
                 total = 0
+                source_hash = hashlib.sha256()
                 with p.open("wb") as w:
                     while chunk := f.stream.read(1024 * 1024):
                         total += len(chunk)
                         if total > 500 * 1024 * 1024:
                             raise ValueError("Arquivo excede 500 MiB.")
                         w.write(chunk)
+                        source_hash.update(chunk)
+                source_sha = source_hash.hexdigest()
+                if not total:
+                    raise ValueError("Arquivo vazio.")
+                video_meta = conferir_audio_video(ffmpeg(), p) if ext in VIDEO_DEMUXERS else {}
                 queue = app.extensions.get("rms_incremental")
                 med = {} if queue is not None else medir(ffmpeg(), p)
+                duplicate = bool(queue is not None and any(row.get("sha") == source_sha for row in queue.status()["items"]))
                 p.replace(dst)
             rel = "/gerados/" + nome
             rotulo = re.sub(r"[<>&\"']", "", Path(f.filename).stem)[:120] or "Audio original"
-            cadastrar(rotulo, rel, tags=["importado", "fonte_original"], tipo="musica")
+            tags = ["importado", "fonte_original"]
+            if video_meta:
+                tags.append("video_original")
+            if grupo:
+                tags.append("grupo_usuario:" + grupo)
+            provenance = {"group_label": grupo or None, "group_origin": "user" if grupo else None,
+                          "source_sha256": source_sha, "bytes": total,
+                          "original_filename": Path(f.filename).name[:240],
+                          "source_kind": video_meta.get("source_kind", "audio"),
+                          "duplicate_source_sha": duplicate,
+                          "identity_confirmed": False, **video_meta}
+            cadastrar(rotulo, rel, tags=tags, tipo="musica", source_metadata=provenance)
             if queue is not None:
                 try:
-                    queue.add(rel,rotulo)
+                    queue.add(rel,rotulo,source_sha)
                     state=queue.status()['mode']
                     if state in ('complete','running'):queue.start()
                 except (ValueError,OSError) as e:med['queue_error']=str(e)
-            return jsonify(url=rel, nome=rotulo, **med)
+            return jsonify(url=rel, nome=rotulo, status="imported", source_sha256=source_sha,
+                           source_kind=provenance["source_kind"], group_label=grupo or None,
+                           duplicate_source_sha=duplicate,
+                           duplicate_audio_source=duplicate, **{k:v for k,v in video_meta.items() if k!="source_kind"}, **med)
+        except VideoImportError as e:
+            return jsonify(erro=str(e), code=e.code), 422
         except (ValueError, RuntimeError, OSError, subprocess.TimeoutExpired) as e:
             return jsonify(erro=str(e)), 422

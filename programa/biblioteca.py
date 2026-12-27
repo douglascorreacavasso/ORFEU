@@ -54,7 +54,7 @@ def _save(d):
 
 
 @_locked
-def add_som(nome, url, tags=None, tipo="som"):
+def add_som(nome, url, tags=None, tipo="som", source_metadata=None):
     d = _load()
     # evita duplicar mesma url
     for s in d["sons"]:
@@ -64,6 +64,8 @@ def add_som(nome, url, tags=None, tipo="som"):
             return s
     som = {"id": int(time.time() * 1000) % 10_000_000, "nome": nome, "url": url,
            "tipo": tipo, "tags": sorted(set(tags or [])), "quando": time.time()}
+    if source_metadata is not None:
+        som["source_metadata"] = dict(source_metadata)
     d["sons"].insert(0, som)
     d["lixeira"]=[s for s in d.get("lixeira",[]) if s["url"]!=url]
     _save(d)

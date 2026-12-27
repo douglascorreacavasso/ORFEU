@@ -239,3 +239,69 @@ body.r5-performance-active #player> :not(#audio):not(.r5-libplayer){display:none
 .r5-flow-stage{display:flex;flex-wrap:wrap;gap:6px 14px;border:1px solid #4c7b85;padding:8px 12px;border-radius:10px;color:#bde7e3;font-size:13px;margin:5px 0}.r5-flow-stage strong,.r5-flow-stage small{flex-basis:100%}.r5-validation-row{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%}.r5-mining-head .r5-mining-progress{white-space:normal;flex-wrap:wrap}.r5-flow-stage small{color:#d6e8c0}
 
 .r15-stage{display:flex;flex-direction:column;gap:9px;padding:12px;border:1px solid #72c8c1;border-radius:12px;background:#0e2933}.r15-output{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:5px;border-bottom:1px solid #284e58}.r15-output span{min-width:0;overflow-wrap:anywhere}.r15-archive{max-height:190px;overflow:auto;font-size:13px}.r15-stage progress{width:100%}.r15-stage small{color:#b1ced1}
+
+/* R26: mining batch is a real workflow, independent of prior technical RMS. */
+.r26-mine{display:flex;flex-direction:column;gap:8px;padding:14px 20px 95px;box-sizing:border-box;min-height:100%}
+.r26-mine .r5-mining-sticky{position:relative;top:auto;box-shadow:none;padding:0;z-index:auto}
+.r26-mine .r5-mining-head{margin:4px 0 7px;gap:15px;flex-wrap:wrap}
+.r26-mine .r5-mining-head h1{flex:1 1 240px;white-space:normal;font-size:clamp(23px,2.2vw,34px)}
+.r26-mine .r5-mining-progress{flex:1.1 1 290px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center}
+.r26-mine .r5-mining-progress progress{grid-column:1 / -1;max-width:none;min-width:0;height:10px}
+.r26-mine .r5-mining-head>button{flex:0 0 auto;font-size:14px;min-width:0;max-width:200px}
+.r26-batch-summary{padding:9px 12px;margin:3px 0;display:grid;gap:7px;background:#0c2530}
+.r26-batch-counts{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.r26-count{display:flex;align-items:center;gap:6px;min-width:0;border-right:1px solid #34505e;color:#bde7e3}
+.r26-count:last-child{border-right:0}.r26-count strong{font-size:18px;flex-basis:auto}.r26-count small{flex-basis:auto;overflow-wrap:anywhere;color:#c1d4d9}
+.r26-batch-summary>small{color:#b8cbd0}
+.r26-collapsible{background:#0e2933;border:1px solid #426674;border-radius:9px;padding:5px 10px;color:#c2d9df;font-size:13px;flex:none}
+.r26-collapsible summary{cursor:pointer;padding:5px 0;color:#bde7e3;font-weight:600}
+.r26-panel-body{padding:5px 0 7px;display:flex;flex-direction:column;gap:7px}
+.r26-panel-body .r5-rms-checkpoint{margin:0}
+.r26-technical .r26-panel-body button{align-self:flex-start}
+.r26-mine .r5-mining-grid{min-height:0;grid-template-columns:minmax(250px,29%) minmax(0,1fr);align-items:stretch;gap:12px}
+.r26-mine .r5-mining-side,.r26-mine .r5-mining-detail{min-height:0;max-height:min(60vh,660px);overflow:auto;padding:12px;gap:9px}
+.r26-mine .r5-mining-side>h2{font-size:22px;order:-4;flex:none;margin:0}
+.r26-mine .r5-mining-side #r5-add-jobs{order:-3;flex:none;position:static;font-size:15px}
+.r26-mine .r26-failures{order:-2;flex:none;max-width:100%;overflow:hidden}
+.r26-failure-lines{max-height:112px;overflow:auto;overflow-wrap:anywhere;display:grid;gap:4px}
+.r26-failure-lines p{margin:0;color:#ffcab0;font-size:12px;line-height:1.35}
+.r26-mine .r5-mining-side #r5-jobs{order:0;flex:1 1 auto;min-height:100px;max-height:none;overflow:auto}
+.r26-mine .r5-mining-side>#r5-refresh-jobs,.r26-mine .r5-mining-side>p{flex:none;font-size:13px}
+.r26-mine .r5-job-card{min-height:79px;padding:7px!important;gap:10px}
+.r26-mine .r5-job-card .r5-job-cover{width:62px;height:55px}
+.r26-mine .r5-job-card span,.r26-mine .r5-job-card small {white-space:normal;line-height:1.25;overflow-wrap:anywhere}
+.r26-mine .r5-mining-detail .r5-job-head{flex:none;gap:12px}
+.r26-mine .r5-job-head .r5-job-cover{width:80px;height:67px}
+.r26-mine .r5-job-head h2{font-size:clamp(19px,1.8vw,29px)}
+.r26-mine .r5-mining-detail>*{flex-shrink:0}
+.r26-mine .r5-job-track{flex-wrap:wrap}
+.r26-mine .r5-job-track strong{min-width:0;overflow-wrap:anywhere}
+.r26-mine .r5-job-review{margin-top:0}
+.r26-mine .r15-stage{min-width:0;overflow-wrap:anywhere}
+@media(max-height:720px){.r26-mine .r5-mining-side,.r26-mine .r5-mining-detail{max-height:none;overflow:visible}.r26-mine .r5-mining-side #r5-jobs{max-height:280px;min-height:90px}}
+@media(max-width:1050px){.r26-mine{padding:10px 12px 95px}.r26-mine .r5-mining-grid{grid-template-columns:minmax(210px,31%) minmax(0,1fr)}.r26-count{gap:4px}.r26-count small{font-size:10px}.r26-mine .r5-mining-head>button{font-size:12px}.r26-mine .r5-mining-head h1{flex-basis:190px;font-size:23px}.r26-mine .r5-mining-progress{flex-basis:220px}}
+@media(max-width:720px){.r26-mine .r5-mining-grid{grid-template-columns:1fr}.r26-batch-counts{grid-template-columns:repeat(3,minmax(0,1fr))}.r26-mine .r5-mining-side,.r26-mine .r5-mining-detail{max-height:none;overflow:visible}.r26-mine .r5-mining-side #r5-jobs{max-height:230px}}
+
+.r26-batch-actions{display:flex;gap:6px;align-items:center;flex:0 0 auto;flex-wrap:wrap}
+.r26-batch-actions button{font-size:13px;padding:8px 11px}
+@media(max-width:1200px){.r26-batch-actions{flex:1 1 auto;justify-content:flex-end}}
+
+.r5-import #r26-manual-group{width:100%;background:#102631;border:1px solid #527784;color:#f3faff;border-radius:7px;padding:8px;box-sizing:border-box;font:inherit}
+.r5-import label[for="r26-manual-group"]{color:#c2d8df;font-weight:600}
+.r26-group{border:1px solid #536f85;padding:5px 9px;border-radius:7px;align-self:flex-start;color:#bfdfdb;font-size:13px}
+
+/* R26 native shell: reserve player as a flex sibling, not a painted overlay.
+   Only mining; other approved routes unchanged. */
+body.r5-library-active #stage:has(#scr-mineracaoR5.active){min-height:0;overflow:hidden!important;display:flex;flex-direction:column}
+body.r5-library-active #scr-mineracaoR5.active{flex:1;min-height:0;height:100%;overflow:hidden}
+body.r5-library-active #scr-mineracaoR5.active .r26-mine{height:100%;min-height:0;overflow:auto;padding:12px 20px 8px;gap:7px}
+body.r5-library-active #scr-mineracaoR5.active .r26-mine .r5-mining-sticky{flex:none}
+body.r5-library-active #scr-mineracaoR5.active .r26-mine .r5-mining-grid{flex:1 1 0;min-height:190px;grid-template-rows:minmax(0,1fr)}
+body.r5-library-active #scr-mineracaoR5.active .r26-mine .r5-mining-side,
+body.r5-library-active #scr-mineracaoR5.active .r26-mine .r5-mining-detail{height:100%;max-height:none;min-height:0;overflow:auto;box-sizing:border-box;scroll-padding:10px;scrollbar-gutter:stable}
+body.r5-library-active #scr-mineracaoR5.active .r26-mine .r5-mining-side #r5-jobs{flex:1 1 0;min-height:90px;max-height:none;overflow:auto;scroll-padding:8px}
+body.r5-library-active #scr-mineracaoR5.active .r26-mine .r26-panel-body{max-height:110px;overflow:auto}
+body.r5-library-active #scr-mineracaoR5.active .r26-mine #r5-mining-note{flex:none;margin:0;min-height:0}
+@media(max-width:1050px){body.r5-library-active #scr-mineracaoR5.active .r26-mine{padding:8px 12px 6px;gap:5px}body.r5-library-active #scr-mineracaoR5.active .r26-mine .r5-mining-side,body.r5-library-active #scr-mineracaoR5.active .r26-mine .r5-mining-detail{padding:9px;gap:7px}}
+@media(max-width:720px){body.r5-library-active #scr-mineracaoR5.active .r26-mine .r5-mining-grid{flex:0 0 auto;grid-template-rows:auto;min-height:auto}body.r5-library-active #scr-mineracaoR5.active .r26-mine .r5-mining-side,body.r5-library-active #scr-mineracaoR5.active .r26-mine .r5-mining-detail{height:auto;overflow:visible}body.r5-library-active #scr-mineracaoR5.active .r26-mine .r5-mining-side #r5-jobs{max-height:230px;flex:0 0 auto}}
+

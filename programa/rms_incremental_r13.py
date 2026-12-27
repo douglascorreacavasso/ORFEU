@@ -6,7 +6,7 @@ import psutil
 import numpy as np
 
 HEX=re.compile(r"^[0-9a-f]{64}$")
-URL=re.compile(r"^/gerados/[^/\\?#]+\.(wav|flac|mp3|m4a|aac|ogg|opus|aiff?|wma)$",re.I)
+URL=re.compile(r"^/gerados/[^/\\?#]+\.(wav|flac|mp3|m4a|aac|ogg|opus|aiff?|wma|mp4|m4v|mov|webm|mkv|avi|mpeg|mpg)$",re.I)
 def sha(path):
     h=hashlib.sha256()
     with path.open('rb') as f:
@@ -14,8 +14,9 @@ def sha(path):
     return h.hexdigest()
 def jread(p):return json.loads(p.read_text(encoding='utf-8-sig'))
 def technical(ff,path):
+    from qualidade_sonora import video_input_options
     # Decode one selected stream, count power in bounded memory; PCM never stored.
-    cmd=[ff,'-nostdin','-hide_banner','-threads','1','-filter_threads','1','-i',str(path),'-map','0:a:0','-vn','-sn','-dn','-acodec','pcm_s16le','-f','s16le','-progress','pipe:2','pipe:1']
+    cmd=[ff,'-nostdin','-hide_banner','-threads','1','-filter_threads','1',*video_input_options(path),'-i',str(path),'-map','0:a:0','-vn','-sn','-dn','-acodec','pcm_s16le','-f','s16le','-progress','pipe:2','pipe:1']
     proc=subprocess.Popen(cmd,stdout=subprocess.PIPE,stderr=subprocess.PIPE,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
     try:
         pp=psutil.Process(proc.pid);pp.cpu_affinity(pp.cpu_affinity()[:1])

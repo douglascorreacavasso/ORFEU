@@ -10,6 +10,7 @@ from flask import request,jsonify
 from hybrid_desktop_r5 import guard
 from separation_external_adapter import sha,canon
 from biblioteca import add_som,listar
+from qualidade_sonora import video_input_options
 
 LABELS={'vocals':'Estimativa vocal','drums':'Estimativa de percussão','bass':'Estimativa de baixo','guitar':'Estimativa de guitarra','piano':'Estimativa de teclas','other':'Estimativa de outros sons'}
 def digest(x):return hashlib.sha256(canon(x)).hexdigest()
@@ -64,7 +65,7 @@ class Pipeline:
             # Owned work directory inside the registry root; never overwrite nor expose its files as library entries.
             work=self.root/'gerados'/('.r15-'+key);work.mkdir(exist_ok=False)
             decoded=work/'decoded.wav'
-            cmd=[self.ff(),'-nostdin','-hide_banner','-loglevel','error','-threads','1','-i',str(path),'-map','0:a:0','-vn','-sn','-dn','-t','181','-ac','2','-ar','44100','-c:a','pcm_f32le','-n',str(decoded)]
+            cmd=[self.ff(),'-nostdin','-hide_banner','-loglevel','error','-threads','1',*video_input_options(path),'-i',str(path),'-map','0:a:0','-vn','-sn','-dn','-t','181','-ac','2','-ar','44100','-c:a','pcm_f32le','-n',str(decoded)]
             cp=subprocess.run(cmd,capture_output=True,timeout=300,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
             if cp.returncode or not decoded.is_file():raise ValueError('Conversão local não concluída.')
             info=sf.info(decoded)

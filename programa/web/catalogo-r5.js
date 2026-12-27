@@ -3,7 +3,7 @@ const $=(s,e=document)=>e.querySelector(s),$$=(s,e=document)=>Array.from(e.query
 const node=(t,v,c)=>{const e=document.createElement(t);if(v!==undefined)e.textContent=v;if(c)e.className=c;return e};
 const btn=(t,c,fn)=>{const e=node('button',t,c);e.type='button';e.onclick=fn;return e};
 const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
-const safeAudio=u=>typeof u==='string'&&(/^\/gerados\/[^/?#]+\.(wav|mp3|flac|ogg|opus|m4a|aac|aiff?)$/i.test(u)||/^\/api\/treino\/vozes\/audio\/[a-f0-9]{64}\.wav$/.test(u));
+const safeAudio=u=>typeof u==='string'&&(/^\/gerados\/[^/?#]+\.(wav|mp3|flac|ogg|opus|m4a|aac|aiff?|wma|mp4|m4v|mov|webm|mkv|avi|mpeg|mpg)$/i.test(u)||/^\/api\/treino\/vozes\/audio\/[a-f0-9]{64}\.wav$/.test(u));
 async function api(path,data){const r=await fetch(path,data===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});const j=await r.json();if(!r.ok)throw Error(j.error||'HTTP '+r.status);return j}
 function area(){return $('#r5-lib-special',ctx.root)}
 function note(t){ctx.status(t)}
