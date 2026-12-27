@@ -103,6 +103,40 @@ def espera_online(url, tentativas=60):
     return False
 
 
+
+def _topo_orfeu(win):
+    # A interface já fornece os controles. Alterar apenas a região externa.
+    if sys.platform != 'win32' or not hasattr(win.events, 'before_show'):
+        return
+    def attach():
+        from System.Drawing import Region
+        from System.Drawing.Drawing2D import GraphicsPath
+        from System.Windows.Forms import FormWindowState
+        form = win.native
+        def resize(*args):
+            if form.IsDisposed or form.WindowState == FormWindowState.Minimized:
+                return
+            w, h = int(form.Width), int(form.Height)
+            if w < 64 or h < 64:
+                return
+            if form.WindowState == FormWindowState.Maximized:
+                form.Region = None
+                return
+            r = min(30, round(14 * int(getattr(form, 'DeviceDpi', 96)) / 96))
+            shape = GraphicsPath()
+            try:
+                shape.AddArc(0, 0, 2*r, 2*r, 180, 90)
+                shape.AddArc(w-2*r, 0, 2*r, 2*r, 270, 90)
+                shape.AddLine(w, r, w, h)
+                shape.AddLine(w, h, 0, h)
+                shape.CloseFigure()
+                form.Region = Region(shape)
+            finally:
+                shape.Dispose()
+        form.Resize += resize
+        resize()
+    win.events.before_show += attach
+
 def abre_janela_nativa(url):
     import webview
     from native_window_r5 import NativeOrfeuApi
@@ -111,6 +145,7 @@ def abre_janela_nativa(url):
                           width=1320, height=860, min_size=(940, 640),
                           frameless=True, easy_drag=False, resizable=True,
                           background_color="#0E0B14")
+    _topo_orfeu(win)
     api._bind(win)
     webview.start()  # bloqueia ate fechar a janela
 
