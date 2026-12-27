@@ -67,3 +67,9 @@ programa/motriz_quality_assets/** -text -eol
 
 # Exact synthetic MOTRIZ micro-engine fixtures and source pins.
 programa/motriz_micro_assets/** -text -eol
+
+# Exact R45 native chrome source bytes
+programa/native_window_r5.py -text -eol
+programa/desktop.py -text -eol
+programa/web/native-chrome-r5.js -text -eol
+programa/web/ux-hub.css -text -eol

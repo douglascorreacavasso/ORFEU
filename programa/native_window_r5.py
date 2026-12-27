@@ -14,52 +14,64 @@ class NativeOrfeuApi(NativeDSPApi):
         if __import__('sys').platform == 'win32':
             window.events.before_show += self._install_native_shape
     def _install_native_shape(self,*_):
-        from System.Drawing import Region
-        from System.Drawing.Drawing2D import GraphicsPath
+        # Integer symmetric Win32 region: only top corners are rounded.
+        from System.Drawing import Region,Color,Icon
         from System.Windows.Forms import FormWindowState
-        import ctypes
-        n=self._window.native
-        # The exact approved icon, not the old generic webview/application icon.
         from pathlib import Path
-        from System.Drawing import Icon
+        import ctypes, math
+        from ctypes import wintypes
+        n=self._window.native
+        n.BackColor=Color.FromArgb(9,20,33)
         icon_path=Path(__file__).resolve().parent/"web"/"orfeu-lira-aprovada.ico"
         if icon_path.is_file():
-            self._native_icon=Icon(str(icon_path))
-            n.Icon=self._native_icon
+            self._native_icon=Icon(str(icon_path));n.Icon=self._native_icon
+        u=ctypes.windll.user32;g=ctypes.windll.gdi32
+        g.CreateRectRgn.argtypes=(ctypes.c_int,ctypes.c_int,ctypes.c_int,ctypes.c_int)
+        g.CreateRectRgn.restype=wintypes.HRGN
+        g.CombineRgn.argtypes=(wintypes.HRGN,wintypes.HRGN,wintypes.HRGN,ctypes.c_int)
+        g.CombineRgn.restype=ctypes.c_int
+        g.DeleteObject.argtypes=(wintypes.HGDIOBJ,);g.DeleteObject.restype=wintypes.BOOL
+        u.GetDpiForWindow.argtypes=(wintypes.HWND,);u.GetDpiForWindow.restype=wintypes.UINT
+        self._native_region_key=None
         def apply_shape(*_):
-            if n.IsDisposed or n.WindowState==FormWindowState.Minimized:
-                return
+            if n.IsDisposed or n.WindowState==FormWindowState.Minimized:return
+            handle=int(n.Handle.ToInt64());maximized=n.WindowState==FormWindowState.Maximized
+            w,h=int(n.Width),int(n.Height)
+            try:dpi=int(u.GetDpiForWindow(handle)) or 96
+            except Exception:dpi=96
+            r=max(9,round(14*dpi/96));key=(w,h,r,maximized)
+            if key==self._native_region_key or min(w,h)<=2*r:return
+            # Prevent DWM from independently rounding the lower corners on supported Windows.
+            try:
+                pref=ctypes.c_int(1)
+                ctypes.windll.dwmapi.DwmSetWindowAttribute(ctypes.c_void_p(handle),33,ctypes.byref(pref),ctypes.sizeof(pref))
+            except (AttributeError,OSError):pass
             old=n.Region
-            if n.WindowState==FormWindowState.Maximized:
-                n.Region=None
+            if maximized:n.Region=None
             else:
-                w,h=int(n.Width),int(n.Height)
+                # Pixel-centre circular arc with identical insets at both top edges.
+                # Bottom rectangle covers both lower corners completely.
+                hrgn=g.CreateRectRgn(0,r,w,h)
+                if not hrgn:return
+                ok=True
                 try:
-                    dpi=int(ctypes.windll.user32.GetDpiForWindow(ctypes.c_void_p(int(n.Handle.ToInt64())))) or 96
-                except Exception:
-                    dpi=96
-                r=max(9,round(14*dpi/96))
-                if min(w,h)<=2*r:
-                    return
-                g=GraphicsPath()
-                try:
-                    g.AddArc(0,0,2*r,2*r,180,90)
-                    g.AddLine(r,0,w-r,0)
-                    g.AddArc(w-2*r,0,2*r,2*r,270,90)
-                    g.AddLine(w,r,w,h)
-                    g.AddLine(w,h,0,h)
-                    g.AddLine(0,h,0,r)
-                    g.CloseFigure()
-                    n.Region=Region(g)
-                finally:
-                    g.Dispose()
-            if old is not None and old!=n.Region:
-                old.Dispose()
-        n.Resize += apply_shape
-        n.Shown += apply_shape
-        # pywebview before_show is on GUI thread; initial region now, follow later resize.
-        apply_shape()
-        self._native_shape_callback=apply_shape
+                    for y in range(r):
+                        inset=math.ceil(r-math.sqrt(max(0,r*r-(r-y-.5)**2)))
+                        band=g.CreateRectRgn(inset,y,w-inset,y+1)
+                        if not band:ok=False;break
+                        try:
+                            if not g.CombineRgn(hrgn,hrgn,band,2):ok=False;break
+                        finally:g.DeleteObject(band)
+                    if not ok:return
+                    from System import IntPtr,Int64
+                    n.Region=Region.FromHrgn(IntPtr(Int64(ctypes.c_ssize_t(int(hrgn)).value)))
+                finally:g.DeleteObject(hrgn)
+            self._native_region_key=key
+            if old is not None and old!=n.Region:old.Dispose()
+        n.Resize+=apply_shape;n.Shown+=apply_shape
+        try:n.DpiChanged+=apply_shape
+        except Exception:pass
+        apply_shape();self._native_shape_callback=apply_shape
     def _on_maximized(self,*_):
         self._maximized=True
     def _on_restored(self,*_):
@@ -68,7 +80,7 @@ class NativeOrfeuApi(NativeDSPApi):
         from lazy_import_r44 import pick
         return pick(group)
     def chrome_capabilities(self):
-        return {"native":self._window is not None,"frameless":True,"min_width":940,"min_height":640}
+        return {"native":self._window is not None,"frameless":True,"min_width":940,"min_height":640,"native_corner_policy":"top_rounded_bottom_square","native_background":"#091421"}
     def chrome_action(self,action):
         w=self._window
         if w is None or action not in ("min","max","close"):return {"ok":False}

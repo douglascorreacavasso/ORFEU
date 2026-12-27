@@ -119,3 +119,7 @@ body{font-family:"Segoe UI",system-ui,sans-serif}
 @media(max-height:760px){.hub-music{max-height:231px;grid-auto-rows:minmax(49px,1fr)}.hub-music .hub-card.measured-card{min-height:51px;grid-template-columns:26px minmax(95px,1fr) minmax(100px,165px) 32px}}
 
 .hub-analysis-summary:not([hidden]){display:block;padding:7px 12px;color:#a4d8e5;background:#17334b;border-bottom:1px solid #37546b;font-size:10px;line-height:1.4}
+
+/* R45 native host fallback, not a CSS corner mask. */
+html.orfeu-native-chrome{background:#091421}
+html.orfeu-native-chrome .window-controls{flex-shrink:0;position:relative;z-index:20}

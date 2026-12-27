@@ -115,7 +115,7 @@ def abre_janela_nativa(url):
     win=webview.create_window("ORFEU - estudio", url, js_api=api,
                           width=1320, height=860, min_size=(940, 640),
                           frameless=True, easy_drag=False, resizable=True,
-                          background_color="#0E0B14")
+                          background_color="#091421")
     api._bind(win)
     icon=os.path.join(APP_DIR,"web","orfeu-lira-aprovada.ico")
     webview.start(icon=icon if os.path.isfile(icon) else None)  # bloqueia ate fechar a janela
