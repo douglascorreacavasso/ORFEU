@@ -15,6 +15,7 @@ CREATE TABLE IF NOT EXISTS control(k TEXT PRIMARY KEY,v TEXT NOT NULL);
 """
 FINAL=('complete','duplicate','missing','changed','blocked','cancelled')
 PENDING=('pending','interrupted')
+class MiningCheckpointHold(RuntimeError):pass
 def now():return time.time()
 def path_sig(p):
     s=p.stat();return (s.st_size,s.st_mtime_ns,str(s.st_dev),str(s.st_ino))
@@ -129,7 +130,7 @@ class Queue:
         self.guard()
         p=self.app.extensions.get('r15_pipeline')
         if self.analysis_mode=='mining' and (p is None or not p.status()['adapter_available']):raise RuntimeError('Separador local indisponível.')
-        if p and p.status()['running']:raise RuntimeError('Outra mineração em curso.')
+        if p and (p.status()['running'] or p.status().get('worker_live')):raise RuntimeError('Outra mineração em curso.')
         tech=self.app.extensions.get('rms_incremental')
         if tech is None or tech.status().get('foreign_owner'):raise RuntimeError('Fila técnica indisponível.')
         if tech.status().get('mode') in ('running','pausing'):raise RuntimeError('Outra medição técnica em curso.')
@@ -159,7 +160,8 @@ class Queue:
             jobs=pipe.status()['jobs'];j=jobs.get(digest)
             if j and j['state'] in ('awaiting_validation','archived'):
                 self.update(i,state='duplicate' if reused else 'complete',stage='receipt_verified',receipt=j['receipt_sha256']);return
-            if j and j['state']=='blocked':raise RuntimeError('Separação anterior bloqueada; revisão necessária.')
+            if j and (j['state'] in ('waiting_resources','paused') or (j['state']=='blocked' and j.get('resume_available'))):raise MiningCheckpointHold('Retome a fonte pela tela de mineração.')
+            if j and j['state']=='blocked':raise RuntimeError('Mineração bloqueada, revisão técnica necessária.')
             label=(entry.get('source_metadata') or {}).get('group_label') or ''
             self.update(i,stage='mining')
             pipe.start(url,True,digest,'group:'+label if label else 'ungrouped')
@@ -172,7 +174,8 @@ class Queue:
                         if not (pipe.worker and pipe.worker.is_alive()):break
                         time.sleep(.25)
                     return
-                if j and j['state']=='blocked':raise RuntimeError('Separação bloqueada; original preservado.')
+                if j and ((j['state'] in ('waiting_resources','paused') and not pipe.status().get('worker_live')) or (j['state']=='blocked' and j.get('resume_available'))):raise MiningCheckpointHold('Retome a fonte pela tela de mineração.')
+                if j and j['state']=='blocked':raise RuntimeError('Mineração bloqueada, revisão técnica necessária.')
                 time.sleep(.75)
             raise RuntimeError('Tempo de monitoramento excedido.')
         # Native technical API test / explicitly technical-only workflow.
@@ -202,6 +205,9 @@ class Queue:
                         claimed=c.execute("UPDATE entries SET state='processing',stage='claimed',updated=? WHERE id=? AND state IN ('pending','interrupted')",(now(),x['id'])).rowcount
                     if not claimed:continue
                 try:self._process(dict(x))
+                except MiningCheckpointHold:
+                    self.update(x['id'],state='interrupted',stage='mining_checkpoint',error='Checkpoint preservado; retome a fonte na mineração antes de continuar a fila.')
+                    self.mode_set('resource_wait');return
                 except FileNotFoundError:self.update(x['id'],state='missing',stage='source_missing',error='Origem ausente.')
                 except Exception as e:self.update(x['id'],state='blocked',stage='processing_blocked',error=type(e).__name__+' — original preservado.')
             self.mode_set('paused')
@@ -229,7 +235,7 @@ class Queue:
         a=dict(active) if active else None
         if a:
             p=self.app.extensions.get('r15_pipeline');j=p.status()['jobs'].get(a['sha']) if p and a['sha'] else None
-            if j and j['state']=='running':a.update(native_stage=j.get('stage_label'),units_done=j.get('completed_segments'),units_total=j.get('total_segments'))
+            if j and j['state'] in ('running','waiting_resources','paused'):a.update(native_stage=j.get('stage_label'),units_done=j.get('completed_segments'),units_total=j.get('total_segments'))
             a.pop('sha',None)
         live=bool(self.worker and self.worker.is_alive())
         return {'schema':'orfeu-lazy-import/1','mode':mode,'worker_live':live,'foreign_owner':self.foreign_owner,'counts':counts,'total':total,'page':page,'limit':limit,'rows':rows,'active':a,'csrf':self.token,'scope':'paths only until processing; one authorized source at a time; no generation/training','weights_trained':False}

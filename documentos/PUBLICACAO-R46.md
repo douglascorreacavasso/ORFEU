@@ -1,0 +1,6 @@
+# ORFEU R46 / 1.0.37
+A retomada preserva o original e verifica fonte/PCM convertido/segmentos/recibos anteriores por SHA e cobertura integral. Falha transitória de recurso só permite nova tentativa se log/estado/ausência de recibo comprovarem a guarda. Tentativas permanecem em histórico com hashes. A fila mostra espera/pausa distinta de processamento, retoma explicitamente e não aprova resultados.
+
+QA local: quatro testes de contrato com ruído sintético, 12 verificações headless de estado e comandos, regressão de 22 verificações de importação. Teste do adaptador nativo real em ruído diagnóstico de nove segundos: três VAD, dois Demucs, pausa, retomada apenas de um Demucs faltante; hashes dos recibos prévios intactos, seis estimativas e seis registros do banco, cobertura total, 0 aprovados, sem geração ou treino. Preflight somente leitura da fila existente validou checkpoint e recibos anteriores, sem publicar mídia, nomes, caminhos, hashes de usuário ou grafo.
+
+CI de fonte: quatro testes launcher, smoke de 24 rotas limpo, Inno dummy compila, editor e arranjo completos headless. Teste projetos preparado, execução local pendente; workflows remotos só serão confirmados após nova execução.

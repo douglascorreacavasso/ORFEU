@@ -10,6 +10,7 @@ from flask import request,jsonify
 from hybrid_desktop_r5 import guard
 from separation_external_adapter import sha,canon
 from biblioteca import add_som,listar
+from mining_resume_r46 import (ResourceHold,UserPause,recover_chunks,checkpoint,cached,resource_failure,verified_segment)
 from mining_duration_r16 import (MAX_DURATION_S, JOB_TIMEOUT_S, expected_duration, reserve_space, check_disk, decode_full, write_segments, assemble_stream)
 
 LABELS={'vocals':'Estimativa vocal','drums':'Estimativa de percussão','bass':'Estimativa de baixo','guitar':'Estimativa de guitarra','piano':'Estimativa de teclas','other':'Estimativa de outros sons'}
@@ -23,7 +24,9 @@ class Pipeline:
         if self.db.is_file():
             self.jobs=json.loads(self.db.read_text(encoding='utf8'))
             for x in self.jobs.values():
-                if x['state']=='running':x.update(state='blocked',error='Interrompido ao fechar; nenhum replay automático.')
+                if x['state'] in ('running','waiting_resources'):
+                    safe=x.get('stage') in ('vad','separation') and x.get('decoded_sha256') and x.get('coverage')
+                    x.update(state='paused' if safe else 'blocked',error='Sessão encerrada; retomada explícita e revalidação exigidas.',stage_label='Pausa - verificar retomada' if safe else 'Bloqueada - original preservado',pause_requested=False)
             write(self.db,self.jobs)
     def state(self,key,**v):
         with self.lock:
@@ -31,11 +34,16 @@ class Pipeline:
     def status(self):
         with self.lock:
             jobs=json.loads(json.dumps(self.jobs))
-            return {'jobs':jobs,'csrf':self.csrf,'adapter_available':self.adapter is not None,'max_duration_s':MAX_DURATION_S,'archived':sum(x['state']=='archived' for x in jobs.values()),'running':sum(x['state']=='running' for x in jobs.values()),'awaiting_validation':sum(x['state']=='awaiting_validation' for x in jobs.values())}
+            for x in jobs.values():
+                x['resume_available']=bool(x.get('stage') in ('vad','separation') and x.get('decoded_sha256') and x.get('coverage') and (x['state'] in ('paused','waiting_resources') or (x['state']=='blocked' and x.get('error')=='worker blocked; see job status')))
+            live=bool(self.worker and self.worker.is_alive())
+            return {'worker_live':live,'waiting_resources':sum(x['state']=='waiting_resources' for x in jobs.values()),'paused':sum(x['state']=='paused' for x in jobs.values()),'jobs':jobs,'csrf':self.csrf,'adapter_available':self.adapter is not None,'max_duration_s':MAX_DURATION_S,'archived':sum(x['state']=='archived' for x in jobs.values()),'running':sum(x['state']=='running' for x in jobs.values()),'awaiting_validation':sum(x['state']=='awaiting_validation' for x in jobs.values())}
     def start(self,url,confirmed,expected_sha=None,group_scope=None):
         if confirmed is not True:raise ValueError('Confirme edição/separação do original selecionado.')
         entry=next((x for x in listar() if x.get('url')==url and 'fonte_original' in x.get('tags',[])),None)
         if entry is None:raise ValueError('Selecione um original importado local.')
+        lazy=self.app.extensions.get('lazy_import_r44')
+        if lazy and lazy.worker and lazy.worker.is_alive() and threading.current_thread() is not lazy.worker:raise ValueError('Importação local possui o worker; aguarde.')
         path=self.q.source(url);guard();source_sha=sha(path)
         if group_scope is not None:
             label=(entry.get('source_metadata') or {}).get('group_label') or next((t[14:] for t in entry.get('tags',[]) if isinstance(t,str) and t.startswith('grupo_usuario:')),'')
@@ -44,7 +52,7 @@ class Pipeline:
         with self.lock:
             if source_sha in self.jobs:
                 existing=self.jobs[source_sha]
-                if existing['state'] in ('running','awaiting_validation','archived'):return source_sha
+                if existing['state'] in ('running','waiting_resources','paused','awaiting_validation','archived'):return source_sha
                 raise ValueError('Tentativa bloqueada preservada; revisão técnica necessária.')
             if self.worker and self.worker.is_alive():raise ValueError('Há uma entrada em mineração; aguarde.')
             if self.adapter is None:raise ValueError('Separação local indisponível.')
@@ -53,11 +61,70 @@ class Pipeline:
             write(self.db,self.jobs)
             self.worker=threading.Thread(target=self.run,args=(source_sha,path),daemon=True);self.worker.start()
         return source_sha
-    def run(self,key,path):
+    def resume(self,key,confirmed,group_scope):
+        if confirmed is not True or not isinstance(key,str) or len(key)!=64:raise ValueError('Confirme retomada da fonte exata.')
+        with self.lock:
+            if self.worker and self.worker.is_alive():raise ValueError('Outra entrada possui o worker.')
+            lazy=self.app.extensions.get('lazy_import_r44')
+            if lazy and lazy.worker and lazy.worker.is_alive():raise ValueError('Importação local ativa; aguarde.')
+            j=self.jobs.get(key)
+            if not j or not self.status()['jobs'][key]['resume_available']:raise ValueError('Sem checkpoint retomável; falha preservada.')
+            if self.adapter is None:raise ValueError('Separador local indisponível.')
+            if j.get('batch_group_scope',group_scope)!=group_scope:raise ValueError('Grupo divergente.')
+            entry=next((x for x in listar() if x.get('url')==j['url'] and 'fonte_original' in x.get('tags',[])),None)
+            if entry is None:raise ValueError('Original não está mais no catálogo.')
+            label=(entry.get('source_metadata') or {}).get('group_label') or next((t[14:] for t in entry.get('tags',[]) if isinstance(t,str) and t.startswith('grupo_usuario:')),'')
+            if group_scope!=('group:'+label if label else 'ungrouped'):raise ValueError('Grupo divergente.')
+            path=self.q.source(j['url'])
+            if sha(path)!=key:raise ValueError('Original alterado.')
+            prior=json.loads(json.dumps(j))
+            history=list(j.get('resume_history',[]));history.append({k:prior.get(k) for k in ('state','stage','completed_segments','total_segments','error','updated')})
+            self.state(key,state='running',stage_label='Revalidando checkpoint e recibos anteriores',resume_history=history,pause_requested=False,resume_verified=False,error=None)
+            self.worker=threading.Thread(target=self.run,args=(key,path,prior),daemon=True);self.worker.start()
+        return key
+    def pause(self,key,confirmed):
+        if confirmed is not True:raise ValueError('Confirme pausa.')
+        with self.lock:
+            j=self.jobs.get(key)
+            if not j or not self.worker or not self.worker.is_alive() or j.get('stage') not in ('vad','separation') or j['state'] not in ('running','waiting_resources'):
+                raise ValueError('Pausa disponível após preparação integral da fonte.')
+            self.state(key,pause_requested=True)
+    def run(self,key,path,prior=None):
         linked=[]
         deadline_job=time.monotonic()+JOB_TIMEOUT_S
+        def stable_wait(force=False):
+            # At a segment boundary wait for three consecutive conservative samples;
+            # preserve progress, never fake processing while waiting for resources.
+            import psutil
+            count=0;end=time.monotonic()+120;waiting=False
+            while time.monotonic()<end:
+                j=self.jobs[key]
+                if j.get('pause_requested') and j.get('stage') in ('vad','separation'):raise UserPause('Pausa após segmento atual.')
+                if time.monotonic()>deadline_job:raise TimeoutError('Tempo maximo de tarefa integral excedido.')
+                ram_gib=round(psutil.virtual_memory().available/2**30,3);cpu=round(psutil.cpu_percent(.2),2)
+                good=ram_gib>=9 and cpu<55;reason='margem RAM/CPU'
+                if good:
+                    try:guard()
+                    except Exception:good=False;reason='guarda nativa reportou recurso indisponível'
+                if good:
+                    count+=1
+                    if count>=3:
+                        if waiting or j['state']=='waiting_resources':
+                            label=j.get('resume_stage_label') or j['stage_label']
+                            self.state(key,state='running',stage_label=label,error=None,resource_wait_reason=None,last_resource_wait_seconds=round(time.time()-j.get('resource_wait_started',time.time()),2))
+                        return
+                else:
+                    count=0
+                    if not waiting:
+                        waiting=True
+                        self.state(key,state='waiting_resources',resume_stage_label=j.get('resume_stage_label') or j['stage_label'],stage_label='Aguardando recursos - checkpoint preservado',resource_wait_reason=reason,resource_wait_count=j.get('resource_wait_count',0)+1,resource_wait_started=time.time(),last_resource_sample={'ram_available_gib':ram_gib,'cpu_percent':cpu,'reason':reason})
+                time.sleep(1)
+            raise ResourceHold('Recursos não estabilizaram; retome explicitamente.')
         def check():
-            guard()
+            j=self.jobs[key]
+            if j.get('pause_requested') and j.get('stage') in ('vad','separation'):raise UserPause('Pausa após segmento atual.')
+            try:guard()
+            except Exception:stable_wait()
             if time.monotonic()>deadline_job:
                 raise TimeoutError('Tempo maximo de tarefa integral excedido; original preservado.')
             check_disk(self.root,self.adapter.jobs)
@@ -75,38 +142,66 @@ class Pipeline:
             tech=row['metrics']
             duration=expected_duration(tech)
             reserve=reserve_space(self.root,self.adapter.jobs,duration)
-            self.state(key,technical_receipt_sha256=tech['receipt_sha256'],stage='decode',stage_label='2/5 - conversao local integral',expected_duration_s=duration,decoded_bytes_written=0,storage_budget=reserve,completed_segments=0,total_segments=None)
-            check()
-            # Owned work directory; fail closed rather than reusing partial results.
-            work=self.root/'gerados'/('.r15-'+key);work.mkdir(exist_ok=False)
-            decoded=work/'decoded.wav'
-            def progress(written,total):
-                self.state(key,decoded_bytes_written=written,expected_decode_bytes=total)
-            info=decode_full(self.ff(),path,decoded,duration,check,progress)
-            if sha(path)!=key:raise ValueError('Original alterado.')
-            dec_sha=sha(decoded);self.state(key,decoded_sha256=dec_sha,duration_s=info.duration,decoded_frames=info.frames)
+            work=self.root/'gerados'/('.r15-'+key)
             def on_segment(ch,done,total):
                 h=ch['sha256'];source_id='r15-'+h[:50]
                 if source_id in self.adapter.registry.rows:self.adapter.registry.get(source_id)
                 else:self.adapter.registry.register(source_id,Path(ch['path']),h,authorized=True)
                 ch['source_id']=source_id
-                self.state(key,completed_segments=done,total_segments=total)
-            chunks,cov=write_segments(decoded,work,check,on_segment)
+                if prior is None:self.state(key,completed_segments=done,total_segments=total)
+            if prior is None:
+                self.state(key,technical_receipt_sha256=tech['receipt_sha256'],stage='decode',stage_label='2/5 - conversao local integral',expected_duration_s=duration,decoded_bytes_written=0,storage_budget=reserve,completed_segments=0,total_segments=None)
+                check()
+                work.mkdir(exist_ok=False)
+                decoded=work/'decoded.wav'
+                def progress(written,total):
+                    self.state(key,decoded_bytes_written=written,expected_decode_bytes=total)
+                info=decode_full(self.ff(),path,decoded,duration,check,progress)
+                if sha(path)!=key:raise ValueError('Original alterado.')
+                dec_sha=sha(decoded);self.state(key,decoded_sha256=dec_sha,duration_s=info.duration,decoded_frames=info.frames)
+                chunks,cov=write_segments(decoded,work,check,on_segment)
+            else:
+                assert prior['stage'] in ('vad','separation')
+                if prior.get('technical_receipt_sha256')!=tech['receipt_sha256']:raise ValueError('Recibo técnico alterado.')
+                if work.is_symlink() or not work.is_dir() or (work/'pipeline-receipt.json').exists() or any(work.glob('*-estimate.wav')):raise ValueError('Checkpoint inválido ou validação já iniciada.')
+                info,chunks,cov=recover_chunks(work,prior,duration,check,on_segment);dec_sha=prior['decoded_sha256']
+                if sha(path)!=key:raise ValueError('Original alterado.')
+                # Verify every prior reported operation, not merely its count.
+                need_vad=len(chunks) if prior['stage']=='separation' else prior['completed_segments']
+                need_dem=prior['completed_segments'] if prior['stage']=='separation' else 0
+                if not 0<=need_vad<=len(chunks) or not 0<=need_dem<=len(chunks):raise ValueError('Contagem anterior inválida.')
+                for op,n in (('vad',need_vad),('demucs',need_dem)):
+                    for ch in chunks[:n]:
+                        if not cached(self.adapter,ch['source_id'],op):raise ValueError('Recibo anterior ausente ou inválido.')
+                if prior['state']=='blocked':
+                    op='vad' if prior['stage']=='vad' else 'demucs';i=prior['completed_segments']
+                    if i>=len(chunks) or not resource_failure(self.adapter,chunks[i]['source_id'],op):raise ValueError('Bloqueio não comprovado como guarda transitória; sem replay.')
+                self.state(key,resume_verified=True,resume_reused_vad=need_vad,resume_reused_demucs=need_dem)
             total=len(chunks)
-            self.state(key,stage='vad',stage_label='3/5 - atividade vocal provavel (VAD)',completed_segments=0,total_segments=total,coverage=cov)
+            valid,record=checkpoint(work,key,dec_sha,tech['receipt_sha256'],cov,chunks)
+            # Verify all recorded receipts from the prior checkpoint before any new operation.
+            for op,rows in valid.items():
+                for idx,h in rows.items():
+                    r=cached(self.adapter,chunks[int(idx)]['source_id'],op)
+                    if not r or r['receipt_sha256']!=h:raise ValueError('Recibo do checkpoint divergente.')
+            prior_dem=prior['completed_segments'] if prior and prior['stage']=='separation' else 0
+            prior_vad=total if prior and prior['stage']=='separation' else (prior['completed_segments'] if prior else 0)
+            if not (prior and prior['stage']=='separation'):
+                self.state(key,stage='vad',stage_label='3/5 - atividade vocal provavel (VAD)',resume_stage_label=None,completed_segments=prior_vad,total_segments=total,coverage=cov)
+            else:self.state(key,stage='separation',stage_label='4/5 - retomada: revalidando recibos VAD existentes',resume_stage_label=None,completed_segments=prior_dem,total_segments=total,coverage=cov)
             for i,ch in enumerate(chunks):
-                check();v=self.adapter.run(ch['source_id'],'vad',True);check()
+                check();v=verified_segment(self.adapter,ch['source_id'],'vad',stable_wait);record(i,'vad',v)
                 ch['vad_receipt_sha256']=v['receipt_sha256'];ch['speech_likely']=v.get('speech_likely',False);ch['speech_seconds']=v.get('speech_seconds',0)
-                self.state(key,completed_segments=i+1)
-            self.state(key,stage='separation',stage_label='4/5 · separação estimada (Demucs CPU)',completed_segments=0,total_segments=total)
+                if not (prior and prior['stage']=='separation') and i+1>=prior_vad:self.state(key,completed_segments=i+1)
+            self.state(key,stage='separation',stage_label='4/5 · separação estimada (Demucs CPU)',resume_stage_label=None,completed_segments=prior_dem,total_segments=total)
             for i,ch in enumerate(chunks):
-                check();r=self.adapter.run(ch['source_id'],'demucs',True);check()
+                check();r=verified_segment(self.adapter,ch['source_id'],'demucs',stable_wait);record(i,'demucs',r)
                 if not r.get('source_preserved') or r.get('instrument_identity_confirmed') is not False or set(r['files'])!={x+'.wav' for x in LABELS}:raise ValueError('Contrato de estimativa inválido.')
-                # Adapter already verified the result hashes; locate the exact immutable result.
                 job_id=digest({'source_sha256':ch['sha256'],'operation':'demucs','worker':__import__('separation_external_adapter').WORKER_PINS['separation_worker.py']})
                 directory=self.adapter.jobs/job_id/'result'/('separation-'+r['id'])
                 ch.update(separation_receipt_sha256=r['receipt_sha256'],result_dir=str(directory),files=r['files'],residual=r.get('sum_residual_rms'))
-                self.state(key,completed_segments=i+1)
+                if i+1>=prior_dem:self.state(key,completed_segments=i+1)
+            check()
             self.state(key,stage='validation',stage_label='5/5 · verificar, montar e validar estimativas',completed_segments=0,total_segments=len(LABELS))
             products=[];publish=[];omitted=[]
             for j,(label,title) in enumerate(LABELS.items()):
@@ -141,6 +236,15 @@ class Pipeline:
                 self.state(key,bank_state='verified_estimates',bank_tracks=count)
             except Exception as exc:
                 self.state(key,bank_state='awaiting_bank_validation',bank_error=type(exc).__name__)
+        except (ResourceHold,UserPause) as e:
+            j=self.jobs[key]
+            safe=j.get('stage') in ('vad','separation') and j.get('coverage') and j.get('decoded_sha256')
+            if not safe and 'work' in locals() and not (work/'pipeline-receipt.json').exists():
+                for tmp,target,h in linked:
+                    try:
+                        if target.is_file() and not target.is_symlink() and target.samefile(tmp) and sha(target)==h:target.unlink()
+                    except OSError:pass
+            self.state(key,state=('paused' if isinstance(e,UserPause) else 'waiting_resources') if safe else 'blocked',error=str(e),pause_requested=False,stage_label=('Pausa - checkpoint preservado' if isinstance(e,UserPause) else 'Aguardando recursos - retome explicitamente') if safe else 'Bloqueada - original preservado')
         except Exception as e:
             # Never remove source or pre-existing output. Preserve diagnostic work.
             if 'work' in locals() and not (work/'pipeline-receipt.json').exists():
@@ -173,6 +277,8 @@ def register(app,root,ff):
             d=request.get_json()
             if d.get('action')=='start' and set(d)=={'action','url','confirmed'}:p.start(d['url'],d['confirmed'])
             elif d.get('action')=='start_scoped' and set(d)=={'action','url','confirmed','expected_sha','group_scope'}:p.start(d['url'],d['confirmed'],d['expected_sha'],d['group_scope'])
+            elif d.get('action')=='resume_scoped' and set(d)=={'action','sha','confirmed','group_scope'}:p.resume(d['sha'],d['confirmed'],d['group_scope'])
+            elif d.get('action')=='pause_source' and set(d)=={'action','sha','confirmed'}:p.pause(d['sha'],d['confirmed'])
             elif d.get('action')=='approve' and set(d)=={'action','sha','confirmed'}:p.approve(d['sha'],d['confirmed'])
             else:raise ValueError('Comando inválido.')
             return jsonify(p.status())
