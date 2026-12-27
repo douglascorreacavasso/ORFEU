@@ -53,3 +53,7 @@ programa/web/hybrid-multiband-r5.css -text
 programa/web/hybrid-multiband-r5.js -text
 programa/web/ops_production_panel.html -text
 programa/web/ops_production_panel.js -text
+
+# Exact XTTS worker bytes are runtime-pinned.
+programa/xtts_voice_worker_r27.py -text -eol
+programa/speech_worker_src/xtts_voice_worker_r27.py -text -eol
