@@ -108,11 +108,94 @@ begin
   Result := LerParte(S, A, True) and LerParte(S, B, True) and LerParte(S, C, False);
 end;
 
+function DataRoot(): String;
+begin
+  Result := ExpandConstant('{localappdata}\$pasta\Dados');
+end;
+
+function GetFileAttributesW(lpFileName: String): LongWord;
+  external 'GetFileAttributesW@kernel32.dll stdcall';
+
+function IsReparsePoint(const P: String): Boolean;
+var A: LongWord;
+begin
+  A := GetFileAttributesW(P);
+  Result := (A <> LongWord(-1)) and ((A and 1024) <> 0);
+end;
+
+function ValidDataMarker(): Boolean;
+var Marker: String; Raw: AnsiString; Clean: String;
+begin
+  Result := False;
+  Marker := AddBackslash(DataRoot()) + 'orfeu_dados.json';
+  if (not FileExists(Marker)) or IsReparsePoint(Marker) or IsReparsePoint(DataRoot()) or IsReparsePoint(ExtractFileDir(DataRoot())) then Exit;
+  if not LoadStringFromFile(Marker, Raw) then Exit;
+  if Length(Raw) > 65536 then Exit;
+  Clean := String(Raw);
+  StringChangeEx(Clean, #13, '', True);
+  StringChangeEx(Clean, #10, '', True);
+  StringChangeEx(Clean, #9, '', True);
+  StringChangeEx(Clean, ' ', '', True);
+  { Schema is first in the ORFEU marker; executable still validates JSON itself. }
+  Result := (Clean = '{"schema":1}') or
+    ((Pos('{"schema":1,', Clean) = 1) and (Copy(Clean, Length(Clean), 1) = '}'));
+end;
+
+function EnsureDataRoot(): String;
+var Root, Parent, Marker: String;
+begin
+  Result := '';
+  Root := DataRoot();
+  Parent := ExtractFileDir(Root);
+  Marker := AddBackslash(Root) + 'orfeu_dados.json';
+  if DirExists(Root) or FileExists(Root) then begin
+    if not ValidDataMarker() then
+      Result := 'Raiz de dados existente sem marcador ORFEU valido; nenhum dado sera alterado.';
+    Exit;
+  end;
+  if EhAtualizacao then begin
+    Result := 'Atualizacao exige raiz existente inicializada; nenhuma migracao automatica.';
+    Exit;
+  end;
+  if IsReparsePoint(Parent) then begin
+    Result := 'Raiz de dados indireta nao autorizada.';
+    Exit;
+  end;
+  if (not DirExists(Parent)) and (not CreateDir(Parent)) then begin
+    Result := 'Nao foi possivel preparar a nova raiz ORFEU.'; Exit;
+  end;
+  { Explicit first install only. CreateDir must create a previously absent root. }
+  if not CreateDir(Root) then begin
+    Result := 'Raiz surgiu durante a instalacao; nenhum marcador sera sobrescrito.'; Exit;
+  end;
+  if (not CreateDir(AddBackslash(Root)+'dados_aprendizado')) or
+     (not CreateDir(AddBackslash(Root)+'gerados')) or
+     (not CreateDir(AddBackslash(Root)+'uploads')) or
+     (not CreateDir(AddBackslash(Root)+'vozes_clonadas')) or
+     (not CreateDir(AddBackslash(Root)+'processed')) then begin
+    Result := 'Raiz nova incompleta, preservada para revisao; nenhum dado sera removido.'; Exit;
+  end;
+  if FileExists(Marker) or
+     (not SaveStringToFile(Marker, '{"schema":1,"modo":"novo","arquivos":0,"sha256_verificado":true}', False)) then begin
+    Result := 'Nao foi possivel criar marcador de raiz nova; nenhuma migracao automatica.'; Exit;
+  end;
+  if not ValidDataMarker() then Result := 'Marcador de nova raiz nao verificavel.';
+end;
+
 function InitializeSetup(): Boolean;
 var Atual: String; CA, CB, CC, NA, NB, NC: Integer;
 begin
   Result := True;
+  if (DirExists(DataRoot()) or FileExists(DataRoot())) and (not ValidDataMarker()) then begin
+    Log('Raiz existente sem marcador valido; nenhuma alteracao.');
+    if not WizardSilent then MsgBox('Raiz de dados ORFEU existente sem marcador valido. Nenhuma alteracao.', mbError, MB_OK);
+    Result := False; Exit;
+  end;
   if RegQueryStringValue(HKCU, ChaveDesinstalar, 'DisplayVersion', Atual) then begin
+    if not ValidDataMarker() then begin
+      Log('Atualizacao exige raiz de dados inicializada; nenhuma migracao.');
+      Result := False; Exit;
+    end;
     if (not LerVersao(Atual, CA, CB, CC)) or (not LerVersao('{#AppVersao}', NA, NB, NC)) then begin
       Log('Versão instalada desconhecida: ' + Atual + '; nada alterado.');
       if not WizardSilent then MsgBox('Versão instalada desconhecida (' + Atual + '). Nenhuma alteração realizada.', mbError, MB_OK);
@@ -156,7 +239,7 @@ function PrepareToInstall(var NeedsRestart: Boolean): String;
 var Codigo: Integer;
 begin
   Result := '';
-  if WebView2Instalado() then Exit;
+  if WebView2Instalado() then begin Result := EnsureDataRoot(); Exit; end;
   try
     DownloadTemporaryFile('https://go.microsoft.com/fwlink/p/?LinkId=2124703', 'MicrosoftEdgeWebview2Setup.exe', '', nil);
     if not Exec(ExpandConstant('{tmp}\MicrosoftEdgeWebview2Setup.exe'), '/silent /install', '', SW_HIDE, ewWaitUntilTerminated, Codigo) then
@@ -166,6 +249,7 @@ begin
   end;
   if (not WebView2Instalado()) and $webview2_obrigatorio then
     Result := 'Nao foi possivel instalar o Microsoft Edge WebView2 Runtime, necessario para este programa. Verifique a internet e tente de novo.';
+  if Result = '' then Result := EnsureDataRoot();
 end;
 
 procedure InitializeWizard();

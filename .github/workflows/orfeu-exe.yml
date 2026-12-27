@@ -6,6 +6,8 @@ on:
       - 'programa/desktop_entry.py'
       - 'programa/test_desktop_entry.py'
       - 'programa/test_data_root.py'
+      - 'programa/smoke_install.py'
+      - 'ferramentas_instalador/**'
       - '.github/workflows/orfeu-exe.yml'
   workflow_dispatch:
 permissions:
@@ -43,13 +45,19 @@ jobs:
           }
           if (-not (Test-Path $iscc)) { throw "ISCC.exe não encontrado" }
           New-Item -ItemType Directory -Force instalador_gerado | Out-Null
-          # Instalação anterior sintética: mesmo núcleo, versão de setup inferior.
-          Set-Content -Path (Join-Path $env:PAYLOAD 'versao.txt') -Value '1.0.15' -Encoding ascii
-          python ferramentas_instalador/gerar_iss.py --projeto . --payload $env:PAYLOAD --repo douglascorreacavasso/ORFEU --saida instalador_gerado --iss _build_instalador/anterior.iss --versao 1.0.15
+          # Same current payload with a synthetic immediately preceding version for upgrade testing.
+          $version=(Get-Content instalador.json -Raw | ConvertFrom-Json).versao
+          $v=[version]$version
+          if ($v.Build -lt 1) { throw "Versão anterior sintética exige patch positivo" }
+          $previous="$($v.Major).$($v.Minor).$($v.Build-1)"
+          "ORFEU_CURRENT=$version" >> $env:GITHUB_ENV
+          "ORFEU_PREVIOUS=$previous" >> $env:GITHUB_ENV
+          Set-Content -Path (Join-Path $env:PAYLOAD 'versao.txt') -Value $previous -Encoding ascii
+          python ferramentas_instalador/gerar_iss.py --projeto . --payload $env:PAYLOAD --repo douglascorreacavasso/ORFEU --saida instalador_gerado --iss _build_instalador/anterior.iss --versao $previous
           if ($LASTEXITCODE -ne 0) { throw "Falha gerando ISS anterior" }
           & $iscc _build_instalador/anterior.iss
           if ($LASTEXITCODE -ne 0) { throw "Falha compilando setup anterior" }
-          Set-Content -Path (Join-Path $env:PAYLOAD 'versao.txt') -Value '1.0.16' -Encoding ascii
+          Set-Content -Path (Join-Path $env:PAYLOAD 'versao.txt') -Value $version -Encoding ascii
           python ferramentas_instalador/gerar_iss.py --projeto . --payload $env:PAYLOAD --repo douglascorreacavasso/ORFEU --saida instalador_gerado --iss _build_instalador/atual.iss
           if ($LASTEXITCODE -ne 0) { throw "Falha gerando ISS atual" }
           & $iscc _build_instalador/atual.iss
@@ -71,9 +79,24 @@ jobs:
           $log1=(Join-Path $PWD 'instalador_gerado\setup-anterior.log')
           $log2=(Join-Path $PWD 'instalador_gerado\setup-atual.log')
           $log3=(Join-Path $PWD 'instalador_gerado\downgrade.log')
-          if ((Setup 'instalador_gerado/anterior-1.0.15.exe' $log1) -ne 0) { throw "Setup inicial falhou" }
+          $priorSetup="instalador_gerado/anterior-$($env:ORFEU_PREVIOUS).exe"
+          # Existing unmarked data must be refused unchanged, before clean installation.
+          New-Item -ItemType Directory -Path $data | Out-Null
+          $sentinel=Join-Path $data 'owner-fixture.txt'
+          Set-Content -LiteralPath $sentinel -Value 'preserve' -Encoding ascii
+          $sentinelHash=(Get-FileHash -LiteralPath $sentinel -Algorithm SHA256).Hash
+          if ((Setup $priorSetup (Join-Path $PWD 'instalador_gerado/invalid-root.log')) -eq 0) { throw "Raiz não inicializada aceita indevidamente" }
+          if ((Test-Path $app) -or (Test-Path (Join-Path $data 'orfeu_dados.json')) -or ((Get-FileHash -LiteralPath $sentinel -Algorithm SHA256).Hash -ne $sentinelHash)) { throw "Setup alterou raiz não inicializada" }
+          # Move only the runner-created fixture; never delete a real profile.
+          $expected=Join-Path $env:LOCALAPPDATA 'ORFEU\Dados'
+          if ((Resolve-Path -LiteralPath $data).Path -ne $expected) { throw "Raiz de teste divergente" }
+          $saved=Join-Path $env:RUNNER_TEMP ("orfeu-unmarked-"+[guid]::NewGuid().ToString())
+          Move-Item -LiteralPath $data -Destination $saved
+          if ((Setup $priorSetup $log1) -ne 0) { throw "Setup inicial falhou" }
+          if (-not (Test-Path (Join-Path $data 'orfeu_dados.json'))) { throw "Setup inicial não inicializou raiz nova" }
+          $markerHash=(Get-FileHash -LiteralPath (Join-Path $data 'orfeu_dados.json') -Algorithm SHA256).Hash
           Smoke
-          if ((Get-Content (Join-Path $app 'versao.txt')).Trim() -ne '1.0.15') { throw "Versão inicial errada" }
+          if ((Get-Content (Join-Path $app 'versao.txt')).Trim() -ne $env:ORFEU_PREVIOUS) { throw "Versão inicial errada" }
           $env:ORFEU_DATA_DIR=$data
           python -c "import sys;sys.path.insert(0,'programa');import projetos;projetos.criar('Projeto preservado')"
           if ($LASTEXITCODE -ne 0) { throw "Falha ao criar projeto" }
@@ -81,10 +104,11 @@ jobs:
           $hash=(Get-FileHash $db -Algorithm SHA256).Hash
           if ((Setup 'instalador_gerado/ORFEU-Setup-Windows-x64.exe' $log2) -ne 0) { throw "Upgrade falhou" }
           Smoke
-          if ((Get-Content (Join-Path $app 'versao.txt')).Trim() -ne '1.0.16') { throw "Versão atual errada" }
+          if ((Get-Content (Join-Path $app 'versao.txt')).Trim() -ne $env:ORFEU_CURRENT) { throw "Versão atual errada" }
           if ((Get-FileHash $db -Algorithm SHA256).Hash -ne $hash) { throw "Banco alterado no upgrade" }
-          if ((Setup 'instalador_gerado/anterior-1.0.15.exe' $log3) -eq 0) { throw "Downgrade não bloqueado" }
-          if ((Get-Content (Join-Path $app 'versao.txt')).Trim() -ne '1.0.16') { throw "Downgrade alterou versão" }
+          if ((Get-FileHash -LiteralPath (Join-Path $data 'orfeu_dados.json') -Algorithm SHA256).Hash -ne $markerHash) { throw "Marcador alterado no upgrade" }
+          if ((Setup $priorSetup $log3) -eq 0) { throw "Downgrade não bloqueado" }
+          if ((Get-Content (Join-Path $app 'versao.txt')).Trim() -ne $env:ORFEU_CURRENT) { throw "Downgrade alterou versão" }
           $uninstall=Start-Process -FilePath (Join-Path $app 'unins000.exe') -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait -PassThru
           if ($uninstall.ExitCode -ne 0) { throw "Desinstalação falhou" }
           if ((Get-FileHash $db -Algorithm SHA256).Hash -ne $hash) { throw "Desinstalação alterou dados" }

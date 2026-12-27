@@ -22,10 +22,11 @@ def main():
         threading.Thread(target=server.serve_forever,daemon=True).start()
         try:
             with sync_playwright() as pw:
-                browser=pw.chromium.launch()
+                browser=pw.chromium.launch(**({"executable_path":os.environ["ORFEU_CHROMIUM"]} if os.environ.get("ORFEU_CHROMIUM") else {}))
                 page=browser.new_page(viewport={"width":1920,"height":1080})
                 page.add_init_script("localStorage.setItem('orfeu_tour_off','1')")
                 page.goto("http://127.0.0.1:"+str(server.server_port))
+                page.evaluate("window.irPara('inicio')")
                 page.wait_for_function("document.querySelector('#pj-status')?.textContent.includes('pronta')")
                 page.locator("#pj-name").fill("Meu projeto de ensaio")
                 page.locator("#pj-create").click()
@@ -38,6 +39,7 @@ def main():
                 page.locator("#pj-rename").click()
                 page.wait_for_function("document.querySelector('#pj-status').textContent.includes('renomeado')")
                 page.reload()
+                page.evaluate("window.irPara('inicio')")
                 page.wait_for_function("document.querySelector('#pj-name')?.value==='Sessão renomeada'")
                 page.wait_for_function("document.querySelector('#pj-status')?.textContent.includes('pronta')")
                 with page.expect_download() as download:
@@ -49,6 +51,7 @@ def main():
                 page.screenshot(path="prints_reais/24_central_projetos_sqlite.png")
                 page.locator("#pj-arrange").click()
                 page.wait_for_function("document.querySelectorAll('.ar-clip').length===1")
+                page.locator('[data-studio="tracks"]').click()
                 page.locator("#st-arranjo").scroll_into_view_if_needed()
                 page.screenshot(path="prints_reais/25_projeto_no_arranjador.png")
                 page.evaluate("window.irPara('inicio')")

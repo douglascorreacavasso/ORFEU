@@ -1,5 +1,5 @@
 """Teste visual com pistas PCM sintéticas e legendas fixas. Não executa IA."""
-import math, struct, wave, tempfile, threading
+import math, struct, wave, tempfile, threading, os
 from pathlib import Path
 from flask import Flask, send_from_directory, jsonify, request
 from playwright.sync_api import sync_playwright
@@ -49,18 +49,22 @@ def main():
         try:
             dest=Path("prints_reais");dest.mkdir(exist_ok=True)
             with sync_playwright() as pw:
-                browser=pw.chromium.launch()
+                browser=pw.chromium.launch(**({"executable_path":os.environ["ORFEU_CHROMIUM"]} if os.environ.get("ORFEU_CHROMIUM") else {}))
                 page=browser.new_page(viewport={"width":1920,"height":1080})
                 page.add_init_script("localStorage.setItem('orfeu_tour_off','1')")
                 page.goto("http://127.0.0.1:"+str(server.server_port))
                 page.evaluate("window.irPara('compositor')")
+                page.locator('[data-r5-comp-tab="estilos"]').click()
+                page.locator('#r5-comp-styles summary').filter(has_text="Prompt e sugestões completas").click()
                 page.locator("#cmp-style").fill("Synthwave")
                 page.locator("#cmp-styles-list button").filter(has_text="+ Piano").click()
                 page.locator("#cmp-styles-list button").filter(has_text="+ Voz feminina").click()
                 assert page.locator("#cmp-style").input_value()=="Synthwave, Piano, Voz feminina"
                 page.locator("#cmp-styles-list button").filter(has_text="+ Piano").click()
                 assert page.locator("#cmp-style").input_value()=="Synthwave, Voz feminina"
+                page.locator('[data-r5-comp-tab="letra"]').click()
                 page.locator("#cmp-letra").fill("[Verso]\nA luz da manhã\nO céu vai brilhar\n\n[Refrão]\nEu sigo a canção")
+                page.locator('[data-r5-comp-tab="versoes"]').click()
                 page.locator("#cmp-historico [data-open-editor]").click()
                 page.wait_for_function("document.querySelectorAll('#oe-tracks canvas').length===7 && !document.querySelector('#oe-project-save').disabled")
                 assert page.locator("#oe-apply").is_disabled()
@@ -124,6 +128,7 @@ def main():
                 page.evaluate("window.ORFEditor.flush()")
                 page.reload()
                 page.evaluate("window.irPara('compositor')")
+                page.locator('[data-r5-comp-tab="versoes"]').click()
                 page.locator("#cmp-historico [data-open-editor]").click()
                 page.wait_for_function("document.querySelector('#oe-mark-total').textContent==='3/3 aprovadas' && !document.querySelector('#oe-mark-final').disabled")
                 assert page.locator(".oe-marker").count()==3
@@ -147,9 +152,11 @@ def main():
                 page.screenshot(path=str(dest/"21_projeto_recuperado_1920x1080.png"))
                 # Actual reference selection and crop, rhythm mode needs no external model.
                 page.locator("#oe-back").click()
+                page.locator('[data-r5-comp-tab="referencias"]').click()
                 page.evaluate("window.ORFReferences.open({url:'/gerados/mix.wav',nome:'Referência de teste'})")
                 # The visual fixture supplies a real peak response below.
                 page.wait_for_function("!document.querySelector('#ref-add').disabled")
+                page.locator("#r39-inline-reference .r39-ref-options summary").click()
                 page.locator("#ref-separate").click()
                 page.wait_for_function("document.querySelectorAll('#ref-track option').length===7")
                 page.locator("#ref-track").select_option("vocals")
@@ -173,10 +180,11 @@ def main():
                 assert poly["pista"]=="piano" and poly["notas"]>=3,poly
                 page.wait_for_function("document.querySelectorAll('.ref-plan').length===2")
                 page.screenshot(path=str(dest/"20_referencias_dirigidas_1920x1080.png"))
-                page.locator("#modal .modal-f button").first.click()
+                assert page.locator("#r39-inline-reference #ref-wave").is_visible()
                 page.evaluate("window.ORFReferences.flush()")
                 page.reload()
                 page.evaluate("window.irPara('compositor')")
+                page.locator('[data-r5-comp-tab="referencias"]').click()
                 page.wait_for_function("document.querySelectorAll('.ref-plan').length===2")
                 refs=page.evaluate("window.ORFReferences.plans()")
                 assert len(refs)==2
@@ -235,13 +243,14 @@ def main():
                 assert result["aplicadas"]==2 and list(base.glob("musica_referencias_*.wav"))
                 page.evaluate("window.ORFReferences.open({url:'/gerados/mix.wav',nome:'Ritmo de teste'})")
                 page.wait_for_function("document.querySelector('#ref-add') && !document.querySelector('#ref-add').disabled")
+                page.locator("#r39-inline-reference .r39-ref-options summary").click()
                 page.locator("#ref-type").select_option("ritmo")
                 page.locator("#ref-mode").select_option("notas")
                 page.locator("#ref-start").fill("0");page.locator("#ref-end").fill("2")
                 page.locator("#ref-dest").select_option("toda")
                 page.locator("#ref-add").click()
                 page.wait_for_function("document.querySelectorAll('.ref-plan').length===3")
-                page.locator("#modal .modal-f button").first.click()
+                assert page.locator("#r39-inline-reference #ref-wave").is_visible()
                 page.locator(".ref-plan").last.get_by_text("Editar ritmo").click()
                 page.wait_for_function("document.querySelectorAll('.rh-hit').length>0")
                 page.locator("#rh-velocity").fill("75");page.locator("#rh-instrument").select_option("bumbo");page.locator("#rh-change").click()
