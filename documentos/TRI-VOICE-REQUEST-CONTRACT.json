@@ -1,0 +1,94 @@
+{
+  "schema": "orfeu-tri-voice-request/1",
+  "status": "future_only_not_registered",
+  "request": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "case_id",
+      "group",
+      "reference_ids",
+      "sentences",
+      "engines",
+      "confirmed_original_dialogue",
+      "authorized_reference_use",
+      "device_policy"
+    ],
+    "properties": {
+      "case_id": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{1,80}$"
+      },
+      "group": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 80
+      },
+      "reference_ids": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 3,
+        "uniqueItems": true,
+        "items": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      },
+      "sentences": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 60,
+        "items": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180
+        }
+      },
+      "engines": {
+        "const": [
+          "XTTS",
+          "Qwen3-TTS",
+          "VoxCPM2"
+        ]
+      },
+      "confirmed_original_dialogue": {
+        "const": true
+      },
+      "authorized_reference_use": {
+        "const": true
+      },
+      "device_policy": {
+        "enum": [
+          "serial_guarded_auto",
+          "serial_cpu_test"
+        ]
+      }
+    }
+  },
+  "required_before_registration": [
+    "Server-side validation of local approved clean speech reference IDs and authorization; reject song/canto/music transcription requests.",
+    "Explicit user action, same case and text across all available engines, serialized workers, resource guard, no automatic retry after block.",
+    "Immutable per-engine receipts with pinned weights/config/reference and job status; no fake percentage.",
+    "Independent held-out evaluation with native MOTRIZ comparison; preserve failed samples and comparison provenance; do not publish or claim identity/fidelity without separate human approval.",
+    "No external media URLs, arbitrary executable paths, no private text in comparison status, no training from held-out evidence.",
+    "Native UI queue integration, cancellation and rollback independently tested before enabling execution."
+  ],
+  "response": {
+    "type": "object",
+    "required": [
+      "case_id",
+      "engine_jobs",
+      "comparison_state"
+    ],
+    "engine_jobs": {
+      "engine_id": "XTTS|Qwen3-TTS|VoxCPM2",
+      "state": "queued|blocked|running|generated|compared|awaiting_human_review",
+      "worker_live": "boolean with real proof",
+      "stage_progress": "null or verified work units",
+      "receipt_sha256": "null or SHA256"
+    },
+    "comparison_state": "pending|blocked|awaiting_human_review",
+    "approved": false
+  },
+  "scope": "Contract only; no executable endpoint or queue activated in this candidate."
+}

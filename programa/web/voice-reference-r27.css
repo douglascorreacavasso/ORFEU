@@ -6,3 +6,27 @@
 .r27-voice-dialog label{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:14px;color:#d5e8e5}.r27-voice-dialog input:not([type=checkbox]),.r27-voice-dialog select,.r27-voice-dialog textarea{width:100%;border:1px solid #72938a;background:#122a36;color:#fff;padding:8px;border-radius:7px;box-sizing:border-box;font:inherit}.r27-voice-dialog textarea{min-height:72px;resize:vertical}.r27-voice-dialog audio{width:100%;height:42px}.r27-ref,#r27-preview{padding:9px;border:1px solid #42666c;border-radius:8px;display:flex;flex-direction:column;gap:6px;margin-bottom:7px;overflow-wrap:anywhere}.r27-voice-dialog button{border-radius:8px;background:#173140;color:#edf7ff;border:1px solid #70978b;padding:8px;cursor:pointer}.r27-voice-dialog button.mint{color:#051e24;background:#10e9d5;font-weight:700}.r27-voice-dialog button:disabled{opacity:.45;cursor:not-allowed}.r27-voice-dialog small{color:#c1ccd5}
 @media(max-width:740px){.r27-voice-grid{grid-template-columns:1fr}.r27-voice-dialog{width:96vw!important;padding:10px}}
 
+
+/* R30 read-only tri-motor comparison; no extra executable controls. */
+.r30-tri-panel{padding:10px;border:1px solid #528b8f;border-radius:10px;background:#0b1928;margin-top:10px;min-width:0}
+.r30-top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.r30-top h3{font-size:16px;margin:0}
+.r30-summary{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:7px 0;font-size:13px}
+.r30-summary span{color:#b4d3d5}
+.r30-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.r30-engine{min-width:0;overflow-wrap:anywhere;display:flex;flex-direction:column;gap:4px;background:#142a36;border:1px solid #456f7b;border-radius:8px;padding:9px}
+.r30-engine h3{font-size:16px;margin:0 0 3px}
+.r30-engine p,.r30-memory p{margin:2px 0;font-size:12px;line-height:1.3}
+.r30-engine small{font-size:11px;line-height:1.25}
+.r30-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin:3px 0}
+.r30-metric{display:flex;flex-direction:column;gap:2px;background:#0e202a;padding:5px;border-radius:4px;min-width:0}
+.r30-metric strong{font-size:12px;color:#e3f0ee}
+.r30-warning{color:#ffe2a0;font-size:12px;line-height:1.3}
+.r30-muted{color:#bad2d8;font-size:12px}
+.r30-memory{margin-top:8px;padding:8px;background:#102c36;border:1px solid #365f69;border-radius:8px}
+.r30-memory h3{font-size:14px;margin:0 0 4px}
+.r30-memory details,.r30-memory li{font-size:12px}
+.r30-contract{margin-top:8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+.r30-contract small{flex:1 1 200px}
+@media(max-width:780px){.r30-cards{grid-template-columns:1fr}.r30-engine{padding:8px}.r30-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
