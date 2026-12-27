@@ -8,7 +8,7 @@ function importedRecord(x,prior={}){
  if(!safeImportAudio(x.url))return null;return {...prior,...x,id:'import:'+x.url,url:x.url,name:x.filename||prior.filename||x.name||x.nome||prior.name||'Original importado',imported:true,state:'imported',duration:x.duration??x.duracao??prior.duration,cover:x.capa||x.cover||prior.cover,reference_audio:x.url,group_label:x.group_label||x.source_metadata?.group_label||prior.group_label||((x.tags||[]).find(t=>typeof t==='string'&&t.startsWith('grupo_usuario:'))||'').slice(14)};
 }
 function rememberImports(rows,failures=[]){recentImports=[];importFailures=failures.slice(0,100);for(const x of rows){const m=importedRecord(x);if(m){importedByUrl.set(m.url,m);recentImports.push(m.url)}}}
-async function loadImportedCatalog(){try{const j=await api('/api/r5/catalogo/fluxo');productFlow=j;const live=new Set((j.inputs||[]).map(x=>x.url));for(const k of importedByUrl.keys())if(!live.has(k))importedByUrl.delete(k);for(const x of (j.inputs||[])){if(x.source_kind!=='native_biblioteca'||!Array.isArray(x.tags))continue;const prior=importedByUrl.get(x.url)||{};const rec=importedRecord({...x,name:prior.name||x.nome},prior);if(rec)importedByUrl.set(rec.url,rec)}}catch(_){}}
+async function loadImportedCatalog(){try{const j=await api('/api/r5/catalogo/fluxo');productFlow=j;const live=new Set((j.inputs||[]).map(x=>x.url));for(const k of importedByUrl.keys())if(!live.has(k))importedByUrl.delete(k);for(const x of (j.inputs||[])){if(x.source_kind!=='native_biblioteca'||!Array.isArray(x.tags))continue;const prior=importedByUrl.get(x.url)||{};const rec=importedRecord({...x,name:prior.name||x.nome},prior);if(rec)importedByUrl.set(rec.url,rec)}}catch(_){productFlow=null}}
 function importRows(){const statuses=new Map((incremental?.items||[]).map(x=>[x.url,x]));for(const [u,x] of importedByUrl){const q=statuses.get(u);x.tech=q||null;x.mining=(q?mining?.jobs?.[q.sha]:null)||Object.values(mining?.jobs||{}).find(j=>j.url===u)||null;if(q?.metrics){Object.assign(x,q.metrics);x.duration=q.metrics.duration??x.duration}}const recent=recentImports.map(u=>importedByUrl.get(u)).filter(Boolean);return recent.concat([...importedByUrl.values()].filter(x=>!recentImports.includes(x.url)))}
 const formatDuration=n=>typeof n==='number'&&Number.isFinite(n)&&n>=0?Math.floor(n/60)+':'+String(Math.floor(n%60)).padStart(2,'0'):'Duração não publicada';
 const btn=(t,c,fn)=>{const b=node('button',t,c);b.type='button';b.onclick=fn;return b};
@@ -31,7 +31,8 @@ function inputUnits(job){
  if(job.state==='awaiting_validation'||job.state==='archived')return 5;
  const stage=checkpointStages.indexOf(job.stage);if(stage<0)return 0;
  const completed=Number(job.completed_segments),total=Number(job.total_segments);
- const partial=stage>=2&&Number.isInteger(total)&&total>0&&Number.isInteger(completed)?Math.min(1,Math.max(0,completed/total)):0;
+ const written=Number(job.decoded_bytes_written),expected=Number(job.expected_decode_bytes);
+ const partial=stage===1&&Number.isFinite(written)&&Number.isFinite(expected)&&expected>0?Math.min(1,Math.max(0,written/expected)):stage>=2&&Number.isInteger(total)&&total>0&&Number.isInteger(completed)?Math.min(1,Math.max(0,completed/total)):0;
  return Math.min(4.999,stage+partial);
 }
 const groupLabel=x=>x.group_label||x.source_metadata?.group_label||((x.tags||[]).find(t=>typeof t==='string'&&t.startsWith('grupo_usuario:'))||'').slice(14)||'';
@@ -49,17 +50,31 @@ function updateGroupSelector(rows){
  selector.onchange=()=>{if(groupScope!==selector.value){groupScope=selector.value;batchScheduled=false;batchQueue=[];batchScope='';selected=null;status(groupScope?'Grupo selecionado: '+groupTitle(groupScope)+'. Nenhuma próxima faixa iniciada até autorização.':'Consulta geral; lote não autorizado.');draw()}};
 }
 function batchInfo(rows){
- const c=productFlow?.counts||{},techByUrl=new Map((incremental?.items||[]).map(x=>[x.url,x]));
+ const techByUrl=new Map((incremental?.items||[]).map(x=>[x.url,x]));
  const keyOf=x=>sourceKey(x)||techByUrl.get(x.url)?.sha||x.url;
- const archivedRows=scopedRows(productFlow?.archived_inputs||[]);const archived=new Map();for(const x of archivedRows)archived.set(keyOf(x),x);
- const unique=new Map();for(const x of rows){const k=keyOf(x);if(archived.has(k))continue;if(!unique.has(k)||(!unique.get(k).mining&&x.mining))unique.set(k,x)}
- const all=[...unique.values()],archives=archived.size,finished=all.filter(x=>x.mining?.state==='awaiting_validation'||x.mining?.state==='archived').length;
- const running=all.filter(x=>x.mining?.state==='running'),blocked=all.filter(x=>x.mining?.state==='blocked').length;
- const pending=all.length-running.length-finished-blocked,total=all.length+archives;
- const units=all.reduce((n,x)=>n+inputUnits(x.mining),archives*5);
- const complete=finished+archives,measured=total?Math.min(complete===total?100:99.9,Math.floor(1000*units/(total*5))/10):null;
- const eligible=all.filter(x=>!x.mining&&validSha(x));const keys=new Set([...unique.keys(),...archived.keys()]);const scopedApproved=groupScope?(productFlow?.approved||[]).filter(x=>(x.tags||[]).some(t=>typeof t==='string'&&t.startsWith('proveniencia:')&&keys.has(t.slice(13)))).length:Number(c.approved)||0;
- return {total,complete,measured,running,blocked,pending,eligible,review:finished,archives,approved:scopedApproved,registered:rows.length+archivedRows.length,unknown:[...unique.keys()].filter(k=>String(k).startsWith('/')).length,all};
+ const hash=h=>typeof h==='string'&&/^[a-f0-9]{64}$/.test(h);
+ const archivedRows=scopedRows(productFlow?.archived_inputs||[]),unique=new Map(),archiveKeys=new Set();
+ for(const x of [...rows,...archivedRows]){
+  const k=keyOf(x),job=hash(k)?mining?.jobs?.[k]||x.mining:x.mining;
+  if(!unique.has(k)||(!unique.get(k).mining&&job))unique.set(k,{...x,mining:job});
+ }
+ for(const x of archivedRows)archiveKeys.add(keyOf(x));
+ const all=[...unique.values()],total=all.length;
+ const products=(productFlow?.approved||[]).filter(x=>x.product_status==='approved'&&hash(x.approval_receipt));
+ const belongs=(p,k)=>hash(k)&&(p.tags||[]).includes('proveniencia:'+k);
+ const scopedApproved=new Set(products.filter(p=>[...unique.keys()].some(k=>belongs(p,k))).map(p=>p.url+'|'+p.approval_receipt)).size;
+ const extracted=x=>{const j=x.mining;return ['awaiting_validation','archived'].includes(j?.state)&&hash(j.receipt_sha256)&&Array.isArray(j.products)&&j.products.length>0&&j.products.every(p=>hash(p.sha256)&&typeof p.url==='string')};
+ const validated=x=>{const k=keyOf(x),j=x.mining;return extracted(x)&&j.state==='archived'&&archiveKeys.has(k)&&j.products.every(p=>products.some(y=>belongs(y,k)&&y.url===p.url&&y.approval_receipt===p.sha256))};
+ const finished=all.filter(extracted),approved=all.filter(validated);
+ const running=all.filter(x=>x.mining?.state==='running');
+ const review=all.filter(x=>extracted(x)&&x.mining.state==='awaiting_validation');
+ const blocked=all.filter(x=>x.mining?.state==='blocked');
+ const uncertain=all.filter(x=>archiveKeys.has(keyOf(x))&&!x.mining||x.mining&&(!['running','awaiting_validation','archived','blocked'].includes(x.mining.state)||(['awaiting_validation','archived'].includes(x.mining.state)&&!extracted(x))||(x.mining.state==='archived'&&!validated(x)))).length;
+ const pending=all.filter(x=>!x.mining&&!archiveKeys.has(keyOf(x))).length,eligible=all.filter(x=>!x.mining&&validSha(x)&&!archiveKeys.has(keyOf(x)));
+ const units=all.reduce((n,x)=>n+(extracted(x)?5:x.mining?.state==='running'||x.mining?.state==='blocked'?inputUnits(x.mining):0),0);
+ const measured=total?Math.min(finished.length===total?100:99.9,Math.floor(1000*units/(total*5))/10):null;
+ const finalized=approved.length,finalPercent=total?Math.floor(1000*finalized/total)/10:null;
+ return {total,complete:finished.length,measured,finalized,finalPercent,running,blocked:blocked.length,uncertain,pending,eligible,review:review.length,archives:archiveKeys.size,approved:scopedApproved,registered:rows.length+archivedRows.length,unknown:[...unique.keys()].filter(k=>!hash(k)).length,all};
 }
 async function advanceBatch(rows){
  if(!batchScheduled||!batchScope||batchScope!==groupScope||batchDispatch||mode!=='mine'||!mining||!productFlow||mining.running>0)return;rows=scopedRows(rows);
@@ -75,10 +90,21 @@ async function advanceBatch(rows){
 function showBatch(rows){
  const b=batchInfo(rows),p=$('#r5-general-progress',root),pct=$('#r5-general-number',root),meta=$('#r5-mining-meta',root),focus=$('#r5-batch-focus',root);
  const available=!!mining&&!!productFlow;
- pct.textContent=!available?'—':b.measured==null?'—':percent(b.measured);
- if(!available||b.measured==null){p.removeAttribute('value');p.hidden=true}else{p.hidden=false;p.value=b.measured}
- p.setAttribute('aria-label','Progresso do lote por etapas verificadas');
- meta.textContent=!available?'Estado da mineração indisponível':b.total?((groupScope?'Lote '+groupTitle(groupScope):'Acervo total (consulta)')+' • '+b.complete+' / '+b.total+' fontes processadas'):'Fila sem originais cadastrados';
+ const live=available&&b.running.length>0;
+ pct.textContent=!available||b.finalPercent==null?'—':percent(b.finalPercent);
+ if(!available||b.finalPercent==null){p.removeAttribute('value');p.hidden=true}else{p.hidden=false;p.value=b.finalPercent}
+ p.setAttribute('aria-label','Conclusão do lote: fontes validadas e arquivadas');
+ meta.textContent=!available?'Estado da mineração indisponível':b.total?('Conclusão: '+b.finalized+' / '+b.total+' fontes validadas e arquivadas'):'Fila sem originais cadastrados';
+ const container=p.parentElement;
+ let ex=$('#r29-extraction',container);
+ if(!ex){ex=node('div',undefined,'r29-extraction');ex.id='r29-extraction';container.append(ex)}
+ ex.replaceChildren(node('span',available&&b.total?'Extração técnica: '+b.complete+' / '+b.total+' fontes · '+percent(b.measured)+' (etapas, não duração)':'Extração técnica: indisponível'));
+ if(available&&b.measured!==null){const bar=meter(b.measured);bar.setAttribute('aria-label','Extração técnica, por etapas verificadas');ex.append(bar)}
+ let liveLine=$('#r29-mining-state',container);
+ if(!liveLine){liveLine=node('strong',undefined,'r29-mining-state');liveLine.id='r29-mining-state';liveLine.setAttribute('role','status');container.append(liveLine)}
+ let line=!available?'SEM CONSULTA — não é possível confirmar atividade':!b.total?'FILA VAZIA — nenhuma fonte cadastrada':live?('EM EXECUÇÃO REPORTADA · '+b.running.length+' fonte(s) · '+(b.running[0].mining?.stage_label||'etapa sem descrição')+(batchScheduled?' · fila sequencial ativa':' · fila sequencial não agendada')):Number(mining?.running)>0?'SEM EXECUÇÃO NESTE GRUPO — motor ocupado em outra fonte':b.review?'AGUARDANDO VALIDAÇÃO — nenhuma fonte em processamento':b.uncertain?'REVISÃO NECESSÁRIA — evidência de conclusão incompleta':b.blocked?'BLOQUEADA — nenhuma fonte em processamento':b.finalized===b.total?'LOTE VALIDADO E ARQUIVADO — nenhuma fonte em processamento':batchScheduled?'AGENDADA — iniciando somente quando o motor estiver disponível':'AGUARDANDO INÍCIO — nenhuma fonte em processamento';
+ liveLine.dataset.state=!available?'unknown':live?'running':b.finalized===b.total&&b.total?'complete':b.review||b.uncertain?'review':b.blocked?'blocked':'idle';
+ liveLine.textContent=line;
  const current=b.running[0]||rows.find(x=>x.mining?.state==='awaiting_validation')||rows.find(x=>!x.mining)||rows[0];
  if(focus){focus.textContent=b.running.length?'Ver faixa em processamento':b.review?'Revisar resultado':current&&b.pending?'Selecionar próxima entrada':'Consultar fila';focus.disabled=!current;focus.onclick=()=>{if(current){choose(current.id);$('#r5-job-detail',root)?.scrollIntoView({block:'nearest'})}}}
  const batch=$('#r26-batch-run',root);
@@ -97,10 +123,11 @@ function showBatch(rows){
  if(bline){
   bline.replaceChildren(node('div',undefined,'r26-batch-counts'));
   const counts=bline.firstElementChild;
-  for(const [label,n] of [['Aguardando',b.pending],['Em processamento',b.running.length],['Para validar',b.review],['Arquivadas',b.archives],['Bloqueadas',b.blocked]]){const k=node('span',undefined,'r26-count');k.append(node('strong',String(n)),node('small',label));counts.append(k)}
-  bline.append(node('small',!available?'Nenhuma conclusão presumida.':b.total?('Etapas verificadas (5 por fonte, não duração). '+b.registered+' entradas registradas; '+b.total+' fontes'+(b.unknown?' (inclui '+b.unknown+' sem SHA publicado)':' únicas por SHA')+'. '+b.approved+' resultados aprovados.'+(batchScheduled?' • Sequência ativa enquanto nesta tela.':'')+(b.running.length&&!batchScheduled?' • Faixa atual em processamento; lote não agendado.':'')):'Fila ativa vazia; adicione originais locais.'));
+  for(const [label,n] of [['Aguardando início',b.pending],['Em processamento',b.running.length],['Para validar',b.review],['Validadas',b.finalized],['Bloqueadas',b.blocked]]){const k=node('span',undefined,'r26-count');k.append(node('strong',available?String(n):'—'),node('small',label));counts.append(k)}
+  bline.append(node('small',!available?'Nenhuma conclusão presumida.':b.total?(b.registered+' entradas registradas; '+b.total+' fontes'+(b.unknown?' (inclui '+b.unknown+' sem SHA publicado)':' únicas por SHA')+'. '+b.approved+' resultados aprovados com recibo; '+b.archives+' fontes no histórico.'+(b.uncertain?' · '+b.uncertain+' fonte(s) com evidência incompleta — revisar.':'')+(batchScheduled?' · sequência ativa enquanto nesta tela.':'')):'Fila ativa vazia; adicione originais locais.'));
+
  }
- if(mode==='mine'){if(b.running.length&&b.measured!==null)window.chrome?.webview?.postMessage('orfeu:mine-progress:'+Math.floor(b.measured));else window.chrome?.webview?.postMessage('orfeu:mine-idle')}
+ if(mode==='mine'){if(available&&b.running.length&&b.measured!==null)window.chrome?.webview?.postMessage('orfeu:mine-progress:'+Math.floor(b.measured));else window.chrome?.webview?.postMessage('orfeu:mine-idle')}
 }
 
 function draw(){
@@ -174,7 +201,7 @@ function draw(){
   if(x.group_label||x.manual_group)detail.append(node('span','Grupo indicado pelo usuário: '+(x.group_label||x.manual_group),'r26-group'));if(/\.(mp4|m4v|mov|webm|mkv|avi|mpeg|mpg)$/i.test(x.url))detail.append(node('small','Vídeo original preservado • análise da trilha de áudio local.','r5-note'));detail.append(node('strong','Entrada preservada · '+(job?.stage_label||'resultado ainda não produzido pela fila técnica')));
   const stage=node('section',undefined,'r15-stage');stage.setAttribute('aria-label','Etapa da faixa selecionada');
   if(job){
-   stage.append(node('strong',job.stage_label),node('span',job.error||'Etapa confirmada pelo motor local.'));
+   stage.append(node('strong',job.stage_label),node('span',job.state==='awaiting_validation'?'Extração técnica concluída; aguardando sua validação. Nenhum processamento em curso nesta fonte.':job.error||'Etapa confirmada pelo motor local.'));
    if(job.state==='running'){if(Number.isInteger(job.total_segments)&&job.total_segments>0){stage.append(meter(100*(job.completed_segments||0)/job.total_segments),node('small',(job.completed_segments||0)+' / '+job.total_segments+' unidades da etapa verificadas'))}else stage.append(meter(null),node('small','Operação em execução; sem percentual inferido.'))}
    if(job.state==='awaiting_validation'){stage.append(node('strong',job.products.length+' estimativas de pistas reais, com recibo verificado; não são identidades confirmadas.'));for(const a of job.products){const row=node('div',undefined,'r15-output');row.append(node('span',a.title),btn('Ouvir estimativa','outline',()=>window.__ORFEU.tocar(a.url,a.title)),node('small','SHA '+a.sha256.slice(0,12)+' · '+a.duration_s.toFixed(2)+' s · RMS '+(20*Math.log10(a.rms)).toFixed(1)+' dBFS'+(20*Math.log10(a.rms)<-50?' · sinal muito baixo, não confirma instrumento':'')));stage.append(row)}stage.append(btn('Validar resultados e arquivar entrada','mint',async()=>{if(!confirm('Aprovar as estimativas locais verificadas e arquivar o original na fila histórica?'))return;try{await miningCommand({action:'approve',sha:x.tech.sha});status('Resultados aprovados; original preservado no histórico.')}catch(e){status(e.message)}}))}
   }else{const start=btn('Iniciar mineração','mint',async()=>{if(!confirm('Autoriza separar estimativas de pistas deste original local? O arquivo original será preservado. Sem clonagem, geração ou treino.'))return;try{await miningCommand({action:'start',url:x.url});status('Mineração explicitamente solicitada.')}catch(e){status(e.message)}});start.id='r15-start-mining';start.disabled=!mining?.adapter_available||mining?.running>0;stage.append(start,node('small','Etapas: análise técnica, conversão, VAD, separação estimada, validação. Duração integral até 600 s; segmentos de até 4,5 s verificáveis, sem truncamento silencioso.'))}
@@ -197,7 +224,7 @@ function draw(){
  const note=node('textarea');note.id='r5-review-note';note.placeholder='Anotação consultiva opcional';note.value=review?.note||'';note.maxLength=1000;detail.append(note);
  const save=$('#r5-review-save',root);save.disabled=false;save.onclick=async()=>{try{await api('/api/r5/revisao',{id:x.id,decision:'decidir_depois',note:note.value});status('Revisão consultiva salva; nenhum aprendizado ou vínculo aplicado.');await refresh()}catch(e){status('Falha: '+e.message)}};
 }
-async function refresh(){if(busy)return;busy=true;try{data=await api('/api/r5/mineracao');await loadImportedCatalog();try{mining=await api('/api/r5/mining/status')}catch(_){mining=null}if(mode==='mine'){try{incremental=await api('/api/r5/incremental/status')}catch(_){incremental=null}try{data.rms_control=await api('/api/rms-controle/status')}catch(_){data.rms_control=null}}draw();if(mode==='mine')await advanceBatch(importRows())}catch(e){status('Sem consulta: '+e.message)}finally{busy=false}}
+async function refresh(){if(busy)return;busy=true;try{data=await api('/api/r5/mineracao');await loadImportedCatalog();try{mining=await api('/api/r5/mining/status')}catch(_){mining=null}if(mode==='mine'){try{incremental=await api('/api/r5/incremental/status')}catch(_){incremental=null}try{data.rms_control=await api('/api/rms-controle/status')}catch(_){data.rms_control=null}}draw();if(mode==='mine')await advanceBatch(importRows())}catch(e){mining=null;productFlow=null;if(data)draw();status('Sem consulta: '+e.message)}finally{busy=false}}
 function stop(){if(timer){clearInterval(timer);timer=null}batchScheduled=false;batchQueue=[];batchScope=''}
 function init(which){stop();mode=which;root=$('#scr-'+(mode==='mine'?'mineracaoR5':'revisaoR5')+' .r5-mining');selected=null;if(mode==='review')window.ORFEUSeparation?.mount($('.r5-mining-grid',root),{selectSource:()=>window.pywebview.api.select_hybrid_source()});
  $('#r5-back',root).onclick=()=>window.ORFEUFlow.go('biblioteca',mode==='mine'?'biblioteca':'mineracao');const add=$('#r5-add-jobs',root);if(add)add.onclick=()=>window.ORFEUFlow.go('biblioteca','importar');$('#r5-refresh-jobs',root).onclick=()=>{refresh();if(mode==='mine')loadImportedCatalog()};refresh();if(mode==='mine')loadImportedCatalog();if(mode==='mine')timer=setInterval(()=>{if(!root?.closest('.screen')?.classList.contains('active'))stop();else refresh()},1000)}

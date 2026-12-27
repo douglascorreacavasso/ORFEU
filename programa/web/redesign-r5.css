@@ -309,3 +309,11 @@ body.r5-library-active #scr-mineracaoR5.active .r26-mine #r5-mining-note{flex:no
 .r28-group-label{order:-3;display:flex;flex-direction:column;gap:3px;font-size:12px;color:#c4e3df;flex:none}
 .r28-group-label select{width:100%;min-width:0;background:#10303e;color:#edf9f5;border:1px solid #558b8a;padding:6px;border-radius:7px;font:inherit}
 .r26-mine .r5-mining-side #r5-add-jobs{order:-2}.r26-mine .r26-failures{order:-1}
+
+/* R29: separate extraction, validation and motor state. */
+.r26-mine .r29-extraction{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr);gap:3px;min-width:0}
+.r26-mine .r29-extraction span{font-size:12px;color:#bce2df;overflow-wrap:anywhere}
+.r26-mine .r29-extraction progress{height:7px}
+.r26-mine .r29-mining-state{grid-column:1/-1;font-size:12px;line-height:1.25;padding:4px 6px;border-left:3px solid #5f8999;color:#b8c8cc;overflow-wrap:anywhere}
+.r26-mine .r29-mining-state[data-state="running"],.r26-mine .r29-mining-state[data-state="complete"]{border-color:#10e9d5;color:#9cf4e8}
+.r26-mine .r29-mining-state[data-state="review"],.r26-mine .r29-mining-state[data-state="blocked"],.r26-mine .r29-mining-state[data-state="unknown"]{border-color:#e6bf67;color:#f4d999}
