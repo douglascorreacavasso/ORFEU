@@ -1,7 +1,7 @@
 (()=>{'use strict';
 const $=(s,e=document)=>e.querySelector(s),$$=(s,e=document)=>Array.from(e.querySelectorAll(s));let root=null,timer=null,data=null,selected=null,mode='mine',busy=false;
 const node=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e};
-const importedByUrl=new Map();let incremental=null;let productFlow=null;let mining=null;let recentImports=[],importFailures=[];let historyOpen=false,technicalOpen=false,failuresOpen=false,archiveOpen=false;let batchQueue=[],batchScheduled=false,batchDispatch=false;
+const importedByUrl=new Map();let incremental=null;let productFlow=null;let mining=null;let recentImports=[],importFailures=[];let historyOpen=false,technicalOpen=false,failuresOpen=false,archiveOpen=false;let batchQueue=[],batchScheduled=false,batchDispatch=false;let groupScope="";let batchScope="";
 const safeImportAudio=u=>typeof u==='string'&&/^\/gerados\/[^/?#]+\.(wav|mp3|flac|ogg|opus|m4a|aac|aiff?|wma|mp4|m4v|mov|webm|mkv|avi|mpeg|mpg)$/i.test(u);
 const safeImportCover=u=>typeof u==='string'&&/^\/gerados\/[^/?#]+\.(png|jpeg|jpg|webp)$/i.test(u);
 function importedRecord(x,prior={}){
@@ -34,26 +34,41 @@ function inputUnits(job){
  const partial=stage>=2&&Number.isInteger(total)&&total>0&&Number.isInteger(completed)?Math.min(1,Math.max(0,completed/total)):0;
  return Math.min(4.999,stage+partial);
 }
+const groupLabel=x=>x.group_label||x.source_metadata?.group_label||((x.tags||[]).find(t=>typeof t==='string'&&t.startsWith('grupo_usuario:'))||'').slice(14)||'';
+const groupKey=x=>groupLabel(x)?'group:'+groupLabel(x):'ungrouped';
+const groupTitle=k=>k==='ungrouped'?'Sem grupo manual':k.startsWith('group:')?k.slice(6):'Todas as entradas (consulta)';
+const sourceKey=x=>x.tech?.sha||x.source_sha256||x.source_metadata?.source_sha256||x.mining?.source_sha256||'';
+const validSha=x=>/^[a-f0-9]{64}$/.test(sourceKey(x));
+const scopedRows=rows=>groupScope?rows.filter(x=>groupKey(x)===groupScope):rows;
+function updateGroupSelector(rows){
+ const selector=$('#r28-mining-group',root);if(!selector)return;
+ const keys=[...new Set([...rows,...(productFlow?.archived_inputs||[])].map(groupKey))].sort();
+ const signature=JSON.stringify(keys);if(selector.dataset.signature!==signature){selector.dataset.signature=signature;selector.replaceChildren(new Option('Todas as entradas • consulta, sem lote',''));for(const k of keys)selector.append(new Option(groupTitle(k),k))}
+ if(groupScope&&!keys.includes(groupScope)){groupScope='';batchScheduled=false;batchQueue=[];batchScope=''}
+ selector.value=groupScope;
+ selector.onchange=()=>{if(groupScope!==selector.value){groupScope=selector.value;batchScheduled=false;batchQueue=[];batchScope='';selected=null;status(groupScope?'Grupo selecionado: '+groupTitle(groupScope)+'. Nenhuma próxima faixa iniciada até autorização.':'Consulta geral; lote não autorizado.');draw()}};
+}
 function batchInfo(rows){
  const c=productFlow?.counts||{},techByUrl=new Map((incremental?.items||[]).map(x=>[x.url,x]));
- const keyOf=x=>x.tech?.sha||x.source_sha256||x.mining?.source_sha256||techByUrl.get(x.url)?.sha||x.url;
- const archived=new Map();for(const x of productFlow?.archived_inputs||[])archived.set(keyOf(x),x);
+ const keyOf=x=>sourceKey(x)||techByUrl.get(x.url)?.sha||x.url;
+ const archivedRows=scopedRows(productFlow?.archived_inputs||[]);const archived=new Map();for(const x of archivedRows)archived.set(keyOf(x),x);
  const unique=new Map();for(const x of rows){const k=keyOf(x);if(archived.has(k))continue;if(!unique.has(k)||(!unique.get(k).mining&&x.mining))unique.set(k,x)}
  const all=[...unique.values()],archives=archived.size,finished=all.filter(x=>x.mining?.state==='awaiting_validation'||x.mining?.state==='archived').length;
  const running=all.filter(x=>x.mining?.state==='running'),blocked=all.filter(x=>x.mining?.state==='blocked').length;
  const pending=all.length-running.length-finished-blocked,total=all.length+archives;
  const units=all.reduce((n,x)=>n+inputUnits(x.mining),archives*5);
  const complete=finished+archives,measured=total?Math.min(complete===total?100:99.9,Math.floor(1000*units/(total*5))/10):null;
- return {total,complete,measured,running,blocked,pending,review:finished,archives,approved:Number(c.approved)||0,registered:rows.length+(productFlow?.archived_inputs?.length||0),unknown:[...unique.keys()].filter(k=>String(k).startsWith('/')).length,all};
+ const eligible=all.filter(x=>!x.mining&&validSha(x));const keys=new Set([...unique.keys(),...archived.keys()]);const scopedApproved=groupScope?(productFlow?.approved||[]).filter(x=>(x.tags||[]).some(t=>typeof t==='string'&&t.startsWith('proveniencia:')&&keys.has(t.slice(13)))).length:Number(c.approved)||0;
+ return {total,complete,measured,running,blocked,pending,eligible,review:finished,archives,approved:scopedApproved,registered:rows.length+archivedRows.length,unknown:[...unique.keys()].filter(k=>String(k).startsWith('/')).length,all};
 }
 async function advanceBatch(rows){
- if(!batchScheduled||batchDispatch||mode!=='mine'||!mining||!productFlow||mining.running>0)return;
+ if(!batchScheduled||!batchScope||batchScope!==groupScope||batchDispatch||mode!=='mine'||!mining||!productFlow||mining.running>0)return;rows=scopedRows(rows);
  const candidates=new Map(rows.map(x=>[x.url,x]));
- while(batchQueue.length){const u=batchQueue[0],x=candidates.get(u);if(x&&!x.mining)break;batchQueue.shift()}
+ while(batchQueue.length){const item=batchQueue[0],x=candidates.get(item.url);if(x&&!x.mining){if(groupKey(x)!==batchScope||sourceKey(x)!==item.sha){batchScheduled=false;batchQueue=[];status('Lote suspenso: grupo ou SHA mudou.');draw();return}break}batchQueue.shift()}
  if(!batchQueue.length){batchScheduled=false;status('Lote: nenhuma nova entrada autorizada permanece. Revise os resultados ou bloqueios.');draw();return}
- const url=batchQueue[0];const x=candidates.get(url);if(!x||!mining.adapter_available){batchScheduled=false;status('Lote suspenso: motor local indisponível.');draw();return}
+ const url=batchQueue[0].url;const x=candidates.get(url);if(!x||!mining.adapter_available){batchScheduled=false;status('Lote suspenso: motor local indisponível.');draw();return}
  batchDispatch=true;
- try{const r=await fetch('/api/r5/mining/command',{method:'POST',headers:{'Content-Type':'application/json','X-ORFEU-MINING-CSRF':mining.csrf},body:JSON.stringify({action:'start',url,confirmed:true})});const j=await r.json();if(!r.ok)throw Error(j.error||'Entrada recusada');mining=j;batchQueue.shift();selected=x.id;status('Lote: próxima entrada iniciada pelo motor local.');}
+ try{const r=await fetch('/api/r5/mining/command',{method:'POST',headers:{'Content-Type':'application/json','X-ORFEU-MINING-CSRF':mining.csrf},body:JSON.stringify({action:'start_scoped',url,confirmed:true,expected_sha:batchQueue[0].sha,group_scope:batchScope})});const j=await r.json();if(!r.ok)throw Error(j.error||'Entrada recusada');mining=j;batchQueue.shift();selected=x.id;status('Lote: próxima entrada iniciada pelo motor local.');}
  catch(e){batchScheduled=false;status('Lote suspenso: '+e.message+' • original preservado.')}
  finally{batchDispatch=false;draw()}
 }
@@ -63,19 +78,19 @@ function showBatch(rows){
  pct.textContent=!available?'—':b.measured==null?'—':percent(b.measured);
  if(!available||b.measured==null){p.removeAttribute('value');p.hidden=true}else{p.hidden=false;p.value=b.measured}
  p.setAttribute('aria-label','Progresso do lote por etapas verificadas');
- meta.textContent=!available?'Estado da mineração indisponível':b.total?('Mineração do lote • '+b.complete+' / '+b.total+' fontes processadas'):'Fila sem originais cadastrados';
+ meta.textContent=!available?'Estado da mineração indisponível':b.total?((groupScope?'Lote '+groupTitle(groupScope):'Acervo total (consulta)')+' • '+b.complete+' / '+b.total+' fontes processadas'):'Fila sem originais cadastrados';
  const current=b.running[0]||rows.find(x=>x.mining?.state==='awaiting_validation')||rows.find(x=>!x.mining)||rows[0];
  if(focus){focus.textContent=b.running.length?'Ver faixa em processamento':b.review?'Revisar resultado':current&&b.pending?'Selecionar próxima entrada':'Consultar fila';focus.disabled=!current;focus.onclick=()=>{if(current){choose(current.id);$('#r5-job-detail',root)?.scrollIntoView({block:'nearest'})}}}
  const batch=$('#r26-batch-run',root);
  if(batch){
   batch.textContent=batchScheduled?'Pausar após faixa atual':b.running.length?'Continuar com pendentes':'Iniciar lote pendente';
-  batch.disabled=!available||batchDispatch||(!batchScheduled&&(!b.pending||!mining.adapter_available));
+  batch.disabled=!available||!groupScope||batchDispatch||(!batchScheduled&&(!b.eligible.length||!mining.adapter_available));
   batch.onclick=async()=>{
    if(batchScheduled){batchScheduled=false;batchQueue=[];status('Agendamento do lote pausado; a faixa atual termina normalmente.');draw();return}
-   const next=b.all.filter(x=>!x.mining);
+   const next=b.eligible;if(!groupScope)return;
    if(!next.length)return;
-   if(!confirm('Iniciar separação local sequencial de '+next.length+' fontes pendentes selecionadas deste lote? Originais preservados; estimativas aguardam aprovação. Sem clonagem, geração ou treino. A sequência pausa ao sair da tela; a faixa em curso termina.'))return;
-   batchQueue=next.map(x=>x.url);batchScheduled=true;status('Lote autorizado: '+batchQueue.length+' fontes pendentes.');draw();await advanceBatch(rows);
+   if(!confirm('Iniciar separação local sequencial de '+next.length+' fontes SHA únicas do grupo '+groupTitle(groupScope)+'? A lista atual será congelada; nenhum outro grupo será iniciado. Originais preservados; estimativas aguardam aprovação. Sem clonagem, geração ou treino. A sequência pausa ao sair da tela; a faixa em curso termina.'))return;
+   batchScope=groupScope;batchQueue=next.map(x=>({url:x.url,sha:sourceKey(x)}));batchScheduled=true;status('Lote autorizado: '+batchQueue.length+' fontes do grupo '+groupTitle(batchScope)+'.');draw();await advanceBatch(rows);
   }
  }
  const bline=$('#r5-flow-stage',root);
@@ -130,11 +145,11 @@ function draw(){
   const hist=incremental?.history;const separate=node('small',hist?.available?'Histórico verificado: '+hist.done+' medições; '+hist.blocked+' quarentena. C1/C2/C3: '+['C1','C2','C3'].map(k=>k+' '+hist.tiers[k].done).join(' · '):'Histórico independente indisponível.','r5-note');separate.id='r5-rms-long-C1-unverified';area.append(separate);
  }
  if(mode==='mine'){
- const rows=importRows(),done=rows.filter(x=>x.tech?.state==='complete').length;
- const unique=new Map(rows.filter(x=>x.tech).map(x=>[x.tech.sha,x.tech]));
+ const allRows=importRows();updateGroupSelector(allRows);const rows=scopedRows(allRows),done=allRows.filter(x=>x.tech?.state==='complete').length;
+ const unique=new Map(allRows.filter(x=>x.tech).map(x=>[x.tech.sha,x.tech]));
  const c={};for(const x of unique.values())c[x.state]=(c[x.state]||0)+1;
- const u=rows.filter(x=>!x.tech).length;
- technical.querySelector('summary').textContent='Medições técnicas RMS / pico • '+done+' / '+rows.length+' originais vinculados';
+ const u=allRows.filter(x=>!x.tech).length;
+ technical.querySelector('summary').textContent='Medições técnicas RMS / pico • '+done+' / '+allRows.length+' originais vinculados (acervo inteiro)';
  technicalBody.replaceChildren(node('p','Apenas análise de áudio: '+(c.complete||0)+' fontes únicas concluídas; '+(c.running||0)+' em análise; '+(c.pending||0)+' pendentes; '+(c.quarantine||0)+' em quarentena; '+u+' entradas ainda sem recibo. Não produz pistas.'));
  const pause=btn('Iniciar medições técnicas','outline',async()=>{try{const r=await fetch('/api/r5/incremental/command',{method:'POST',headers:{'Content-Type':'application/json','X-ORFEU-TECH-CSRF':incremental.csrf},body:JSON.stringify({action:incremental.mode==='running'?'pause':'start'})});const v=await r.json();if(!r.ok)throw Error(v.error);incremental=v;await refresh()}catch(e){status(e.message)}});pause.id='r5-pause';
  const m=incremental?.mode;pause.textContent=m==='running'?'Pausar medições técnicas':m==='pausing'?'Pausando após faixa atual':m==='paused'||m==='resource_wait'?'Retomar medições técnicas':'Iniciar medições técnicas';pause.disabled=!incremental||incremental.foreign_owner||m==='pausing'||(m!=='running'&&!u&&!(incremental?.counts?.pending>0));
@@ -143,8 +158,8 @@ function draw(){
  showBatch(rows);
  }
  if(mode==='review'&&productFlow){let v=$('#r5-product-validation',root);if(!v){v=node('section',undefined,'r5-flow-stage');v.id='r5-product-validation';$('.r5-mining-sticky',root).append(v)}v.replaceChildren(node('strong','Resultados locais aguardando validação: '+productFlow.awaiting_validation.length));for(const x of productFlow.awaiting_validation){const row=node('div',undefined,'r5-validation-row');row.append(node('span',x.nome),btn('Aprovar resultado existente','outline',async()=>{if(!window.confirm('Confirmar aprovação deste resultado produzido localmente?'))return;try{const r=await fetch('/api/r5/catalogo/validar-resultado',{method:'POST',headers:{'Content-Type':'application/json','X-ORFEU-RESULT-CSRF':productFlow.csrf},body:JSON.stringify({id:x.candidate_id,confirmed:true})});const d=await r.json();if(!r.ok)throw Error(d.error);status('Resultado aprovado e publicado na biblioteca.');await loadImportedCatalog();draw()}catch(e){status(e.message)}}));v.append(row)}if(!productFlow.awaiting_validation.length)v.append(node('small','Nenhum resultado produzido aguarda aprovação. Registros RMS são somente técnicos.'));}
- const list=mode==='review'?rs:rs.concat(t.current?[{id:'current',name:t.current,state:t.state,stage:t.stage,qa_fixture:data.qa_fixture}]:[]);
- if(mode==='mine'){for(const j of jobs)list.push({...j,id:'job:'+j.id,qa_fixture:data.qa_fixture,technical:true});list.unshift(...importRows())}
+ const list=mode==='review'?rs:groupScope?[]:rs.concat(t.current?[{id:'current',name:t.current,state:t.state,stage:t.stage,qa_fixture:data.qa_fixture}]:[]);
+ if(mode==='mine'){if(!groupScope)for(const j of jobs)list.push({...j,id:'job:'+j.id,qa_fixture:data.qa_fixture,technical:true});list.unshift(...scopedRows(importRows()))}
  if(!list.some(r=>r.id===selected))selected=list.find(r=>r.mining?.state==='running')?.id||list[0]?.id||null;
  for(const [i,x] of list.entries()){const existing=kept.get(String(x.id));const article=existing||node('button',undefined,'r5-job-card');article.className='r5-job-card'+(selected===x.id?' on':'');article.dataset.jobId=String(x.id);article.type='button';article.onclick=()=>choose(x.id);const sig=JSON.stringify([x.name,x.cover,x.qa_fixture,x.imported,x.mining?.stage_label,x.tech?.state,x.technical,x.state,x.duration,x.group_label,x.percent,x.stage]);if(article.dataset.signature!==sig){article.dataset.signature=sig;const c=cover(x),body=node('div');body.append(node('strong',x.name),node('span',x.imported?(x.mining?.stage_label||({'pending':'Pendente','running':'Em análise','complete':'Técnica concluída','quarantine':'Quarentena'}[x.tech?.state]||'Aguardando inclusão')+' · Original preservado'):x.imported?'Original importado • sem análise de pistas':x.technical?'Fila técnica · '+x.state:x.state==='ok'?'Concluído / a revisar':x.state));if(x.imported){body.append(node('small',formatDuration(x.duration)),node('small',safeImportCover(x.cover)?'Capa cadastrada':'Capa não cadastrada'));if(x.group_label)body.append(node('small','Grupo: '+x.group_label))}else if(x.technical)body.append(meter(x.percent),node('small',percent(x.percent)));else if(x.id==='current')body.append(node('small','Etapa: '+(x.stage||'—')+' · percentual individual não publicado'));else body.append(node('small',x.state==='ok'?'Resultado registrado':'Sem resultado concluído'));article.replaceChildren(c,body)}if(queue.children[i]!==article)queue.insertBefore(article,queue.children[i]||null);kept.delete(String(x.id))}for(const e of kept.values())e.remove();
  if(!list.length&&mode==='mine')queue.append(node('p','Fila ativa vazia. Originais finalizados estão no histórico, resultados aprovados na biblioteca.','r5-job-empty'));else if(!list.length)queue.append(node('p',mode==='review'?'Nenhum resultado disponível nesta raiz.':(ext.available?(ext.active?'Fila nativa independente vazia; mineração RMS ativa acima.':'Fila nativa independente vazia; status RMS acima.'):'Fila nativa vazia; nenhum motor nativo foi iniciado.'),'r5-job-empty'));
@@ -162,7 +177,7 @@ function draw(){
    stage.append(node('strong',job.stage_label),node('span',job.error||'Etapa confirmada pelo motor local.'));
    if(job.state==='running'){if(Number.isInteger(job.total_segments)&&job.total_segments>0){stage.append(meter(100*(job.completed_segments||0)/job.total_segments),node('small',(job.completed_segments||0)+' / '+job.total_segments+' unidades da etapa verificadas'))}else stage.append(meter(null),node('small','Operação em execução; sem percentual inferido.'))}
    if(job.state==='awaiting_validation'){stage.append(node('strong',job.products.length+' estimativas de pistas reais, com recibo verificado; não são identidades confirmadas.'));for(const a of job.products){const row=node('div',undefined,'r15-output');row.append(node('span',a.title),btn('Ouvir estimativa','outline',()=>window.__ORFEU.tocar(a.url,a.title)),node('small','SHA '+a.sha256.slice(0,12)+' · '+a.duration_s.toFixed(2)+' s · RMS '+(20*Math.log10(a.rms)).toFixed(1)+' dBFS'+(20*Math.log10(a.rms)<-50?' · sinal muito baixo, não confirma instrumento':'')));stage.append(row)}stage.append(btn('Validar resultados e arquivar entrada','mint',async()=>{if(!confirm('Aprovar as estimativas locais verificadas e arquivar o original na fila histórica?'))return;try{await miningCommand({action:'approve',sha:x.tech.sha});status('Resultados aprovados; original preservado no histórico.')}catch(e){status(e.message)}}))}
-  }else{const start=btn('Iniciar mineração','mint',async()=>{if(!confirm('Autoriza separar estimativas de pistas deste original local? O arquivo original será preservado. Sem clonagem, geração ou treino.'))return;try{await miningCommand({action:'start',url:x.url});status('Mineração explicitamente solicitada.')}catch(e){status(e.message)}});start.id='r15-start-mining';start.disabled=!mining?.adapter_available||mining?.running>0;stage.append(start,node('small','Etapas: análise técnica, conversão, VAD, separação estimada, validação. Até 180 s; segmentos de até 4,5 s.'))}
+  }else{const start=btn('Iniciar mineração','mint',async()=>{if(!confirm('Autoriza separar estimativas de pistas deste original local? O arquivo original será preservado. Sem clonagem, geração ou treino.'))return;try{await miningCommand({action:'start',url:x.url});status('Mineração explicitamente solicitada.')}catch(e){status(e.message)}});start.id='r15-start-mining';start.disabled=!mining?.adapter_available||mining?.running>0;stage.append(start,node('small','Etapas: análise técnica, conversão, VAD, separação estimada, validação. Duração integral até 600 s; segmentos de até 4,5 s verificáveis, sem truncamento silencioso.'))}
   detail.append(stage);
   detail.append(node('p',formatDuration(x.duration),'r5-note'),node('strong','Original preservado • pronto para consulta técnica'));
   if(x.tech?.error)detail.append(node('p',x.tech.error,'r5-note'));if(x.tech?.metrics?.reused)detail.append(node('p','Recibo histórico reutilizado; nenhuma nova medição.','r5-note'));
@@ -183,10 +198,10 @@ function draw(){
  const save=$('#r5-review-save',root);save.disabled=false;save.onclick=async()=>{try{await api('/api/r5/revisao',{id:x.id,decision:'decidir_depois',note:note.value});status('Revisão consultiva salva; nenhum aprendizado ou vínculo aplicado.');await refresh()}catch(e){status('Falha: '+e.message)}};
 }
 async function refresh(){if(busy)return;busy=true;try{data=await api('/api/r5/mineracao');await loadImportedCatalog();try{mining=await api('/api/r5/mining/status')}catch(_){mining=null}if(mode==='mine'){try{incremental=await api('/api/r5/incremental/status')}catch(_){incremental=null}try{data.rms_control=await api('/api/rms-controle/status')}catch(_){data.rms_control=null}}draw();if(mode==='mine')await advanceBatch(importRows())}catch(e){status('Sem consulta: '+e.message)}finally{busy=false}}
-function stop(){if(timer){clearInterval(timer);timer=null}batchScheduled=false;batchQueue=[]}
+function stop(){if(timer){clearInterval(timer);timer=null}batchScheduled=false;batchQueue=[];batchScope=''}
 function init(which){stop();mode=which;root=$('#scr-'+(mode==='mine'?'mineracaoR5':'revisaoR5')+' .r5-mining');selected=null;if(mode==='review')window.ORFEUSeparation?.mount($('.r5-mining-grid',root),{selectSource:()=>window.pywebview.api.select_hybrid_source()});
  $('#r5-back',root).onclick=()=>window.ORFEUFlow.go('biblioteca',mode==='mine'?'biblioteca':'mineracao');const add=$('#r5-add-jobs',root);if(add)add.onclick=()=>window.ORFEUFlow.go('biblioteca','importar');$('#r5-refresh-jobs',root).onclick=()=>{refresh();if(mode==='mine')loadImportedCatalog()};refresh();if(mode==='mine')loadImportedCatalog();if(mode==='mine')timer=setInterval(()=>{if(!root?.closest('.screen')?.classList.contains('active'))stop();else refresh()},1000)}
-function render(which){const review=which==='review';return ['<div class="r5-mining '+(review?'r26-review':'r26-mine')+'"><div class="r5-mining-sticky"><button class="r5-back" id="r5-back">← '+(review?'Voltar à mineração':'Voltar à biblioteca')+'</button><header class="r5-mining-head"><h1>'+(review?'Revisar resultados':'Mineração de músicas')+'</h1><div class="r5-mining-progress"><span id="r5-mining-meta"></span><strong id="r5-general-number"></strong><progress id="r5-general-progress" max="100" value="0"></progress></div>',review?'<button class="mint" id="r5-review-save" disabled>Salvar revisão</button>':'<div class="r26-batch-actions"><button class="mint" id="r26-batch-run" disabled>Iniciar lote pendente</button><button class="outline" id="r5-batch-focus" disabled>Consultar fila</button></div>','</header></div><div class="r5-mining-grid"><section class="r5-mining-side"><h2>'+(review?'Músicas analisadas':'Fila de músicas')+'</h2><div id="r5-jobs"></div><span class="r5-spacer"></span>',review?'':'<p class="r5-note">Selecione uma entrada para iniciar mineração ou consultar o histórico.</p><button class="mint" id="r5-add-jobs">＋ Adicionar músicas</button>','<button class="outline" id="r5-refresh-jobs">Atualizar estado</button></section><section class="r5-mining-detail" id="r5-job-detail"></section></div><div id="r5-mining-note" role="status"></div></div>'].join('')}
+function render(which){const review=which==='review';return ['<div class="r5-mining '+(review?'r26-review':'r26-mine')+'"><div class="r5-mining-sticky"><button class="r5-back" id="r5-back">← '+(review?'Voltar à mineração':'Voltar à biblioteca')+'</button><header class="r5-mining-head"><h1>'+(review?'Revisar resultados':'Mineração de músicas')+'</h1><div class="r5-mining-progress"><span id="r5-mining-meta"></span><strong id="r5-general-number"></strong><progress id="r5-general-progress" max="100" value="0"></progress></div>',review?'<button class="mint" id="r5-review-save" disabled>Salvar revisão</button>':'<div class="r26-batch-actions"><button class="mint" id="r26-batch-run" disabled>Iniciar lote pendente</button><button class="outline" id="r5-batch-focus" disabled>Consultar fila</button></div>','</header></div><div class="r5-mining-grid"><section class="r5-mining-side"><h2>'+(review?'Músicas analisadas':'Fila de músicas')+'</h2><div id="r5-jobs"></div><span class="r5-spacer"></span>',review?'':'<label class="r28-group-label">Grupo de mineração<select id="r28-mining-group" aria-label="Grupo de mineração"><option value="">Todas as entradas • consulta, sem lote</option></select></label><p class="r5-note">Selecione uma entrada para iniciar mineração ou consultar o histórico.</p><button class="mint" id="r5-add-jobs">＋ Adicionar músicas</button>','<button class="outline" id="r5-refresh-jobs">Atualizar estado</button></section><section class="r5-mining-detail" id="r5-job-detail"></section></div><div id="r5-mining-note" role="status"></div></div>'].join('')}
 window.ORFEUMineracaoR5={mine:{icon:'▤',nome:'Mineração',render:()=>render('mine'),init:()=>init('mine')},review:{icon:'✓',nome:'Revisão',render:()=>render('review'),init:()=>init('review')},stop,rememberImports};
 })();
 

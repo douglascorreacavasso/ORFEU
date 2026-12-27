@@ -35,6 +35,8 @@ def register_visual(app, qa=False):
     register_mining_pipeline(app,root,MV._ffmpeg)
     from hybrid_speech_bridge_r5 import register_speech
     register_speech(app,root)
+    from voice_reference_r27 import register as register_voice_reference
+    register_voice_reference(app,root,MV._ffmpeg)
     from ops_review_desktop_r5 import register_ops_review
     register_ops_review(app,root)
     from ops_review_desktop_r5 import flags

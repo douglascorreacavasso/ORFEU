@@ -34,6 +34,6 @@ function render(c){ctx=c;const a=area();if(!a)return false;const active=['Vozes'
  if(editState){const im=ctx.images.find(x=>x.id===editState.image_id),item=ctx.items.find(x=>x.candidate_id===editState.item_id);if(im&&item){coverEditor(im,item);return true}}
  if(selection&&ctx.filter!=='Imagens'&&ctx.filter!=='Favoritos'){const x=ctx.items.find(x=>x.candidate_id===selection);if(x){showDetails(x);return true}}
  drawContent(true);return true}
-function add(){if(ctx?.filter==='Imagens')importImage();else if(ctx?.filter==='Vozes')window.irPara('voz');else if(ctx?.filter==='Instrumentos')window.irPara('lab');else return false;return true}
+function add(){if(ctx?.filter==='Imagens')importImage();else if(ctx?.filter==='Vozes'){if(window.ORFEUVoiceR27)window.ORFEUVoiceR27.open(ctx.refresh);else window.irPara('voz');}else if(ctx?.filter==='Instrumentos')window.irPara('lab');else return false;return true}
 window.ORFEUCatalogoR5={render,add};
 })();

@@ -97,7 +97,7 @@ def register(app,data):
         with LOCK:
             items,_=inventory();receipts=workflow_load()
             for p in products:
-                x=next((x for x in items if x.get('url')==p['url'] and 'r15' in (x.get('tags') or [])),None)
+                x=next((x for x in items if x.get('url')==p['url'] and any(t in (x.get('tags') or []) for t in ('r15','r27-voice-reference'))),None)
                 st=product_stat(x) if x else None
                 if not st or artifact_sha(st[0])!=p['sha256'] or product_stat(x)[1]!=st[1]:raise ValueError('Artefato não verificável')
                 receipts[x['candidate_id']]={'status':'approved','stat':st[1],'sha256':p['sha256'],'approved_utc':time.time(),'confirmed_by_user':True}
