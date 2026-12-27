@@ -1,0 +1,103 @@
+{
+  "nome": "Padroes Lexicais Fala",
+  "versao": "0.1.0",
+  "categoria": "audio",
+  "origem": "proprio",
+  "descricao": "Candidatos de repeticao, hesitacao, marcador discursivo e intervalo, a partir de ASR independente; nao infere estado mental.",
+  "entradas": [
+    {
+      "nome": "words",
+      "tipo": "lista",
+      "obrigatorio": true
+    },
+    {
+      "nome": "language",
+      "tipo": "texto",
+      "obrigatorio": true
+    },
+    {
+      "nome": "minimum_confidence",
+      "tipo": "numero",
+      "obrigatorio": true
+    },
+    {
+      "nome": "authorized",
+      "tipo": "booleano",
+      "obrigatorio": true
+    },
+    {
+      "nome": "speech_only",
+      "tipo": "booleano",
+      "obrigatorio": true
+    }
+  ],
+  "saidas": [
+    {
+      "nome": "status",
+      "tipo": "texto"
+    },
+    {
+      "nome": "events",
+      "tipo": "lista"
+    },
+    {
+      "nome": "identity_certified",
+      "tipo": "booleano"
+    }
+  ],
+  "parametros": [],
+  "capacidades": [
+    "padroes-lexicais-fala"
+  ],
+  "limites": {
+    "ms_por_chamada": 1800,
+    "memoria_mb": 256,
+    "rede": false
+  },
+  "exemplos": [
+    {
+      "entrada": {
+        "words": [],
+        "language": "pt",
+        "minimum_confidence": 0.45,
+        "authorized": true,
+        "speech_only": true
+      },
+      "esperado": {
+        "status": "candidates",
+        "events": [],
+        "identity_certified": false
+      }
+    },
+    {
+      "entrada": {
+        "words": [
+          {
+            "word": "bora",
+            "start": 0,
+            "end": 0.3,
+            "confidence": 0.9
+          }
+        ],
+        "language": "pt",
+        "minimum_confidence": 0.45,
+        "authorized": true,
+        "speech_only": true
+      },
+      "esperado": {
+        "status": "candidates",
+        "events": [
+          {
+            "kind": "colloquial_word_candidate",
+            "token": "bora",
+            "start": 0,
+            "end": 0.3,
+            "asr_confidence": 0.9,
+            "classification": "candidate"
+          }
+        ]
+      }
+    }
+  ],
+  "licenca": "propria do autor"
+}

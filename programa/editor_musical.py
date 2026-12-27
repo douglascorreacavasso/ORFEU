@@ -68,7 +68,7 @@ def colar_regiao(ff, src, candidate, dst, a, b, sr=44100):
 def _effect_filter(op, value, seconds):
     bounds={"gain":(-30,12),"lowpass":(200,18000),"highpass":(30,3000),
             "eq_low":(-12,12),"eq_high":(-12,12),"compress":(-45,-5),
-            "denoise":(3,24),"pan":(-1,1),"normalize":(-18,-1)}
+            "denoise":(3,24),"pan":(-1,1),"normalize":(-18,-1),"pitch":(-3,3)}
     if op in bounds:
         value=float(value);lo,hi=bounds[op]
         if not math.isfinite(value) or not lo<=value<=hi:raise ValueError("Parâmetro do efeito inválido.")
@@ -79,7 +79,7 @@ def _effect_filter(op, value, seconds):
              "eq_low":lambda:f"bass=g={value}:f=120","eq_high":lambda:f"treble=g={value}:f=4000",
              "compress":lambda:f"acompressor=threshold={10**(value/20)}:ratio=4:attack=10:release=150",
              "denoise":lambda:f"afftdn=nr={value}","deesser":lambda:"deesser=i=0.5:m=0.5:f=0.5",
-             "reverse":lambda:"areverse",
+             "reverse":lambda:"areverse","pitch":lambda:f"rubberband=tempo=1:pitch={2**(value/12):.9f}:formant=preserved:window=long:transients=smooth:detector=soft:channels=together",
              "pan":lambda:f"pan=stereo|c0={min(1,1-value)}*c0|c1={min(1,1+value)}*c1"}
     if op not in filters:raise ValueError("Efeito desconhecido.")
     return filters[op]()
@@ -129,6 +129,34 @@ def efeito_regiao(ff,src,dst,a,b,op,value,stem=None,sr=44100):
     result[lo:hi]+=_fade_delta((changed-region).copy(),sr)
     if not np.isfinite(result).all():raise ValueError("Efeito produziu amostras inválidas.")
     _write_pcm(ff,dst,result,sr)
+
+def retime_regiao(ff,src,dst,a,b,new_seconds,sr=44100):
+    # Non-destructive edit of an explicitly selected interval of a local user audio.
+    # No new melody or waveform is sourced, and all decoded frames outside the interval are preserved.
+    import numpy as np
+    original=_pcm(ff,src,sr);lo,hi=_bounds(original,a,b,sr)
+    old=(hi-lo)/sr;new_seconds=float(new_seconds)
+    if not math.isfinite(new_seconds) or not .2<=old<=60 or not .7<=new_seconds/old<=1.5:
+        raise ValueError("Duração deve ficar entre 70% e 150% de um intervalo de 0,2 a 60 s.")
+    region=original[lo:hi].copy();tempo=old/new_seconds
+    if abs(tempo-1)<1e-8:changed=region
+    else:
+        af=f"rubberband=tempo={tempo:.9f}:pitch=1:formant=preserved:window=short:transients=mixed"
+        proc=subprocess.run([ff,"-nostdin","-v","error","-f","f32le","-ar",str(sr),"-ac","2","-i","pipe:0","-af",af,"-f","f32le","pipe:1"],input=region.astype("<f4").tobytes(),capture_output=True,check=True,timeout=180)
+        changed=np.frombuffer(proc.stdout,dtype="<f4").reshape(-1,2).copy()
+    if not np.isfinite(changed).all() or abs(len(changed)/sr-new_seconds)>max(.035,new_seconds*.025):
+        raise ValueError("O motor não alcançou a duração dentro da tolerância.")
+    # Short fade only inside the chosen region, preserving all outside decoded samples.
+    edge=min(round(.010*sr),len(region)//3,len(changed)//3)
+    if edge:
+        ramp=np.linspace(0,1,edge,dtype=np.float32)[:,None]
+        changed[:edge]=region[:edge]*(1-ramp)+changed[:edge]*ramp
+        changed[-edge:]=changed[-edge:]*(1-ramp)+region[-edge:]*ramp
+    result=np.concatenate([original[:lo],changed,original[hi:]],axis=0)
+    if not np.isfinite(result).all():raise ValueError("Amostras inválidas.")
+    assert np.array_equal(result[:lo],original[:lo]) and np.array_equal(result[lo+len(changed):],original[hi:])
+    _write_pcm(ff,dst,result,sr)
+    return {"old_interval_s":old,"new_interval_s":len(changed)/sr,"final_duration_s":len(result)/sr,"preserved_prefix_frames":lo,"preserved_suffix_frames":len(original)-hi,"sample_rate":sr}
 
 def substituir_pista(ff,src,stem,candidate,dst,a,b,sr=44100):
     # Preserve original mix and change only the estimated stem by its delta.
@@ -863,6 +891,31 @@ def registrar(app, resolver, out, ffmpeg, separar, repaint, biblioteca, transcre
             biblioteca("Edição: "+op+" · "+(label or "mix"),url,tags=["edicao",op],tipo="camada" if op=="export" else "musica")
             return jsonify(url=url,urls=[url],aviso="Saída em WAV float; picos acima de 0 dBFS podem exigir redução de ganho." if op in ("gain","eq_low","eq_high","normalize") else "")
         except (ValueError,TypeError) as e:
+            if dst:dst.unlink(missing_ok=True)
+            return jsonify(erro=str(e)),400
+        except Exception as e:
+            if dst:dst.unlink(missing_ok=True)
+            return jsonify(erro=str(e)[:500]),500
+
+    @app.post("/api/editor_musical/retime", endpoint="editor_musical_retime")
+    def retime():
+        d=request.get_json(silent=True) or {};dst=None
+        try:
+            import hashlib
+            if request.remote_addr not in ("127.0.0.1","::1"):return jsonify(erro="Somente local."),403
+            if d.get("authorized") is not True or d.get("faixa"):raise ValueError("Confirme áudio local autorizado e selecione o mix.")
+            src=fonte(d);ff=ffmpeg();a,b=intervalo(d,duracao(ff,src))
+            def digest(path):
+                h=hashlib.sha256()
+                with open(path,"rb") as f:
+                    for block in iter(lambda:f.read(1048576),b""):h.update(block)
+                return h.hexdigest()
+            before=digest(src);name="retime_"+uuid.uuid4().hex+".wav";dst=Path(out)/name
+            proof=retime_regiao(ff,src,dst,a,b,d["seconds"])
+            if digest(src)!=before:raise ValueError("A fonte foi alterada inesperadamente.")
+            url="/gerados/"+name; biblioteca("Edição: duração do intervalo",url,tags=["edicao","retime"],tipo="musica")
+            return jsonify(url=url,urls=[url],source_sha256=before,output_sha256=digest(dst),**proof)
+        except (ValueError,TypeError,KeyError) as e:
             if dst:dst.unlink(missing_ok=True)
             return jsonify(erro=str(e)),400
         except Exception as e:

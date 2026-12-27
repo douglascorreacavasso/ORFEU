@@ -36,7 +36,7 @@ function triRender(s){
  if(!s||s.schema!=='orfeu-tri-voice-status/1'||!Array.isArray(s.engines)||s.engines.length!==3||new Set(s.engines.map(x=>x.engine)).size!==3||!['XTTS','Qwen3-TTS','VoxCPM2'].every(x=>s.engines.some(m=>m.engine===x))||s.approved!==0||s.identity_certified!==false||s.weights_updated!==false){
   box.append(n('p','COMPARAÇÃO INDISPONÍVEL — nenhum estado anterior será mantido como atual.','r30-warning'));return;
  }
- const headline=n('div',undefined,'r30-summary');headline.append(n('strong',(s.round?'Rodada R'+s.round:'Sem rodada verificada')+' · '+s.compared+' / 3 motores comparados'),n('strong','0 aprovados', 'r30-warning'),n('span',s.case_count?'1 caso reservado · mesma tarefa falada, condicionamento W4; alvo independente W7.':'Nenhum caso verificado.'));box.append(headline);
+ const headline=n('div',undefined,'r30-summary');headline.append(n('strong',(s.round?'Rodada R'+s.round:'Sem rodada verificada')+' · '+s.compared+' / 3 motores comparados'),n('strong','0 aprovados', 'r30-warning'),n('span',s.case_count?'1 caso reservado · mesma tarefa falada, referência autorizada; alvo independente não usado no condicionamento.':'Nenhum caso verificado.'));box.append(headline);
  const cards=n('div',undefined,'r30-cards');
  for(const x of s.engines){
   const card=n('article',undefined,'r30-engine');card.setAttribute('data-engine',x.engine);card.append(n('h3',x.engine));

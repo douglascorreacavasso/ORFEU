@@ -205,3 +205,80 @@ def gerar(cam_audio, letra, destino, capa=None, formato="16:9", log=print):
     if r.returncode != 0:
         raise RuntimeError("video com letra falhou: " + (r.stderr or "")[-300:])
     return destino, sinc
+
+
+# R40: explicit user-provided cue times. No recognition, transcription or music generation.
+def validar_manual(cam_audio,cues,formato,resolucao,fps,fundo,cor,sem_audio):
+    import math
+    import soundfile as sf
+    from motor_video import CORES
+    if formato not in ('16:9','9:16','1:1') or resolucao not in (720,1080) or fps not in (25,30) or fundo not in ('preto','chroma') or cor not in CORES or type(sem_audio) is not bool:raise ValueError('Opções de exportação inválidas.')
+    try:dur=float(sf.info(cam_audio).duration)
+    except Exception:
+        import librosa
+        dur=float(librosa.get_duration(path=cam_audio))
+    if not math.isfinite(dur) or dur<=0 or dur>600:raise ValueError('Duração deve estar entre 0 e 600 s.')
+    if not isinstance(cues,list) or not 1<=len(cues)<=100:raise ValueError('Informe de 1 a 100 marcações manuais.')
+    total=math.floor(dur*fps);out=[];last=0
+    for x in cues:
+        if not isinstance(x,dict) or set(x)!={'inicio','fim','texto'} or isinstance(x['inicio'],bool) or isinstance(x['fim'],bool):raise ValueError('Marcação inválida.')
+        a,b=float(x['inicio']),float(x['fim']);text=x['texto']
+        if not math.isfinite(a) or not math.isfinite(b) or a<0 or b<=a or b>dur+.001 or not isinstance(text,str) or not text.strip() or len(text)>240:raise ValueError('Tempo ou texto fora dos limites.')
+        aa,bb=round(a*fps),min(total,round(b*fps))
+        if aa<last or bb<=aa or bb>total:raise ValueError('Marcações devem ser ordenadas, sem sobreposição e ter pelo menos um quadro.')
+        out.append((aa,bb,text.strip()));last=bb
+    if total<1:raise ValueError('Áudio curto demais.')
+    return {'cues':out,'frames':total,'duration':total/fps,'format':formato,'resolution':resolucao,'fps':fps,'background':fundo,'color':cor,'silent':sem_audio}
+def gerar_manual(cam_audio,plano,destino,progress=None):
+    from pathlib import Path
+    from PIL import Image,ImageDraw,ImageFont
+    import motor_voz as MV
+    from motor_video import CORES
+    from qualidade_diagnostico import identidade
+    W,H={'16:9':(int(plano['resolution']*16/9)//2*2,plano['resolution']),'9:16':(plano['resolution'],int(plano['resolution']*16/9)//2*2),'1:1':(plano['resolution'],plano['resolution'])}[plano['format']]
+    import hashlib
+    def sha(path):
+        h=hashlib.sha256()
+        with open(path,'rb') as f:
+            for block in iter(lambda:f.read(1024*1024),b''):h.update(block)
+        return h.hexdigest()
+    fps=plano['fps'];source=identidade(cam_audio);source_sha=sha(cam_audio);bg=(0,255,0) if plano['background']=='chroma' else (0,0,0);rgb=tuple(bytes.fromhex(CORES[plano['color']][2:])); fontpath=next((p for p in ('C:/Windows/Fonts/seguisb.ttf','C:/Windows/Fonts/arialbd.ttf','C:/Windows/Fonts/arial.ttf') if os.path.isfile(p)),None)
+    def draw_frame(path,active,next_line):
+        im=Image.new('RGB',(W,H),bg);d=ImageDraw.Draw(im)
+        for txt,y,size,color in ((active,int(H*.40),int(H*.08),rgb),(next_line,int(H*.57),int(H*.055),(255,255,255))):
+            if not txt:continue
+            f=ImageFont.truetype(fontpath,max(12,size)) if fontpath else ImageFont.load_default()
+            while d.textlength(txt,font=f)>W*.94 and size>12:
+                size-=2;f=ImageFont.truetype(fontpath,size) if fontpath else ImageFont.load_default()
+                if not fontpath:break
+            d.text((W/2,y),txt,font=f,fill=color,anchor='mt',stroke_width=1,stroke_fill=(0,0,0))
+        im.save(path)
+    segments=[];last=0;cues=plano['cues']
+    for i,(a,b,text) in enumerate(cues):
+        if a>last:segments.append((a-last,'',text))
+        segments.append((b-a,text,cues[i+1][2] if i+1<len(cues) else ''));last=b
+    if last<plano['frames']:segments.append((plano['frames']-last,'',''))
+    with tempfile.TemporaryDirectory(prefix='orfeu-manual-',dir=str(Path(destino).parent)) as tmp:
+        root=Path(tmp);entries=[]
+        for i,(frames,a,b) in enumerate(segments):
+            img=root/('q%04d.png'%i);draw_frame(img,a,b);entries.append((img,frames))
+        cmd=[MV._ffmpeg(),'-nostdin','-y','-v','error','-f','image2pipe','-framerate',str(fps),'-vcodec','png','-i','pipe:0']
+        if not plano['silent']:cmd+=['-protocol_whitelist','file,pipe','-i',str(cam_audio),'-map','0:v:0','-map','1:a:0','-c:a','aac','-b:a','192k']
+        else:cmd+=['-map','0:v:0','-an']
+        cmd+=['-vf','format=yuv420p','-frames:v',str(plano['frames']),'-t',str(plano['duration']),'-c:v','libx264','-threads','2','-preset','veryfast','-crf','23','-movflags','+faststart',str(destino)]
+        with (root/'ffmpeg.log').open('wb') as log:
+            p=subprocess.Popen(cmd,stdin=subprocess.PIPE,stdout=subprocess.DEVNULL,stderr=log,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+            try:
+                submitted=0
+                for img,frames in entries:
+                    data=img.read_bytes()
+                    for _ in range(frames):
+                        p.stdin.write(data);submitted+=1
+                        if progress and submitted%max(fps,plano['frames']//100)==0:progress(5+int(85*submitted/plano['frames']), 'Quadros enviados ao codificador: %d/%d'%(submitted,plano['frames']))
+                p.stdin.close();rc=p.wait(timeout=900)
+            except BaseException:
+                if p.poll() is None:p.terminate();p.wait(timeout=15)
+                raise
+        if rc or not Path(destino).is_file():raise RuntimeError('Falha ao exportar MP4 manual: '+(root/'ffmpeg.log').read_text(encoding='utf8',errors='replace')[-300:])
+    if identidade(cam_audio)!=source or sha(cam_audio)!=source_sha:raise RuntimeError('Fonte alterada durante exportação.')
+    return {'frames':plano['frames'],'fps':fps,'duration':plano['duration'],'width':W,'height':H,'silent':plano['silent'],'source_preserved':True,'source_sha256':source_sha,'output_sha256':sha(destino),'cue_method':'user_manual_frames','cue_count':len(cues),'font':Path(fontpath).name if fontpath else 'default'}

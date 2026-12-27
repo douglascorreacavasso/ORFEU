@@ -33,6 +33,8 @@ def register_visual(app, qa=False):
     register_desktop(app,root)
     from mining_pipeline_r15 import register as register_mining_pipeline
     register_mining_pipeline(app,root,MV._ffmpeg)
+    from lazy_import_r44 import register as register_lazy_import
+    register_lazy_import(app,root,MV._ffmpeg)
     from hybrid_speech_bridge_r5 import register_speech
     register_speech(app,root)
     from voice_reference_r27 import register as register_voice_reference
@@ -41,6 +43,14 @@ def register_visual(app, qa=False):
     register_voice_tri(app)
     from native_quality_r32 import registrar as register_motriz_quality
     register_motriz_quality(app,root)
+    from audio_knowledge_r35 import register as register_audio_knowledge
+    register_audio_knowledge(app,root)
+    from audio_prosody_r35 import register as register_prosody
+    register_prosody(app,root,MV._ffmpeg)
+    from spectrum_layers_r36 import register as register_spectrum
+    register_spectrum(app,root,MV._ffmpeg)
+    from emotion_bank_r37 import register as register_emotion_bank
+    register_emotion_bank(app,root)
     from ops_review_desktop_r5 import register_ops_review
     register_ops_review(app,root)
     from ops_review_desktop_r5 import flags

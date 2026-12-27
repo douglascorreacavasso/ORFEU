@@ -47,5 +47,14 @@ def main():
     assert qa["adapter_pinned"] and not qa["certified"]
     rev=c.get("/api/r33/review",base_url=base).get_json()
     assert isinstance(rev["sources"],list) and isinstance(rev["profiles"],list)
+    kn=c.get("/api/r35/knowledge/audio",base_url=base).get_json()
+    assert kn["state"] in ("missing","knowledge_registered")
+    pro=c.get("/api/r35/prosody/status",base_url=base).get_json()
+    assert pro["available"] and not pro["weights_trained"]
+    lazy=c.get('/api/r44/lazy/status',base_url=base)
+    assert lazy.status_code==200 and lazy.get_json()['total']==0 and lazy.get_json()['worker_live'] is False
+    assert c.post('/api/r44/lazy/command',base_url=base,json={'action':'start','confirmed':True}).status_code==403
+    from native_window_r5 import NativeOrfeuApi
+    assert callable(NativeOrfeuApi().select_lazy_import_sources)
     print("ORFEU: 24 rotas legadas e visuais, 9 contratos graph reais sem treino, capabilities DSP/temporal/speech/separation/RMS read-only verificadas; sem audio.")
 if __name__=="__main__":main()

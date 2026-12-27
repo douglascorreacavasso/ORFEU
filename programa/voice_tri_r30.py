@@ -1,11 +1,18 @@
 """R30 read-only evidence bridge for speech-only, independently compared engines.
 No audio loading, model execution, training, downloads, publishing, or network calls.
 """
-import hashlib,json,math,re
+import hashlib,json,math,re,os
 from pathlib import Path
 from flask import jsonify,request
 
-ROOT=Path(r'E:\ORFEU-RIP-ESTUDO-VOZ-20261227')
+def configured_root():
+    raw=os.environ.get('ORFEU_TRI_EVIDENCE_DIR')
+    if raw and Path(raw).is_absolute():return Path(raw)
+    try:
+        from data_root import root_for
+        return root_for()/'tri_voice_evidence'
+    except (ImportError,ValueError,OSError):return Path.home()/'ORFEU'/'tri_voice_evidence'
+ROOT=configured_root()
 ENGINES=('XTTS','Qwen3-TTS','VoxCPM2')
 ROUNDS=('COMPARACAO-TRI-MOTOR-R1','COMPARACAO-TRI-MOTOR-R2')
 SHA_RE=re.compile(r'^[0-9a-f]{64}$')
@@ -67,16 +74,26 @@ def dl(root,engine):
             else:v['vae_state']='invalid_receipt' if vh=='invalid' else 'awaiting_receipt'
         return v
     except (OSError,ValueError,TypeError,KeyError,AttributeError):return {'state':'unconfirmed'}
+def local_case_contract(root):
+    # Owner-local metadata; not in Git, not accepted from HTTP parameters.
+    c,_=load(root,'LOCAL-CASE-CONTRACT.json')
+    require(c['schema']=='orfeu-tri-voice-local-case/1' and valid_sha(c['conditioning_reference_sha']))
+    require(all(isinstance(c[k],str) and 1<=len(c[k])<=120 for k in ('conditioning_label','target_label')))
+    require(set(c['engine_dirs'])=={'Qwen3-TTS','VoxCPM2'})
+    require(all(isinstance(v,str) and re.fullmatch(r'[A-Za-z0-9_-]{1,100}',v) for v in c['engine_dirs'].values()))
+    require(isinstance(c['independent_target_flag'],str) and re.fullmatch(r'[A-Za-z0-9_]{1,100}',c['independent_target_flag']))
+    return c
 def inference(root,engine):
     if engine=='XTTS':return {'state':'existing_engine'}
-    prefix='QWEN' if engine=='Qwen3-TTS' else 'VOX'
-    name=prefix+'-W4-HOLDOUT-R1'
+    try:c=local_case_contract(root)
+    except (OSError,ValueError,TypeError,KeyError,AttributeError):return {'state':'no_execution_receipt'}
+    name=c['engine_dirs'][engine]
     v,vh=optional(root,name+'/INFERENCE-RECEIPT.json')
     if v:
         try:
-            require(v['model_inference_real'] is True and v['target_W7_not_in_conditioning'] is True and v['promotion'] is False and v['identity_certified'] is False and v['weights_updated'] is False)
+            require(v['model_inference_real'] is True and v[c['independent_target_flag']] is True and v['promotion'] is False and v['identity_certified'] is False and v['weights_updated'] is False)
             require(valid_sha(v['candidate_sha']) and valid_sha(v['reference_sha']) and re.fullmatch(r'[0-9a-f]{40}',v['model_revision']))
-            require(v['reference_sha']=='edccd331f712d72156a878c2628f80abcca1fd1a9c4c63759dfd93a6b65a42ca')
+            require(v['reference_sha']==c['conditioning_reference_sha'])
             return {'state':'generated_receipt','receipt':vh[:12],'candidate_sha':v['candidate_sha'],'expected_text_sha':sha(v['target_text'].encode()),'duration_s':safe_number(v['duration_s'],.01,360),'latency_s':safe_number(v['latency_s'],0,100000),'mode':safe_version(v['mode']),'model_revision':v['model_revision'][:12]}
         except (ValueError,TypeError,KeyError,AttributeError):return {'state':'invalid_receipt'}
     if vh=='invalid':return {'state':'invalid_receipt'}
@@ -88,8 +105,9 @@ def inference(root,engine):
         return out
     return {'state':'no_execution_receipt'}
 def validate_round(root,round_name,baseline=None):
+    c=local_case_contract(root)
     x,xh=load(root,round_name+'/SUMMARY.json')
-    require(x['schema']=='orfeu-tri-motor-heldout-comparison/1' and x['reference_conditioning']=='W4 only' and x['target']=='W7 distinct clip' and valid_sha(x['target_sha']) and x['weights_updated'] is False and x['approved'] is False)
+    require(x['schema']=='orfeu-tri-motor-heldout-comparison/1' and x['reference_conditioning']==c['conditioning_label'] and x['target']==c['target_label'] and valid_sha(x['target_sha']) and x['weights_updated'] is False and x['approved'] is False)
     require(isinstance(x['rows'],list) and 1<=len(x['rows'])<=3)
     result={};all_rows={}
     for row in x['rows']:

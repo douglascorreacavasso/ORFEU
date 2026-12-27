@@ -18,6 +18,10 @@ def compare_and_record(root,**contract):
         payload=json.dumps(receipt,ensure_ascii=False,sort_keys=True,separators=(',',':'))
         c.execute('INSERT OR IGNORE INTO motriz_quality_receipts VALUES(?,?,?,?)',(ident,receipt['reference_sha'],receipt['candidate_sha'],payload))
         if c.execute('SELECT receipt FROM motriz_quality_receipts WHERE id=?',(ident,)).fetchone()!=(payload,):raise ValueError('Receipt collision')
+    # Keep the signed quality receipt unchanged; separately persist the microanalysis.
+    from native_micro_r37 import record,failure
+    try:record(root,receipt,contract)
+    except (OSError,ValueError,RuntimeError,ImportError,sqlite3.Error) as ex:failure(root,ident,ex)
     return receipt
 def status(root):
     try:m=load();available=True
@@ -25,7 +29,8 @@ def status(root):
     with closing(connect(root)) as c:
         tabs={t[0] for t in c.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         count=c.execute('SELECT count(*) FROM motriz_quality_receipts').fetchone()[0] if 'motriz_quality_receipts' in tabs else 0
-    return {'adapter_pinned':available,'quality_receipts':count,'certified':False,'scope':'authorized speech only'}
+    from native_micro_r37 import state
+    return {'adapter_pinned':available,'quality_receipts':count,'certified':False,'scope':'authorized speech only','internal_micro':state(root)}
 def registrar(app,root):
     from flask import request,jsonify
     @app.get('/api/r32/voice/quality/status')

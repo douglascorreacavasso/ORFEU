@@ -161,6 +161,31 @@ def registrar(app, resolver, out_dir, ffmpeg, cadastrar):
             return jsonify(medir(ffmpeg(), fonte(d.get("url"))))
         except (ValueError, RuntimeError, OSError, subprocess.TimeoutExpired, AttributeError) as e:
             return jsonify(erro=str(e)), 422
+    @app.post("/api/qualidade/espectro")
+    def qualidade_espectro():
+        """Read-only aggregate on an explicitly selected local source; bounded 60 s."""
+        try:
+            import numpy as np
+            import soundfile as sf
+            from hybrid_spectral import analyze
+            d=request.get_json(silent=True) or {};path=Path(fonte(d.get("url")));signature=identidade(path)
+            try:
+                info=sf.info(str(path))
+                if not 8000<=info.samplerate<=192000 or info.channels not in (1,2):raise ValueError("unsupported native channels/rate")
+                sr=int(info.samplerate);limit=min(sr*60, 8*1024*1024//info.channels)
+                pcm,_=sf.read(str(path),frames=limit,dtype="float32",always_2d=True)
+                complete=len(pcm)>=info.frames;scope="canais originais decodificados"
+            except (RuntimeError,ValueError,OSError):
+                sr=48000;limit=sr*60
+                cmd=[ffmpeg(),"-nostdin","-hide_banner","-loglevel","error","-threads","1","-protocol_whitelist","file,pipe","-i",str(path),"-map","0:a:0","-vn","-sn","-dn","-t","60","-ac","1","-ar",str(sr),"-f","f32le","pipe:1"]
+                x=subprocess.run(cmd,capture_output=True,timeout=120,creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0))
+                if x.returncode or not x.stdout:raise ValueError("Decodificação indisponível.")
+                pcm=np.frombuffer(x.stdout,dtype="<f4")[:,None];complete=len(pcm)<limit;scope="downmix mono para análise; sem correlação estéreo"
+            result=analyze(pcm,sr,points=256,bins=32)
+            if identidade(path)!=signature:raise ValueError("Fonte alterada durante a medição.")
+            return jsonify(**result,segment_seconds=len(pcm)/sr,complete_source=complete,scope=scope,source_preserved=True)
+        except (ValueError,RuntimeError,OSError,subprocess.TimeoutExpired,AttributeError,ImportError) as e:
+            return jsonify(erro=str(e)),422
     @app.post("/api/qualidade/processar")
     def qualidade_processar():
         try:
@@ -191,6 +216,19 @@ def registrar(app, resolver, out_dir, ffmpeg, cadastrar):
         f = request.files.get("arquivo")
         ext = Path(f.filename or "").suffix.lower() if f else ""
         grupo = request.form.get("grupo_usuario", "").strip()
+        import_intent = None
+        if "intencao_uso" in request.form:
+            try:
+                import_intent = json.loads(request.form["intencao_uso"])
+                if set(import_intent) != {"analyze","learn","clone","voice_authorized"} or any(type(x) is not bool for x in import_intent.values()):
+                    raise ValueError("intent")
+                if (import_intent["learn"] or import_intent["clone"]) and not import_intent["analyze"]:
+                    raise ValueError("analysis required")
+                if import_intent["clone"] and not import_intent["voice_authorized"]:
+                    raise ValueError("voice authorization required")
+            except (ValueError,TypeError,AttributeError):
+                return jsonify(erro="Opções de uso inválidas ou autorização de voz ausente."), 400
+
         if len(grupo) > 80 or any(ord(c) < 32 or ord(c) == 127 for c in grupo):
             return jsonify(erro="Rotulo de grupo invalido (maximo 80 caracteres)."), 400
         if ext not in EXTENSOES:
@@ -230,6 +268,8 @@ def registrar(app, resolver, out_dir, ffmpeg, cadastrar):
                           "source_kind": video_meta.get("source_kind", "audio"),
                           "duplicate_source_sha": duplicate,
                           "identity_confirmed": False, **video_meta}
+            if import_intent is not None:
+                provenance["import_intent"] = {**import_intent,"learning_state":"awaiting_validation" if import_intent["learn"] else "not_requested","clone_state":"awaiting_authorized_speech_validation" if import_intent["clone"] else "not_requested"}
             cadastrar(rotulo, rel, tags=tags, tipo="musica", source_metadata=provenance)
             if queue is not None:
                 try:

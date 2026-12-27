@@ -5,6 +5,7 @@ from contextlib import closing
 from flask import request,jsonify,send_file
 SCHEMA="""
 CREATE TABLE IF NOT EXISTS bank_assets(id TEXT PRIMARY KEY,source_sha TEXT NOT NULL,receipt_sha TEXT NOT NULL,kind TEXT NOT NULL,estimated_label TEXT NOT NULL,asset_sha TEXT NOT NULL,features TEXT NOT NULL,state TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS bank_omissions(source_sha TEXT NOT NULL,receipt_sha TEXT NOT NULL,label TEXT NOT NULL,rms REAL NOT NULL,frames INTEGER NOT NULL,reason TEXT NOT NULL,PRIMARY KEY(source_sha,label));
 CREATE TABLE IF NOT EXISTS bank_aggregate_descriptors(asset_id TEXT PRIMARY KEY REFERENCES bank_assets(id),descriptor TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS profiles(id TEXT PRIMARY KEY,kind TEXT NOT NULL,state TEXT NOT NULL,cycle INTEGER NOT NULL DEFAULT 0,updated REAL NOT NULL);
 CREATE TABLE IF NOT EXISTS samples(profile_id TEXT NOT NULL REFERENCES profiles(id),sha TEXT NOT NULL,ext TEXT NOT NULL,seconds REAL NOT NULL,state TEXT NOT NULL,authorized INTEGER NOT NULL,PRIMARY KEY(profile_id,sha));
@@ -44,12 +45,25 @@ def ingest(root,job,receipt,bank_root=None):
         assets.append((ident,source,rid,kind,x['label'],h,json.dumps(features,sort_keys=True),'awaiting_review'))
         desc=descriptors(p);desc['estimated_label']=x['label'];desc['bank_state']='awaiting_review'
         aggregates.append((ident,json.dumps(desc,sort_keys=True,allow_nan=False)))
-    if len(assets)!=6 or len({x[4] for x in assets})!=6:raise ValueError('Incomplete separation')
+    labels={"vocals","drums","bass","guitar","piano","other"}
+    present={x["label"] for x in receipt["products"]}
+    omitted=receipt.get("omitted_estimates",[])
+    if not isinstance(omitted,list) or len(assets)!=len(present) or len({x[4] for x in assets})!=len(assets) or not assets:raise ValueError("Duplicate or no actual estimate")
+    missing={}
+    for x in omitted:
+        if set(x)!={"label","rms","frames","reason","threshold"} or x["label"] not in labels or x["label"] in missing or x["label"] in present or x["reason"]!="below_estimate_rms_threshold" or x["threshold"]!=1e-5 or type(x["rms"]) not in (int,float) or not math.isfinite(x["rms"]) or not 0<=x["rms"]<=1e-5 or x["frames"]!=receipt["coverage"]["decoded_frames"]:raise ValueError("Invalid omission receipt")
+        missing[x["label"]]=x
+    if present|set(missing)!=labels:raise ValueError("Incomplete separation: absent estimate evidence")
+
     with closing(connect(bank_root or root)) as c, c:
         for asset in assets:
             c.execute('INSERT OR IGNORE INTO bank_assets VALUES(?,?,?,?,?,?,?,?)',asset)
             if c.execute('SELECT * FROM bank_assets WHERE id=?',(asset[0],)).fetchone()!=asset:raise ValueError('Conflicting immutable artifact')
         c.executemany('INSERT OR IGNORE INTO bank_aggregate_descriptors VALUES(?,?)',aggregates)
+        for label,x in missing.items():
+            row=(source,rid,label,x["rms"],x["frames"],x["reason"])
+            c.execute('INSERT OR IGNORE INTO bank_omissions VALUES(?,?,?,?,?,?)',row)
+            if c.execute('SELECT * FROM bank_omissions WHERE source_sha=? AND label=?',(source,label)).fetchone()!=row:raise ValueError("Conflicting omission receipt")
         return len(assets)
 def profile(c,i,kind):
     if kind not in ('voz','instrumento') or not re.fullmatch('[bvg]-[a-f0-9]{32}',i):raise ValueError('Perfil invalido')
@@ -85,7 +99,7 @@ def status(root):
         tempo=sum(x.get('tempo_bpm_estimated') is not None for x in ds)
         tables={x[0] for x in c.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         tests=c.execute('SELECT count(*) FROM motriz_quality_receipts').fetchone()[0] if 'motriz_quality_receipts' in tables else 0
-        return {'sources_receipt_verified':source,'tracks_receipt_verified':sum(kinds.values()),'estimated':kinds,'aggregate_descriptors':len(ds),'estimated_tempos':tempo,'quality_receipts':tests,'approved_identities':0,'learned_voices':0,'learned_instruments':0,'learned_rhythms':0,'learned_melodies':0,'profile_states':profiles,'mining_complete_for_verified_sources':bool(source),'training_state':'awaiting_profile_validation','weights_trained':False}
+        return {'sources_receipt_verified':source,'tracks_receipt_verified':sum(kinds.values()),'estimated':kinds,'aggregate_descriptors':len(ds),'omitted_estimates':c.execute('SELECT count(*) FROM bank_omissions').fetchone()[0],'estimated_tempos':tempo,'quality_receipts':tests,'approved_identities':0,'learned_voices':0,'learned_instruments':0,'learned_rhythms':0,'learned_melodies':0,'profile_states':profiles,'mining_complete_for_verified_sources':bool(source),'training_state':'awaiting_profile_validation','weights_trained':False}
 def named_profiles(root):
     path=Path(root)/'dados_aprendizado'/'audio_banks_r32.sqlite3'
     if not path.is_file():return []
@@ -175,8 +189,24 @@ def register(app,root,inventory):
     @app.get('/api/r32/profiles/<i>')
     def pstatus(i):
         if request.remote_addr!='127.0.0.1':return jsonify(error='local'),403
-        try:return jsonify({**profile_status(root,i,item(i)['tipo']),'csrf':token})
+        try:
+            x=item(i);v=profile_status(root,i,x['tipo'])
+            if x['tipo']=='voz':
+                from voice_details_r38 import read
+                v['details']=read(root,i)
+            return jsonify({**v,'csrf':token})
         except (ValueError,OSError):return jsonify(error='Perfil indisponivel'),404
+    @app.post('/api/r38/profiles/<i>/details')
+    def pdetails(i):
+        if not valid() or not request.is_json or request.content_length is None or request.content_length>65536:return jsonify(error='origem/token/contrato'),403
+        try:
+            if item(i)['tipo']!='voz':raise ValueError('Somente perfis de voz')
+            d=request.get_json()
+            if not isinstance(d,dict) or set(d)!={'notes','revision'}:raise ValueError('Contrato')
+            from voice_details_r38 import save,read
+            save(root,i,d['notes'],d['revision'])
+            return jsonify(read(root,i))
+        except (ValueError,OSError,KeyError,TypeError,sqlite3.Error) as e:return jsonify(error=str(e)[:160]),422
     @app.post('/api/r32/profiles/<i>/feedback')
     def pfeedback(i):
         if not valid() or not request.is_json or request.content_length is None or request.content_length>4096:return jsonify(error='origem/token/contrato'),403

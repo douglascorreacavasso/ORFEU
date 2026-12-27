@@ -60,6 +60,10 @@ def run(root,key,adapters,progress=lambda done,total,stage:None,quality_validato
                 if q.get('reference_sha')!=r['reference_file_sha256'] or q.get('candidate_sha')!=r['candidate_file_sha256'] or q.get('promotion_allowed') is not False:raise ValueError('MOTRIZ quality receipt mismatch')
                 gate=q['outputs']['gate-qualidade-voz']
                 fb={**fb,'motriz_segment_quality':q['receipt_sha256'],'gate_result':gate}
+                from native_micro_r37 import feedback_for_round
+                auxiliary=feedback_for_round(c,q['receipt_sha256'],r['candidate_file_sha256'])
+                fb={**fb,'internal_audio_feedback':auxiliary}
+
                 if gate.get('status')!='candidato_escuta':m={**m,'status':'reprovado_ou_insuficiente','motivos':list(m.get('motivos',[]))+['motriz_segment_gate']}
                 with c:
                     c.execute('INSERT INTO speech_mining_rounds VALUES(?,?,?,?,?,?,?)',(key,i,engine,rid,m['status'],canonical(m),canonical(fb)))

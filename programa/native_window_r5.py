@@ -64,6 +64,9 @@ class NativeOrfeuApi(NativeDSPApi):
         self._maximized=True
     def _on_restored(self,*_):
         self._maximized=False
+    def select_lazy_import_sources(self,group=''):
+        from lazy_import_r44 import pick
+        return pick(group)
     def chrome_capabilities(self):
         return {"native":self._window is not None,"frameless":True,"min_width":940,"min_height":640}
     def chrome_action(self,action):

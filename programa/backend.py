@@ -2625,6 +2625,29 @@ def video_com_letra():
     return jsonify({"job": jid})
 
 
+@app.route("/api/video_letra_manual", methods=["POST"])
+def video_letra_manual():
+    if not FILA:return jsonify({"erro":"Fila indisponível."}),503
+    d=request.json or {};url=_txt(d.get('url'));src=_resolver_local(url)
+    from pathlib import Path
+    rel=url.removeprefix('/gerados/')
+    base=Path(OUT_DIR).resolve()
+    if not url.startswith('/gerados/') or not rel or '\\' in rel or any(x in ('','.','..') or x.startswith('.') for x in rel.split('/')) or not src or not os.path.isfile(src) or Path(src).resolve()!=(base/rel).resolve() or not Path(src).resolve().is_relative_to(base):return jsonify({'erro':'Selecione áudio local da biblioteca.'}),400
+    try:
+        import video_letra as VL
+        plano=VL.validar_manual(src,d.get('cues'),d.get('formato'),d.get('resolucao'),d.get('fps'),d.get('fundo'),d.get('cor'),d.get('sem_audio'))
+    except (ValueError,TypeError,RuntimeError,OSError) as e:return jsonify({'erro':str(e)}),422
+    def tarefa(ctx):
+        nome='video_letra_manual_{}.mp4'.format(_carimbo());destino=os.path.join(OUT_DIR,nome)
+        if ctx:ctx.progresso(5,'Preparando quadros de marcações manuais')
+        try:proof=VL.gerar_manual(src,plano,destino,ctx.progresso if ctx else None)
+        except Exception:
+            if os.path.isfile(destino):os.unlink(destino)
+            raise
+        BIB.add_som('Vídeo com letra manual','/gerados/'+nome,tags=['video','letra','manual'],tipo='video')
+        return {'url':'/gerados/'+nome,**proof}
+    return jsonify({'job':FILA.enfileirar('Vídeo de karaokê manual',tarefa),'plan':plano})
+
 @app.route("/api/video", methods=["POST"])
 def video_gerar():
     """Monta um MP4 (waveform/barras/imagem + legenda) a partir de um audio.

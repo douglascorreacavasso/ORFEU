@@ -1,7 +1,7 @@
 {
   "app_id": "douglas.orfeu.studio",
   "nome": "ORFEU",
-  "versao": "1.0.31",
+  "versao": "1.0.35",
   "modo": "python",
   "executavel": "ORFEU.exe",
   "pasta": "ORFEU",
@@ -20,7 +20,8 @@
       "programa/speech_worker_src;speech_worker_src",
       "programa/separation_worker_src;separation_worker_src",
       "programa/ops_contract_catalog;ops_contract_catalog",
-      "programa/motriz_quality_assets;motriz_quality_assets"
+      "programa/motriz_quality_assets;motriz_quality_assets",
+      "programa/motriz_micro_assets;motriz_micro_assets"
     ],
     "coletar": [
       "librosa",
@@ -105,7 +106,14 @@
       "voice_tri_r30",
       "audio_banks_r32",
       "audio_bank_descriptors_r32",
-      "native_quality_r32"
+      "native_quality_r32",
+      "native_micro_r37",
+      "emotion_bank_r37",
+      "speech_patterns_r37",
+      "spectrum_layers_r36",
+      "voice_details_r38",
+      "channel_residual_r38",
+      "lazy_import_r44"
     ]
   },
   "teste_fumaca": {

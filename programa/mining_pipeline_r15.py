@@ -108,7 +108,7 @@ class Pipeline:
                 ch.update(separation_receipt_sha256=r['receipt_sha256'],result_dir=str(directory),files=r['files'],residual=r.get('sum_residual_rms'))
                 self.state(key,completed_segments=i+1)
             self.state(key,stage='validation',stage_label='5/5 · verificar, montar e validar estimativas',completed_segments=0,total_segments=len(LABELS))
-            products=[];publish=[]
+            products=[];publish=[];omitted=[]
             for j,(label,title) in enumerate(LABELS.items()):
                 check()
                 tmp=work/(label+'-estimate.wav')
@@ -120,6 +120,8 @@ class Pipeline:
                     out_info=sf.info(tmp);h=sha(tmp)
                     products.append({'url':'/gerados/'+target.name,'label':label,'title':title+' - '+self.jobs[key]['title'],'sha256':h,'rms':rms,'duration_s':out_info.duration,'frames':out_info.frames,'type':'voz' if label=='vocals' else 'instrumento'})
                     publish.append((tmp,target,h))
+                else:
+                    omitted.append({"label":label,"rms":rms,"frames":assembled_cov["written_frames"],"reason":"below_estimate_rms_threshold","threshold":1e-5})
                 self.state(key,completed_segments=j+1)
             if not products or sha(path)!=key:raise ValueError('Nenhuma estimativa util ou original alterado.')
             if any(not ch.get('vad_receipt_sha256') or not ch.get('separation_receipt_sha256') for ch in chunks):
@@ -129,7 +131,7 @@ class Pipeline:
             for tmp,target,h in publish:
                 check();os.link(tmp,target);linked.append((tmp,target,h))
                 if sha(target)!=h:raise ValueError('SHA de destino divergente.')
-            rec={'schema':'orfeu-r15-mining/1','source_sha256':key,'decoded_sha256':dec_sha,'technical_receipt_sha256':tech['receipt_sha256'],'duration_s':info.duration,'coverage':cov,'max_duration_s':MAX_DURATION_S,'decode_method':'full-eof-bounded','segments':[{k:v for k,v in ch.items() if k not in ('path','result_dir','source_id')} for ch in chunks],'products':products,'source_preserved':True,'no_training':True,'no_generation':True,'identity_confirmed':False}
+            rec={'schema':'orfeu-r15-mining/1','source_sha256':key,'decoded_sha256':dec_sha,'technical_receipt_sha256':tech['receipt_sha256'],'duration_s':info.duration,'coverage':cov,'max_duration_s':MAX_DURATION_S,'decode_method':'full-eof-bounded','segments':[{k:v for k,v in ch.items() if k not in ('path','result_dir','source_id')} for ch in chunks],'products':products,'omitted_estimates':omitted,'source_preserved':True,'no_training':True,'no_generation':True,'identity_confirmed':False}
             rec['receipt_sha256']=digest(rec);write(work/'pipeline-receipt.json',rec)
             for x in products:add_som(x['title'],x['url'],tags=['estimativa','separacao-local','r15','proveniencia:'+key,'recibo:'+rec['receipt_sha256']],tipo=x['type'])
             self.state(key,state='awaiting_validation',stage='review',stage_label='Validação dos resultados locais',products=products,receipt_sha256=rec['receipt_sha256'],completed_segments=len(LABELS),total_segments=len(LABELS),speech_likely=any(ch['speech_likely'] for ch in chunks))

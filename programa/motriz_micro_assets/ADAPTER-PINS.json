@@ -1,0 +1,51 @@
+{
+  "executor_sha": "94366aaa12d72a67e9b3f55eaea87c11affff2c51f051ac534b8bad580443635",
+  "motors": {
+    "microespectro-fala-camadas": {
+      "audio_core.py": "c0e574c872aeafa58b5389c3542cb954638a90d5ee6d6fa4294e57b300d67fd2",
+      "icone.svg": "54d63f33b38413c5db6de3442f2780daaed80ae697e4f792fed9fc2ccc7298ee",
+      "micro_core.py": "0541d874b01c7a7006cc36f0a861170f7cdd85fcdf1373b5940784a5921d3b1f",
+      "motor.json": "a90d67e0face179021c4f8a78191b1fcd847ebf4af1efcc42dd75ff93bde7e82",
+      "motor.py": "9ae287aacc6f01b3d6fe64bb50b2ae9f26f12b148ed317a88c5afcfbcfa8b91f",
+      "prova_de_fabrica.json": "491e648b4a1edadf4bcc4fc9ff78a948ed550afbe4bbd9ccf882795806252fe6",
+      "speech_patterns_r37.py": "7826fc9703d4c2e8332bb3161375317f03b72e84889ee4d2a39854c731ec1139"
+    },
+    "comparar-microcontornos-fala": {
+      "audio_core.py": "c0e574c872aeafa58b5389c3542cb954638a90d5ee6d6fa4294e57b300d67fd2",
+      "icone.svg": "54d63f33b38413c5db6de3442f2780daaed80ae697e4f792fed9fc2ccc7298ee",
+      "micro_core.py": "0541d874b01c7a7006cc36f0a861170f7cdd85fcdf1373b5940784a5921d3b1f",
+      "motor.json": "11da0a2543ed21ef6e712a385645f12cf69c89affebba4baa9d2eb01b165b54b",
+      "motor.py": "5d58df8d3b6529be639c4f545ef20f03d2e6785fa693f09df81ac5096377b50c",
+      "prova_de_fabrica.json": "1c5bac7ccfaca6ba07ac0d6c80a09efc0ef11958a44aee9676384fc84dbf615a",
+      "speech_patterns_r37.py": "7826fc9703d4c2e8332bb3161375317f03b72e84889ee4d2a39854c731ec1139"
+    },
+    "recomendar-correcao-microvoz": {
+      "audio_core.py": "c0e574c872aeafa58b5389c3542cb954638a90d5ee6d6fa4294e57b300d67fd2",
+      "icone.svg": "54d63f33b38413c5db6de3442f2780daaed80ae697e4f792fed9fc2ccc7298ee",
+      "micro_core.py": "0541d874b01c7a7006cc36f0a861170f7cdd85fcdf1373b5940784a5921d3b1f",
+      "motor.json": "4c2d46bf9c49838d648e3bf1fcb2c8aee8a538a836e8dc0559255dd7e5d7058b",
+      "motor.py": "12130f1149b230eba1cf3664206f870e4e117d43becd28c228bd939321014ca0",
+      "prova_de_fabrica.json": "4bed8c90b1e6b0cb38272cd72ce5d2415b535e99afa58833fd1d6b69b2bcdd16",
+      "speech_patterns_r37.py": "7826fc9703d4c2e8332bb3161375317f03b72e84889ee4d2a39854c731ec1139"
+    },
+    "perfil-energia-relativa-fala": {
+      "audio_core.py": "c0e574c872aeafa58b5389c3542cb954638a90d5ee6d6fa4294e57b300d67fd2",
+      "icone.svg": "54d63f33b38413c5db6de3442f2780daaed80ae697e4f792fed9fc2ccc7298ee",
+      "micro_core.py": "0541d874b01c7a7006cc36f0a861170f7cdd85fcdf1373b5940784a5921d3b1f",
+      "motor.json": "e92e66feb6989ecd75aac630c90921536cf93a6e4ca9d57f6c4ef2674b3b48aa",
+      "motor.py": "dd9cc98f0f1e2e93dd1d70e3e12f002ec2d7cb9b123a12855bc245542f82208f",
+      "prova_de_fabrica.json": "1b0f2833914ddf0cb2d73c78fa5f6f612f9a535b2486d371234d4a993ec964d8",
+      "speech_patterns_r37.py": "7826fc9703d4c2e8332bb3161375317f03b72e84889ee4d2a39854c731ec1139"
+    },
+    "padroes-lexicais-fala": {
+      "audio_core.py": "c0e574c872aeafa58b5389c3542cb954638a90d5ee6d6fa4294e57b300d67fd2",
+      "icone.svg": "54d63f33b38413c5db6de3442f2780daaed80ae697e4f792fed9fc2ccc7298ee",
+      "micro_core.py": "0541d874b01c7a7006cc36f0a861170f7cdd85fcdf1373b5940784a5921d3b1f",
+      "motor.json": "93f7f604f0abcdad7cc320d61d5cb11b0bf5b2e79893ccfff01730e4b1883392",
+      "motor.py": "53660ebe219b8414ac5c301b6398f13d3669ee70fd91a0097f70ca3292551fd8",
+      "prova_de_fabrica.json": "4d56f338d0e1567b9155567b59407c8fbcdfae4ab5fe30303d86fed0cd5d3971",
+      "speech_patterns_r37.py": "7826fc9703d4c2e8332bb3161375317f03b72e84889ee4d2a39854c731ec1139"
+    }
+  },
+  "manifest_sha": "c6146664113b317e842a8611121480c5d5c0e87ff6d4b767a2cd6512f0615aea"
+}
