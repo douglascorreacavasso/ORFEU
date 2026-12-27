@@ -45,5 +45,7 @@ def main():
     assert banks["weights_trained"] is False and banks["learned_voices"]==banks["learned_instruments"]==0
     qa=c.get("/api/r32/voice/quality/status",base_url=base).get_json()
     assert qa["adapter_pinned"] and not qa["certified"]
+    rev=c.get("/api/r33/review",base_url=base).get_json()
+    assert isinstance(rev["sources"],list) and isinstance(rev["profiles"],list)
     print("ORFEU: 24 rotas legadas e visuais, 9 contratos graph reais sem treino, capabilities DSP/temporal/speech/separation/RMS read-only verificadas; sem audio.")
 if __name__=="__main__":main()

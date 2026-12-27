@@ -39,6 +39,8 @@ def register(app,data):
         for x in g:
             if isinstance(x,dict) and x.get('id'):
                 items.append({'candidate_id':key('g-',x['id']),'nome':x.get('nome'),'original_name':x.get('nome'),'tipo':'voz','tags':['Amostras registradas'],'samples':x.get('audios',[]),'source_kind':'native_graph','confidence':x.get('confianca'),'validation':x.get('validacao')})
+        from audio_banks_r32 import named_profiles
+        items.extend(named_profiles(data))
         for x in items:
             k=x['candidate_id'];x['nome']=d['aliases'].get(k,x.get('nome','Sem nome'));x['favorito']=d['favorites'].get(k,x.get('favorito',False))
             cover=d['covers'].get(k)

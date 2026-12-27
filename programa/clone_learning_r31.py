@@ -53,20 +53,21 @@ def status(graph_root):
         relations=[{'from':a,'to':b,'count':count} for a,b,count in c.execute('SELECT a.kind,b.kind,count(*) FROM clone_learning_edges x JOIN clone_learning_nodes a ON x.src=a.id JOIN clone_learning_nodes b ON x.dst=b.id GROUP BY a.kind,b.kind')]
         rows=[]
         rejected={x[0] for x in c.execute("SELECT configuration_receipt FROM clone_human_feedback WHERE decision='rejected_by_user'")} if 'clone_human_feedback' in tables else set()
+        segment_vetos={x[0] for x in c.execute("SELECT comparison_receipt FROM clone_segment_veto WHERE decision='rejected'")} if 'clone_segment_veto' in tables else set()
         human=[{'engine':e,'decision':d,'scope':sc,'reason':reason} for e,d,sc,reason in c.execute('SELECT engine,decision,scope,reason FROM clone_human_feedback ORDER BY rowid DESC LIMIT 100')] if 'clone_human_feedback' in tables else []
         for rid,engine,scope,decision,m,f in c.execute('SELECT receipt_sha,engine,receipt_scope,decision,metrics,feedback FROM clone_learning_receipts ORDER BY rowid LIMIT 500'):
             m=json.loads(m);f=json.loads(f)
             def num(k):
                 v=m.get(k);return v if type(v) in (int,float) and math.isfinite(v) else None
-            rows.append({'engine':engine,'scope':scope,'decision':decision,'wer':num('wer_transcricao_fornecida'),'timbre':num('timbre_proxy_sim'),'duration':num('duracao_candidato_s'),'f0_delta':num('f0_delta_semitons'),'errors':m.get('motivos',[]),'feedback_tested':bool(f),'configuration_rejected_by_user':rid in rejected})
+            rows.append({'engine':engine,'scope':scope,'decision':decision,'wer':num('wer_transcricao_fornecida'),'timbre':num('timbre_proxy_sim'),'duration':num('duracao_candidato_s'),'f0_delta':num('f0_delta_semitons'),'errors':m.get('motivos',[]),'feedback_tested':bool(f),'configuration_rejected_by_user':rid in rejected,'configuration_rejected_by_segment_gate':rid in segment_vetos})
         # Rank only DEV candidates, never use held-out comparison for optimization.
-        eligible=[r for r in rows if r['scope']=='dev_round' and r['decision']=='candidato_escuta' and r['wer'] is not None and r['timbre'] is not None and not r['configuration_rejected_by_user']]
+        eligible=[r for r in rows if r['scope']=='dev_round' and r['decision']=='candidato_escuta' and r['wer'] is not None and r['timbre'] is not None and not r['configuration_rejected_by_user'] and not r['configuration_rejected_by_segment_gate']]
         best=min(eligible,key=lambda r:(r['wer'],-r['timbre'])) if eligible else None
         ops=c.execute('SELECT count(*) FROM clone_native_operations').fetchone()[0] if 'clone_native_operations' in tables else 0
         recipes=[]
         if 'speech_mining_recipes' in tables:
             recipes=[{'state':st,'completed':num,'total':10,'reason':reason} for st,num,reason in c.execute('SELECT r.state,(SELECT count(*) FROM speech_mining_rounds x WHERE x.recipe_id=r.id),r.reason FROM speech_mining_recipes r ORDER BY r.rowid DESC LIMIT 50')]
-        return {'human_feedback':human,'recipes':recipes,'state':'available','nodes':n,'edges':e,'receipts':c.execute('SELECT count(*) FROM clone_learning_receipts').fetchone()[0],'feedback':kinds.get('recipe_feedback',0),'operations':ops,'rows':rows,'kinds':kinds,'relations':relations,'recommendation':best,'weights_trained':False,'certified':False}
+        return {'segment_vetos':len(segment_vetos),'human_feedback':human,'recipes':recipes,'state':'available','nodes':n,'edges':e,'receipts':c.execute('SELECT count(*) FROM clone_learning_receipts').fetchone()[0],'feedback':kinds.get('recipe_feedback',0),'operations':ops,'rows':rows,'kinds':kinds,'relations':relations,'recommendation':best,'weights_trained':False,'certified':False}
     finally:c.close()
 def registrar(app,graph_root):
     from flask import jsonify,request

@@ -55,7 +55,7 @@ def run(root,key,adapters,progress=lambda done,total,stage:None,quality_validato
                     history.append({'engine':engine,'metrics':json.loads(old[1]),'feedback':json.loads(old[2])});continue
                 progress(i-1,10,engine)
                 r,fb=adapters[engine]({'round':i,'reference_sha':row[0],'comparison_sha':row[2],'expected_text_sha':row[3],'previous':tuple(history)})
-                rid,m=validated_receipt(r,engine,row[2],row[3])
+                rid,m=validated_receipt(r,engine,row[2],row[3]);raw_metrics=dict(m)
                 q=quality_validator(r,fb)
                 if q.get('reference_sha')!=r['reference_file_sha256'] or q.get('candidate_sha')!=r['candidate_file_sha256'] or q.get('promotion_allowed') is not False:raise ValueError('MOTRIZ quality receipt mismatch')
                 gate=q['outputs']['gate-qualidade-voz']
@@ -63,7 +63,7 @@ def run(root,key,adapters,progress=lambda done,total,stage:None,quality_validato
                 if gate.get('status')!='candidato_escuta':m={**m,'status':'reprovado_ou_insuficiente','motivos':list(m.get('motivos',[]))+['motriz_segment_gate']}
                 with c:
                     c.execute('INSERT INTO speech_mining_rounds VALUES(?,?,?,?,?,?,?)',(key,i,engine,rid,m['status'],canonical(m),canonical(fb)))
-                    c.execute('INSERT OR IGNORE INTO clone_learning_receipts VALUES(?,?,?,?,?,?,?,?)',(rid,key,engine,'dev_round',digest(r),m['status'],canonical(m),canonical(fb)))
+                    c.execute('INSERT OR IGNORE INTO clone_learning_receipts VALUES(?,?,?,?,?,?,?,?)',(rid,key,engine,'dev_round',digest(r),m['status'],canonical(raw_metrics),canonical(fb)))
                     en=node(c,'recipe-engine:'+engine,'motor',{'name':engine,'source':'native recipe'})
                     ca=node(c,'native-recipe:'+key,'case',{'name':'native speech DEV','identity_certified':False})
                     rec=node(c,'native-measurement:'+rid,'measurement',{'scope':'dev_round','decision':m['status'],'metrics':m,'weights_changed':False})

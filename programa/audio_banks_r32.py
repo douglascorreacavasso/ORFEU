@@ -8,6 +8,9 @@ CREATE TABLE IF NOT EXISTS bank_assets(id TEXT PRIMARY KEY,source_sha TEXT NOT N
 CREATE TABLE IF NOT EXISTS bank_aggregate_descriptors(asset_id TEXT PRIMARY KEY REFERENCES bank_assets(id),descriptor TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS profiles(id TEXT PRIMARY KEY,kind TEXT NOT NULL,state TEXT NOT NULL,cycle INTEGER NOT NULL DEFAULT 0,updated REAL NOT NULL);
 CREATE TABLE IF NOT EXISTS samples(profile_id TEXT NOT NULL REFERENCES profiles(id),sha TEXT NOT NULL,ext TEXT NOT NULL,seconds REAL NOT NULL,state TEXT NOT NULL,authorized INTEGER NOT NULL,PRIMARY KEY(profile_id,sha));
+CREATE TABLE IF NOT EXISTS named_profiles(id TEXT PRIMARY KEY REFERENCES profiles(id),label TEXT NOT NULL,kind TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS linked_artifacts(profile_id TEXT NOT NULL REFERENCES profiles(id),asset_id TEXT NOT NULL REFERENCES bank_assets(id),url TEXT NOT NULL,scope TEXT NOT NULL,PRIMARY KEY(profile_id,asset_id));
+CREATE TABLE IF NOT EXISTS review_events(id TEXT PRIMARY KEY,source_sha TEXT NOT NULL,asset_id TEXT NOT NULL,action TEXT NOT NULL,profile_id TEXT,scope TEXT NOT NULL,created REAL NOT NULL);
 CREATE TABLE IF NOT EXISTS events(id TEXT PRIMARY KEY,profile_id TEXT NOT NULL REFERENCES profiles(id),action TEXT NOT NULL,cycle INTEGER NOT NULL,created REAL NOT NULL);
 """
 def digest(x):return hashlib.sha256(json.dumps(x,sort_keys=True,separators=(',',':'),ensure_ascii=False,allow_nan=False).encode()).hexdigest()
@@ -66,7 +69,8 @@ def profile_status(root,i,kind):
         row=c.execute('SELECT kind,state,cycle FROM profiles WHERE id=?',(i,)).fetchone()
         if row and row[0]!=kind:raise ValueError('Perfil divergente')
         rows=[{'sha':h,'seconds':s,'state':st,'url':'/api/r32/profiles/'+i+'/audio/'+h,'authorized':bool(a)} for h,s,st,a in c.execute('SELECT sha,seconds,state,authorized FROM samples WHERE profile_id=? ORDER BY rowid',(i,))]
-        return {'state':row[1] if row else 'unreviewed','cycle':row[2] if row else 0,'samples':rows,'weights_trained':False,'training_running':False,'learned':False}
+        linked=[{'url':u,'scope':scope,'seconds':json.loads(feat).get('duration_s'),'state':'awaiting_review'} for u,scope,feat in c.execute('SELECT l.url,l.scope,b.features FROM linked_artifacts l JOIN bank_assets b ON b.id=l.asset_id WHERE profile_id=? ORDER BY l.rowid',(i,))]
+        return {'state':row[1] if row else 'unreviewed','cycle':row[2] if row else 0,'samples':rows,'linked_samples':linked,'weights_trained':False,'training_running':False,'learned':False}
 def profile_flags(root):
     path=Path(root)/'dados_aprendizado'/'audio_banks_r32.sqlite3'
     if not path.is_file():return {}
@@ -79,7 +83,63 @@ def status(root):
         profiles=dict(c.execute('SELECT state,count(*) FROM profiles GROUP BY state'))
         ds=[json.loads(row[0]) for row in c.execute('SELECT descriptor FROM bank_aggregate_descriptors')]
         tempo=sum(x.get('tempo_bpm_estimated') is not None for x in ds)
-        return {'sources_receipt_verified':source,'tracks_receipt_verified':sum(kinds.values()),'estimated':kinds,'aggregate_descriptors':len(ds),'estimated_tempos':tempo,'approved_identities':0,'learned_voices':0,'learned_instruments':0,'learned_rhythms':0,'learned_melodies':0,'profile_states':profiles,'mining_complete_for_verified_sources':bool(source),'training_state':'awaiting_profile_validation','weights_trained':False}
+        tables={x[0] for x in c.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        tests=c.execute('SELECT count(*) FROM motriz_quality_receipts').fetchone()[0] if 'motriz_quality_receipts' in tables else 0
+        return {'sources_receipt_verified':source,'tracks_receipt_verified':sum(kinds.values()),'estimated':kinds,'aggregate_descriptors':len(ds),'estimated_tempos':tempo,'quality_receipts':tests,'approved_identities':0,'learned_voices':0,'learned_instruments':0,'learned_rhythms':0,'learned_melodies':0,'profile_states':profiles,'mining_complete_for_verified_sources':bool(source),'training_state':'awaiting_profile_validation','weights_trained':False}
+def named_profiles(root):
+    path=Path(root)/'dados_aprendizado'/'audio_banks_r32.sqlite3'
+    if not path.is_file():return []
+    with closing(connect(root)) as c:
+        out=[]
+        for i,label,kind,state in c.execute('SELECT n.id,n.label,n.kind,p.state FROM named_profiles n JOIN profiles p ON n.id=p.id ORDER BY n.label'):
+            refs=[{'url':u,'nome':label,'tipo':scope,'duration':json.loads(f).get('duration_s')} for u,scope,f in c.execute('SELECT l.url,l.scope,b.features FROM linked_artifacts l JOIN bank_assets b ON b.id=l.asset_id WHERE profile_id=?',(i,))]
+            out.append({'candidate_id':i,'nome':label,'original_name':label,'tipo':kind,'tags':['Perfil declarado pelo usuário','Aguardando validação de qualidade'],'samples':refs,'source_kind':'native_profile_r33','profile_feedback':state})
+        return out
+def review_data(root):
+    f=Path(root)/'dados_aprendizado'/'mining_r15.json'
+    if not f.exists():return []
+    jobs=json.loads(f.read_text(encoding='utf8'))
+    with closing(connect(root)) as c:
+        all=[]
+        for key,j in jobs.items():
+            if j.get('state') not in ('awaiting_validation','archived'):continue
+            rows=[]
+            for x in j.get('products',[]):
+                ident=digest([key,x['sha256'],'vocal_estimated' if x['label']=='vocals' else 'instrument_estimated',x['label']])
+                row=c.execute('SELECT receipt_sha,asset_sha,state FROM bank_assets WHERE id=?',(ident,)).fetchone()
+                if not row or row[:2]!=(j['receipt_sha256'],x['sha256']):continue
+                last=c.execute('SELECT action,profile_id,scope FROM review_events WHERE asset_id=? ORDER BY created DESC LIMIT 1',(ident,)).fetchone()
+                desc=c.execute('SELECT descriptor FROM bank_aggregate_descriptors WHERE asset_id=?',(ident,)).fetchone()
+                rows.append({'asset_id':ident,'label':x['label'],'kind':'voz' if x['label']=='vocals' else 'instrumento','url':x['url'],'seconds':x['duration_s'],'rms_dbfs':20*math.log10(max(x['rms'],1e-10)),'descriptor':json.loads(desc[0]) if desc else None,'decision':last[0] if last else 'defer','profile_id':last[1] if last else None})
+            if rows:all.append({'source_sha':key,'title':j.get('title') or 'Original local','state':j['state'],'source_url':j['url'],'duration':j.get('duration_s'),'tracks':rows})
+        return all
+def save_review(root,source_sha,decisions,available):
+    source=next((x for x in review_data(root) if x['source_sha']==source_sha),None)
+    if not source or not isinstance(decisions,list) or not 1<=len(decisions)<=6:raise ValueError('Revisao invalida')
+    byid={x['asset_id']:x for x in source['tracks']};used=set();made=[]
+    with closing(connect(root)) as c,c:
+        for d in decisions:
+            if not isinstance(d,dict) or d.get('asset_id') not in byid or d['asset_id'] in used or d.get('action') not in ('defer','new_profile','link_profile'):raise ValueError('Decisao invalida')
+            tr=byid[d['asset_id']];used.add(tr['asset_id']);action=d['action'];pid=None;scope='deferred'
+            if action!='defer':
+                if d.get('authorized') is not True:raise ValueError('Confirme autorizacao')
+                actual=sha(safe_audio(root,tr['url']));asset=c.execute('SELECT asset_sha FROM bank_assets WHERE id=?',(tr['asset_id'],)).fetchone()
+                if asset!=(actual,):raise ValueError('Pista alterada')
+                scope='fala_provisoria' if tr['kind']=='voz' and d.get('speech_exclusive') is True else 'vocal_analysis' if tr['kind']=='voz' else 'instrument_analysis'
+                if action=='link_profile':
+                    pid=d.get('profile_id');x=available.get(pid)
+                    if not x or x.get('tipo')!=tr['kind']:raise ValueError('Perfil de outro tipo')
+                else:
+                    label=d.get('label','').strip()
+                    if not 1<=len(label)<=80 or any(ord(ch)<32 for ch in label):raise ValueError('Nome invalido')
+                    pid='g-'+digest([source_sha,tr['asset_id'],tr['kind'],label])[:32]
+                    profile(c,pid,tr['kind']);c.execute('INSERT OR IGNORE INTO named_profiles VALUES(?,?,?)',(pid,label,tr['kind']))
+                profile(c,pid,tr['kind'])
+                c.execute('INSERT OR IGNORE INTO linked_artifacts VALUES(?,?,?,?)',(pid,tr['asset_id'],tr['url'],scope))
+            key=digest([source_sha,tr['asset_id'],action,pid,scope])
+            c.execute('INSERT OR IGNORE INTO review_events VALUES(?,?,?,?,?,?,?)',(key,source_sha,tr['asset_id'],action,pid,scope,time.time()))
+            made.append({'asset_id':tr['asset_id'],'action':action,'profile_id':pid,'scope':scope,'learned':False})
+    return {'decisions':made,'weights_trained':False,'identity_certified':False}
 def register(app,root,inventory):
     root=Path(root);token=secrets.token_hex(32);samples_dir=root/'dados_aprendizado'/'profile_samples_r32'
     def item(i):
@@ -87,10 +147,31 @@ def register(app,root,inventory):
         if not x or x.get('tipo') not in ('voz','instrumento'):raise ValueError('Perfil indisponivel')
         return x
     def valid():return request.remote_addr=='127.0.0.1' and request.headers.get('Origin')==request.host_url.rstrip('/') and request.headers.get('X-ORFEU-PROFILE-CSRF')==token
+    @app.get('/api/r33/review')
+    def review_list():
+        if request.remote_addr!='127.0.0.1':return jsonify(error='local'),403
+        items,_=inventory()
+        profiles=[{'id':x['candidate_id'],'name':x['nome'],'kind':x['tipo'],'samples':[{'url':a['url'],'name':a.get('nome','Amostra local')} for a in x.get('samples',[]) if isinstance(a,dict) and isinstance(a.get('url'),str) and (re.fullmatch(r'/gerados/[^/\\?#]+\.(wav|mp3|flac|ogg|opus|m4a|aac|aiff?)',a['url'],re.I) or re.fullmatch(r'/api/treino/vozes/audio/[a-f0-9]{64}\.wav',a['url']))]} for x in items if x.get('tipo') in ('voz','instrumento') and x.get('source_kind') in ('native_voice_profile','native_graph','native_profile_r33')]
+        return jsonify(sources=review_data(root),profiles=profiles,csrf=token,scope='estimated tracks; no automatic identity')
+    @app.post('/api/r33/review')
+    def review_save():
+        if not valid() or not request.is_json or request.content_length is None or request.content_length>16384:return jsonify(error='origem/token/contrato'),403
+        try:
+            d=request.get_json();items,_=inventory();available={x['candidate_id']:x for x in items if x.get('source_kind') in ('native_voice_profile','native_graph','native_profile_r33')}
+            if set(d)!={'source_sha','decisions'}:raise ValueError('Contrato')
+            return jsonify(save_review(root,d['source_sha'],d['decisions'],available))
+        except (OSError,ValueError,KeyError,TypeError) as e:return jsonify(error=str(e)[:160]),422
     @app.get('/api/r32/banks/status')
     def bank_status():
         if request.remote_addr!='127.0.0.1':return jsonify(error='local'),403
-        return jsonify(status(root))
+        info=status(root);bridge=app.extensions.get('orfeu_voice_reference')
+        info['clone_state']='idle'
+        if bridge and bridge.active:
+            from fila import status as fila_status
+            j=fila_status(bridge.active)
+            if j.get('estado') in ('fila','rodando'):
+                info['clone_state']=j['estado'];info['clone_progress']=j.get('percentual') if isinstance(j.get('percentual'),(int,float)) else None
+        return jsonify(info)
     @app.get('/api/r32/profiles/<i>')
     def pstatus(i):
         if request.remote_addr!='127.0.0.1':return jsonify(error='local'),403

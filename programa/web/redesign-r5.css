@@ -317,3 +317,111 @@ body.r5-library-active #scr-mineracaoR5.active .r26-mine #r5-mining-note{flex:no
 .r26-mine .r29-mining-state{grid-column:1/-1;font-size:12px;line-height:1.25;padding:4px 6px;border-left:3px solid #5f8999;color:#b8c8cc;overflow-wrap:anywhere}
 .r26-mine .r29-mining-state[data-state="running"],.r26-mine .r29-mining-state[data-state="complete"]{border-color:#10e9d5;color:#9cf4e8}
 .r26-mine .r29-mining-state[data-state="review"],.r26-mine .r29-mining-state[data-state="blocked"],.r26-mine .r29-mining-state[data-state="unknown"]{border-color:#e6bf67;color:#f4d999}
+
+/* R33 Biblioteca 01: photograph-approved turquoise palette and icon geometry.
+   Keep mining/review navigation, real card data and all accessible controls. */
+body.r5-library-active .topbar .brand-meta{color:#10e9d5!important;font-size:clamp(19px,1.9vw,30px)!important;letter-spacing:.01em}
+body.r5-library-active .r5-libheader .mint,body.r5-library-active .r5-special-head .mint{background:#00e8de!important;color:#032229!important;border-color:#00e8de!important}
+body.r5-library-active .r5-libfilters button{display:inline-flex;align-items:center;justify-content:center;gap:9px}
+body.r5-library-active .r5-libfilters button svg{width:1.25em;height:1.25em;flex:none}
+body.r5-library-active .r5-libfilters{gap:clamp(10px,1.15vw,18px)}
+body.r5-library-active .r5-libfilters button.on{background:#00e8de!important;border-color:#00e8de!important}
+body.r5-library-active .r5-libcard .r5-libart{border-radius:16px}
+body.r5-library-active .r5-librow .r5-libplay,body.r5-library-active .r5-round{background:#00e8de!important;color:#032229!important}
+body.r5-library-active .r5-libheader .r5-libactions{align-items:center;gap:10px}
+@media(min-width:1450px){body.r5-library-active .r5-libheader h1{font-size:46px}body.r5-library-active .r5-libfilters button{padding:10px 24px;font-size:20px;min-width:145px}body.r5-library-active .r5-libfilters button[data-lfilter="Instrumentos"]{min-width:210px}body.r5-library-active .r5-libfilters button[data-lfilter="Favoritos"]{min-width:180px}}
+
+/* R33 measured against approved Biblioteca 01: sampled dark surfaces and turquoise. */
+body.r5-library-active #scr-bibliotecaR5 .r5-lib{background:linear-gradient(180deg,#010e18 0%,#000c16 52%,#010d17 100%)}
+body.r5-library-active #scr-bibliotecaR5 .r5-librow{background:#031820;border-color:#102936}
+body.r5-library-active #scr-bibliotecaR5 .r5-libheader .mint,body.r5-library-active #scr-bibliotecaR5 .r5-libfilters button.on{background:#00fae1!important;border-color:#00fae1!important}
+body.r5-library-active #scr-bibliotecaR5 .r5-librecent h2{display:flex;align-items:center;gap:10px}
+body.r5-library-active #scr-bibliotecaR5 .r5-librecent h2 span{display:inline-grid;place-items:center;width:38px;height:38px;min-width:38px;padding:0;box-sizing:border-box;background:#00fae1;margin:0}
+body.r5-library-active #scr-bibliotecaR5 #r5-search{width:clamp(170px,24vw,445px);border-color:#e1c9b5}
+body.r5-library-active #scr-bibliotecaR5 #r5-search:placeholder-shown + #r5-clear{display:none}
+.r33-lib-options{position:relative;flex:none}.r33-lib-options summary{list-style:none;border:1px solid #78909a;border-radius:22px;padding:6px 13px;cursor:pointer;font-size:20px}.r33-lib-options summary::-webkit-details-marker{display:none}.r33-lib-options>div{position:absolute;right:0;top:calc(100% + 5px);z-index:100;background:#091c27;border:1px solid #65828d;border-radius:12px;padding:12px;min-width:185px;display:grid;gap:8px}.r33-lib-options:not([open])>div{display:none}
+@media(min-width:1450px){body.r5-library-active #scr-bibliotecaR5 .r5-libheader h1,body.r5-library-active #scr-bibliotecaR5 .r5-libfilters,body.r5-library-active #scr-bibliotecaR5 .r5-librecent h2{margin-left:10px}}
+
+/* R33 Mining 03: keep technical evidence in a compact drawer and source progress visible. */
+body.r5-library-active .r5-mining{background:#010e18!important}
+body.r5-library-active .r5-mining .r5-back{color:#00fae1!important}
+body.r5-library-active .r5-mining .mint{background:#00fae1!important;color:#032229!important;border-color:#00fae1!important}
+body.r5-library-active .r5-mining .mint:disabled{opacity:.48}
+body.r5-library-active .r5-mining .r5-job-card.on{border-color:#00fae1!important}
+.r33-technical-drawer{border:1px solid #395965;border-radius:9px;background:#071a24;flex:none;padding:3px 12px}
+.r33-technical-drawer>summary{cursor:pointer;font-size:13px;color:#bce4e8;padding:4px}
+.r33-technical-drawer[open]{max-height:22vh;overflow:auto}
+#r32-bank-phase{display:flex;gap:6px;flex-wrap:wrap;padding:4px 0}
+.r33-stage-chip{display:flex;flex:1 1 130px;flex-direction:column;border:1px solid #28535f;border-radius:8px;padding:6px 9px;background:#051923;min-width:0}
+.r33-stage-chip strong{color:#00fae1;font-size:13px}.r33-stage-chip small{font-size:11px;color:#d7f0f0;line-height:1.2}
+.r33-source-progress{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}.r33-source-progress progress{min-width:70px;flex:1;height:6px;accent-color:#00fae1}
+.r33-source-progress small{font-size:11px}
+body.r5-library-active .r5-mining .r5-job-card strong{display:block;overflow-wrap:anywhere}
+@media(min-width:1450px){.r33-stage-chip{flex:1 1 175px}.r33-stage-chip strong{font-size:15px}.r33-stage-chip small{font-size:12px}}
+
+/* Compact the user-requested stage ribbon and keep the preview workspace large. */
+body.r5-library-active .r5-mining-sticky{background:transparent!important}
+body.r5-library-active .r5-mining .r5-mining-head{gap:12px;min-height:0;padding:2px 0;margin:0}
+body.r5-library-active .r5-mining .r5-mining-head h1{margin:0;line-height:1.1}
+body.r5-library-active .r5-mining .r5-flow-stage.r26-batch-summary{padding:5px 10px!important;min-height:0;margin:2px 0!important}
+body.r5-library-active .r5-mining .r26-batch-counts{margin:0!important;gap:5px}
+body.r5-library-active .r5-mining .r26-count{padding:2px 7px!important;min-height:0!important}
+body.r5-library-active .r5-mining .r26-count strong{font-size:14px!important;line-height:1!important}
+body.r5-library-active .r5-mining .r26-count small{font-size:11px!important}
+body.r5-library-active .r5-mining .r26-batch-summary>small{font-size:11px;line-height:1.1}
+#r32-bank-phase{padding:2px 0!important}
+.r33-stage-chip{padding:5px 7px!important;flex-direction:row!important;align-items:center;gap:6px}
+.r33-stage-chip strong{font-size:12px!important;white-space:nowrap}.r33-stage-chip small{font-size:10px!important}
+.r33-technical-drawer{padding:1px 9px!important}
+body.r5-library-active .r5-mining .r5-mining-side #r5-add-jobs{order:90!important;flex:none!important;margin-top:4px}
+body.r5-library-active .r5-mining .r5-mining-side #r5-refresh-jobs{order:91!important}
+@media(min-width:1450px){body.r5-library-active .r5-mining .r5-mining-head h1{font-size:40px!important}.r33-stage-chip strong{font-size:14px!important}.r33-stage-chip small{font-size:11px!important}}
+
+/* R33 Review 04: source list, vocal comparison decision and instrument decisions. */
+.r33-review-section{border:1px solid #55747e;border-radius:14px;padding:14px;margin:12px 0;background:#04151d}
+.r33-review-section h2{margin:0 0 10px;font-size:25px}
+.r33-review-track{border:1px solid #294d59;border-radius:10px;padding:10px;margin:6px 0;background:#041c23}
+.r33-review-track-top,.r33-review-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.r33-review-track-top strong{font-size:20px;min-width:140px}
+.r33-review-actions{margin-top:10px}
+.r33-review-actions select,.r33-review-actions input:not([type=checkbox]){background:#041820;color:#fff;border:1px solid #88aba9;border-radius:20px;padding:7px 11px;min-width:160px}
+.r33-review-actions [hidden]{display:none!important}
+#r33-legacy-review{margin-top:4px}
+@media(max-width:1050px){.r33-review-section{padding:10px}.r33-review-track-top strong{font-size:16px}.r33-review-actions select,.r33-review-actions input:not([type=checkbox]){min-width:105px}}
+
+.r33-inst-row{display:grid;grid-template-columns:minmax(220px,1fr) minmax(145px,auto);gap:8px;align-items:center}
+.r33-inst-row .r33-review-actions{margin:0;justify-content:flex-end}
+.r33-inst-row .r33-review-track-top{gap:9px}
+.r33-review-comparison{margin-top:8px;border:1px solid #3b606a;padding:8px;border-radius:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.r33-review-section .r33-review-track{margin:5px 0;padding:7px 10px}
+@media(max-width:1050px){.r33-inst-row{grid-template-columns:1fr}.r33-inst-row .r33-review-actions{justify-content:flex-start}}
+
+/* R33 approved voice/instrument galleries and details. Decorative art never claims a waveform. */
+.r33-profile-gallery:not(.r5-library-details) .r5-libfilters{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;border:1px solid #46636e;padding:10px;border-radius:28px}
+.r33-profile-gallery:not(.r5-library-details) .r5-libfilters button{min-width:0!important;padding:10px 8px!important;justify-content:center}
+.r33-profile-gallery .r5-special-head h2{font-size:36px}
+.r33-profile-gallery .r5-special-head input{width:clamp(160px,28vw,450px)}
+.r33-profile-gallery .r5-special-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.r33-profile-gallery .r5-special-card{background:#04131c;border-color:#516d7a;border-width:2px;min-height:200px}
+.r33-profile-gallery .r5-special-card:hover,.r33-profile-gallery .r5-special-card:focus-within{border-color:#00fae1}
+.r33-voice-cover{background:radial-gradient(ellipse at center,color-mix(in srgb,var(--r33-cover-color) 20%,#07101c),#03121a 75%)!important;color:var(--r33-cover-color)}
+.r33-voice-cover svg{width:100%;height:100%;filter:drop-shadow(0 0 7px currentColor)}
+.r33-profile-gallery .r5-heart{color:#edf7f5!important;font-size:31px!important}
+.r33-profile-gallery .r5-profile-open{border-radius:26px!important}
+.r33-profile-gallery .r5-special-card-bottom .r33-profile-open{border-radius:24px!important;background:#00fae1!important;color:#032229!important}
+.r33-profile-gallery.r5-library-details .r5-detailgrid{grid-template-columns:minmax(250px,28%) minmax(0,1fr);gap:18px}
+.r33-profile-gallery.r5-library-details .r5-special-head>button.mint{border-radius:28px;padding:11px 24px}
+.r33-profile-gallery.r5-library-details .r5-detail-side,.r33-profile-gallery.r5-library-details .r5-detail-main{background:#04131c}
+.r33-profile-gallery.r5-library-details .r5-detail-art{height:clamp(150px,17vw,270px)}
+.r33-profile-gallery.r5-library-details .r5-detail-name h2{font-size:clamp(26px,2.8vw,44px);overflow-wrap:anywhere}
+@media(min-width:1450px){.r33-profile-gallery:not(.r5-library-details) .r5-special-card{min-height:218px;padding:17px}.r33-profile-gallery .r5-special-art{width:140px;height:112px}.r33-profile-gallery .r5-special-card-text strong{font-size:37px}.r33-profile-gallery .r5-special-card-text span{font-size:20px}.r33-profile-gallery .r5-special-card-bottom .r5-round{width:50px;height:50px}.r33-profile-gallery .r5-special-head h2{font-size:43px}}
+@media(max-width:1050px){.r33-profile-gallery:not(.r5-library-details) .r5-libfilters{grid-template-columns:repeat(3,minmax(0,1fr))}.r33-profile-gallery .r5-special-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:650px){.r33-profile-gallery .r5-special-grid{grid-template-columns:1fr}.r33-profile-gallery.r5-library-details .r5-detailgrid{grid-template-columns:1fr}}
+
+/* R33 compact profile gallery: alias pencil is an overlay, not an empty extra row. */
+.r33-profile-gallery .r5-special-card-text{position:relative;gap:6px}
+.r33-profile-gallery .r5-special-card-text>.r5-alias-pencil{position:absolute;right:0;top:0;z-index:2}
+.r33-profile-gallery .r5-special-card-text>strong{padding-right:24px;line-height:1.15}
+.r33-profile-gallery .r5-special-card-text>span{line-height:1.25;overflow-wrap:anywhere}
+.r33-profile-gallery .r5-round:disabled{opacity:.42!important;cursor:not-allowed!important}
+@media(min-width:1450px){.r33-profile-gallery:not(.r5-library-details) .r5-special-card{min-height:218px}.r33-profile-gallery .r5-special-card-text span{font-size:18px}}
