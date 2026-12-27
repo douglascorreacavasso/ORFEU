@@ -45,6 +45,8 @@ def register(app,data):
             if cover and cover['image_id'] in images:x['capa']=images[cover['image_id']]['url'];x['cover_transform']=cover
         output_images=[{**v,'favorito':d['favorites'].get(k,False)} for k,v in images.items() if img_url(v.get('url'))]
         return items,output_images
+    from audio_banks_r32 import register as register_banks
+    register_banks(app,data,inventory)
     @app.get('/api/r5/catalogo')
     def r5_catalog(): 
         with LOCK:
@@ -75,6 +77,8 @@ def register(app,data):
         return h.hexdigest()
     def workflow(items,images):
         receipts=workflow_load();inputs=[];archived=[];approved=[];pending=[];other=[]
+        from audio_banks_r32 import profile_flags
+        flags=profile_flags(data)
         pipeline=app.extensions.get('r15_pipeline');tech=app.extensions.get('rms_incremental')
         j=pipeline.status()['jobs'] if pipeline else {};by_url={x['url']:x['sha'] for x in tech.status()['items']} if tech else {}
         for x in items:
@@ -87,6 +91,8 @@ def register(app,data):
             st=product_stat(x)
             if st is None:other.append(x);continue
             r=receipts.get(x['candidate_id'])
+            if flags.get(x['candidate_id']) in ('rejected','awaiting_reference_validation'):
+                pending.append({**x,'product_status':'awaiting_validation','artifact_exists':True,'profile_feedback':flags[x['candidate_id']]});continue
             if isinstance(r,dict) and r.get('status')=='approved' and r.get('stat')==st[1] and re.fullmatch('[0-9a-f]{64}',str(r.get('sha256',''))):
                 approved.append({**x,'product_status':'approved','approval_receipt':r['sha256']})
             else:pending.append({**x,'product_status':'awaiting_validation','artifact_exists':True})

@@ -1,0 +1,60 @@
+{
+  "executor_sha": "94366aaa12d72a67e9b3f55eaea87c11affff2c51f051ac534b8bad580443635",
+  "motors": {
+    "comparar-voz-janelas": {
+      "audio_core.py": "c0e574c872aeafa58b5389c3542cb954638a90d5ee6d6fa4294e57b300d67fd2",
+      "icone.svg": "95295f908977d48ec1df5203521f85da2601fa9d8d005d208bf5ff4f306d8b91",
+      "motor.json": "d3e307a6dc76148d37a6f31905ebfab1cacc48ded521f3bb8747ad3626c9b05c",
+      "motor.py": "6c80b0872417ebceffc7ed55fc79f1d71e7c0c6546aa61e27c9525081b4c5e01",
+      "prova_de_fabrica.json": "f3b6ce8668e8376d2d21af1b0f3b2b7ccaea43091ee1f29467cfc1ce32e29fd8",
+      "voice_quality_core.py": "a322be3b1439db708e706eea6299dc8de7126eb31f1dc0f982536934261047f0"
+    },
+    "alinhar-voz-dtw": {
+      "audio_core.py": "c0e574c872aeafa58b5389c3542cb954638a90d5ee6d6fa4294e57b300d67fd2",
+      "icone.svg": "95295f908977d48ec1df5203521f85da2601fa9d8d005d208bf5ff4f306d8b91",
+      "motor.json": "b031270c59479a41749845aa3ee92fc551e236893f52e0f4b6d20294facac3c6",
+      "motor.py": "062c38cb597c1633228f1e3fcba6da51ac27cd7417b74b12bb707c392c1e7bb9",
+      "prova_de_fabrica.json": "c915e2cd239afddf6161e8c4276c160e41b8e72a70c4658865e6be3c40dd9874",
+      "voice_quality_core.py": "a322be3b1439db708e706eea6299dc8de7126eb31f1dc0f982536934261047f0"
+    },
+    "perfil-pitch-f0": {
+      "audio_core.py": "c0e574c872aeafa58b5389c3542cb954638a90d5ee6d6fa4294e57b300d67fd2",
+      "icone.svg": "95295f908977d48ec1df5203521f85da2601fa9d8d005d208bf5ff4f306d8b91",
+      "motor.json": "94445d06af22816c0d285263ddcc58622b3eabb0876ba275cac31eed46b6e5e8",
+      "motor.py": "444c7d692f0b81282b8122ed49119ebc3745a369eeda22a82f10ac7b8d465576",
+      "prova_de_fabrica.json": "7ab7a4771e8dfb9e2d8d993d0dc18517eb8ffebccfb397c16aa6028115c93114",
+      "voice_quality_core.py": "a322be3b1439db708e706eea6299dc8de7126eb31f1dc0f982536934261047f0"
+    },
+    "perfil-timbre-espectral": {
+      "audio_core.py": "c0e574c872aeafa58b5389c3542cb954638a90d5ee6d6fa4294e57b300d67fd2",
+      "icone.svg": "95295f908977d48ec1df5203521f85da2601fa9d8d005d208bf5ff4f306d8b91",
+      "motor.json": "945c5477185dc87b804c30062dbc8fd10704043e6de2e4dbb78074a80055140b",
+      "motor.py": "32224ed22d02e09c4418df9b1283071eecf2e2942c246ff93ade70905cb126ce",
+      "prova_de_fabrica.json": "05a5d04fee375d7141efb92517a54a45b6c94907cd6154ef49588b194e1e2bd9",
+      "voice_quality_core.py": "a322be3b1439db708e706eea6299dc8de7126eb31f1dc0f982536934261047f0"
+    },
+    "comparar-inteligibilidade": {
+      "audio_core.py": "c0e574c872aeafa58b5389c3542cb954638a90d5ee6d6fa4294e57b300d67fd2",
+      "icone.svg": "95295f908977d48ec1df5203521f85da2601fa9d8d005d208bf5ff4f306d8b91",
+      "motor.json": "a37366fb5ee03c846e43d1544dbf75018731148870ec7181290ab1823996cf62",
+      "motor.py": "ccfa4fd6dd798178020e5c1096737476a4bcd7988dd972d1333973a2517eb431",
+      "prova_de_fabrica.json": "2a572d407bf145ec4253eb9860e9cced75f5ed1518062b4f3049744a8f0f0a46",
+      "voice_quality_core.py": "a322be3b1439db708e706eea6299dc8de7126eb31f1dc0f982536934261047f0"
+    },
+    "gate-qualidade-voz": {
+      "audio_core.py": "c0e574c872aeafa58b5389c3542cb954638a90d5ee6d6fa4294e57b300d67fd2",
+      "icone.svg": "95295f908977d48ec1df5203521f85da2601fa9d8d005d208bf5ff4f306d8b91",
+      "motor.json": "8d0b4afebb582bcf4c8948599904c00fc1eeb362ccb4a775e18e3467a78f87d7",
+      "motor.py": "08a2fa31cde2e6d71eb5445f33a70fcf368bb880f5326aefb6af9efaac959a4f",
+      "prova_de_fabrica.json": "9ef045a90c73fcbd568a5e76f1ae8fe2c191a38461813c18fc2e92feb925f846",
+      "voice_quality_core.py": "a322be3b1439db708e706eea6299dc8de7126eb31f1dc0f982536934261047f0"
+    },
+    "curadoria-referencia-voz": {
+      "icone.svg": "20d7d80580b5ee06be89ec15e3f37fc99b8a02514878743ca1a9590159264154",
+      "motor.json": "078edbf633ee7fb2da072387bb455caf3da9bcce879b9b989e912c3e809ce982",
+      "motor.py": "77464aafb7a4e560901854e5d7b8c2266401bde206b9caf4d7e544583ec3d780",
+      "prova_de_fabrica.json": "01519239485a9bc77a85df49f83cc763fea6b8ee0f6afaf5aa374a48424adc4d"
+    }
+  },
+  "manifest_sha": "7ddf376cc0db5987f7bab3921cb9f5d2aec95cc042e224bd2b2329cba6c002ee"
+}

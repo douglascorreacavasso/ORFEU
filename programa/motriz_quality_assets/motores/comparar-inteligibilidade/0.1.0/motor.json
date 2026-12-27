@@ -1,0 +1,105 @@
+{
+  "nome": "Comparar Inteligibilidade",
+  "versao": "0.1.0",
+  "categoria": "audio",
+  "origem": "proprio",
+  "descricao": "Alinhamento de palavras e caracteres em transcricoes fornecidas, WER/CER e operacoes; nao constitui verificacao fonetica.",
+  "entradas": [
+    {
+      "nome": "texto_esperado",
+      "tipo": "texto",
+      "obrigatorio": true
+    },
+    {
+      "nome": "texto_asr",
+      "tipo": "texto",
+      "obrigatorio": true
+    },
+    {
+      "nome": "asr_independente_declarado",
+      "tipo": "booleano",
+      "obrigatorio": true
+    },
+    {
+      "nome": "autorizado",
+      "tipo": "booleano",
+      "obrigatorio": true
+    }
+  ],
+  "saidas": [
+    {
+      "nome": "status",
+      "tipo": "texto"
+    },
+    {
+      "nome": "identidade_certificada",
+      "tipo": "booleano"
+    },
+    {
+      "nome": "wer",
+      "tipo": "numero"
+    },
+    {
+      "nome": "cer",
+      "tipo": "numero"
+    },
+    {
+      "nome": "operacoes",
+      "tipo": "lista"
+    },
+    {
+      "nome": "fonemas_verificados",
+      "tipo": "booleano"
+    }
+  ],
+  "parametros": [],
+  "capacidades": [
+    "comparar-inteligibilidade"
+  ],
+  "limites": {
+    "ms_por_chamada": 1200,
+    "memoria_mb": 192,
+    "rede": false
+  },
+  "exemplos": [
+    {
+      "entrada": {
+        "texto_esperado": "a casa azul",
+        "texto_asr": "a casa azul",
+        "asr_independente_declarado": true,
+        "autorizado": true
+      },
+      "esperado": {
+        "status": "medido",
+        "wer": 0,
+        "cer": 0,
+        "fonemas_verificados": false,
+        "identidade_certificada": false
+      }
+    },
+    {
+      "entrada": {
+        "texto_esperado": "a casa azul",
+        "texto_asr": "a casa",
+        "asr_independente_declarado": true,
+        "autorizado": true
+      },
+      "esperado": {
+        "status": "medido",
+        "wer": 0.333333
+      }
+    },
+    {
+      "entrada": {
+        "texto_esperado": "a",
+        "texto_asr": "a",
+        "asr_independente_declarado": false,
+        "autorizado": true
+      },
+      "esperado": {
+        "status": "independente_nao_confirmada"
+      }
+    }
+  ],
+  "licenca": "propria do autor"
+}

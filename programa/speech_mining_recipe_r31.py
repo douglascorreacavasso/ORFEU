@@ -33,7 +33,7 @@ def validated_receipt(r,engine,comparison_sha,text_sha):
     m=v['metrics']
     if m.get('status') not in ('candidato_escuta','reprovado_ou_insuficiente','identico_pcm') or m.get('escuta_humana_necessaria') is not True:raise ValueError('Metrica divergente')
     return rid,m
-def run(root,key,adapters,progress=lambda done,total,stage:None):
+def run(root,key,adapters,progress=lambda done,total,stage:None,quality_validator=None):
     """Adapter contract: actual generation + independent comparison; each receives only DEV, never holdout.
     Adapters are trusted in-process native executors; no client-supplied receipt accepted over HTTP."""
     with Cortex(Path(root)/'cerebro_acustico.ngb').connection() as c:
@@ -41,6 +41,7 @@ def run(root,key,adapters,progress=lambda done,total,stage:None):
         row=c.execute('SELECT reference_sha,state,comparison_sha,expected_text_sha FROM speech_mining_recipes WHERE id=?',(key,)).fetchone()
         if not row or row[1] not in ('ready','failed','running'):raise ValueError('Receita nao pronta')
         missing=set(ORDER)-set(adapters)
+        if quality_validator is None:missing.add("MOTRIZ-qualidade-segmentada")
         if missing:
             with c:c.execute('UPDATE speech_mining_recipes SET state=?,reason=? WHERE id=?',('ready','Adaptadores ainda indisponiveis: '+', '.join(sorted(missing)),key))
             return {'state':'blocked_adapters','missing':sorted(missing)}
@@ -55,6 +56,11 @@ def run(root,key,adapters,progress=lambda done,total,stage:None):
                 progress(i-1,10,engine)
                 r,fb=adapters[engine]({'round':i,'reference_sha':row[0],'comparison_sha':row[2],'expected_text_sha':row[3],'previous':tuple(history)})
                 rid,m=validated_receipt(r,engine,row[2],row[3])
+                q=quality_validator(r,fb)
+                if q.get('reference_sha')!=r['reference_file_sha256'] or q.get('candidate_sha')!=r['candidate_file_sha256'] or q.get('promotion_allowed') is not False:raise ValueError('MOTRIZ quality receipt mismatch')
+                gate=q['outputs']['gate-qualidade-voz']
+                fb={**fb,'motriz_segment_quality':q['receipt_sha256'],'gate_result':gate}
+                if gate.get('status')!='candidato_escuta':m={**m,'status':'reprovado_ou_insuficiente','motivos':list(m.get('motivos',[]))+['motriz_segment_gate']}
                 with c:
                     c.execute('INSERT INTO speech_mining_rounds VALUES(?,?,?,?,?,?,?)',(key,i,engine,rid,m['status'],canonical(m),canonical(fb)))
                     c.execute('INSERT OR IGNORE INTO clone_learning_receipts VALUES(?,?,?,?,?,?,?,?)',(rid,key,engine,'dev_round',digest(r),m['status'],canonical(m),canonical(fb)))

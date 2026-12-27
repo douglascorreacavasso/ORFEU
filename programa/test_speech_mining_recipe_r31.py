@@ -9,7 +9,7 @@ class RecipeTests(unittest.TestCase):
   with self.assertRaises(ValueError):queue_reference(self.root,{**self.ref,'authorized':False})
   with self.assertRaises(ValueError):configure_case(self.root,k,'2'*64,'3'*64,'4'*64)
   configure_case(self.root,k,'3'*64,'4'*64,'5'*64)
-  v=run(self.root,k,{});self.assertEqual(v['state'],'blocked_adapters');self.assertEqual(set(v['missing']),set(ORDER))
+  v=run(self.root,k,{});self.assertEqual(v['state'],'blocked_adapters');self.assertEqual(set(v['missing']),set(ORDER)|{'MOTRIZ-qualidade-segmentada'})
   with closing(sqlite3.connect(self.root/'cerebro_acustico.ngb')) as c:
    self.assertEqual(c.execute('SELECT count(*) FROM speech_mining_recipes').fetchone()[0],1);self.assertEqual(c.execute('SELECT count(*) FROM speech_mining_rounds').fetchone()[0],0)
 if __name__=='__main__':unittest.main(verbosity=2)

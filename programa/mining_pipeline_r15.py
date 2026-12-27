@@ -133,6 +133,12 @@ class Pipeline:
             rec['receipt_sha256']=digest(rec);write(work/'pipeline-receipt.json',rec)
             for x in products:add_som(x['title'],x['url'],tags=['estimativa','separacao-local','r15','proveniencia:'+key,'recibo:'+rec['receipt_sha256']],tipo=x['type'])
             self.state(key,state='awaiting_validation',stage='review',stage_label='Validação dos resultados locais',products=products,receipt_sha256=rec['receipt_sha256'],completed_segments=len(LABELS),total_segments=len(LABELS),speech_likely=any(ch['speech_likely'] for ch in chunks))
+            try:
+                from audio_banks_r32 import ingest as ingest_bank
+                count=ingest_bank(self.root,self.jobs[key],rec)
+                self.state(key,bank_state='verified_estimates',bank_tracks=count)
+            except Exception as exc:
+                self.state(key,bank_state='awaiting_bank_validation',bank_error=type(exc).__name__)
         except Exception as e:
             # Never remove source or pre-existing output. Preserve diagnostic work.
             if 'work' in locals() and not (work/'pipeline-receipt.json').exists():

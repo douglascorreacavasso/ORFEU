@@ -1,0 +1,142 @@
+{
+  "nome": "Curadoria Referencia Voz",
+  "versao": "0.1.0",
+  "categoria": "audio",
+  "origem": "proprio",
+  "descricao": "Gate de metadados e revisão humana para referências exclusivas de fala: ausência de canto/mix/outros locutores, ruído revisado e autorização confirmados; 10s ativos e dois recortes distintos são mínimos heurísticos de triagem, não identificação. Não infere ruído/locutor automaticamente.",
+  "entradas": [
+    {
+      "nome": "recortes",
+      "tipo": "lista",
+      "obrigatorio": true
+    },
+    {
+      "nome": "autorizado",
+      "tipo": "booleano",
+      "obrigatorio": true
+    }
+  ],
+  "saidas": [
+    {
+      "nome": "status",
+      "tipo": "texto"
+    },
+    {
+      "nome": "motivos",
+      "tipo": "lista"
+    },
+    {
+      "nome": "recortes_recusados",
+      "tipo": "lista"
+    },
+    {
+      "nome": "duracao_ativa_confirmada_s",
+      "tipo": "numero"
+    },
+    {
+      "nome": "identidade_certificada",
+      "tipo": "booleano"
+    }
+  ],
+  "parametros": [],
+  "capacidades": [
+    "curadoria-referencia-voz"
+  ],
+  "limites": {
+    "ms_por_chamada": 300,
+    "memoria_mb": 80,
+    "rede": false
+  },
+  "exemplos": [
+    {
+      "entrada": {
+        "recortes": [
+          {
+            "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "duracao_ativa_s": 2.7,
+            "fala_exclusiva_confirmada": true,
+            "sem_mix_confirmado": true,
+            "locutor_unico_confirmado": true,
+            "ruido_revisado_sem_risco": true,
+            "autorizado": true
+          }
+        ],
+        "autorizado": true
+      },
+      "esperado": {
+        "status": "abster",
+        "motivos": [
+          "fala_ativa_total_menor_10s",
+          "menos_de_dois_recortes_distintos"
+        ],
+        "identidade_certificada": false
+      }
+    },
+    {
+      "entrada": {
+        "recortes": [
+          {
+            "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "duracao_ativa_s": 6,
+            "fala_exclusiva_confirmada": true,
+            "sem_mix_confirmado": true,
+            "locutor_unico_confirmado": true,
+            "ruido_revisado_sem_risco": true,
+            "autorizado": true
+          },
+          {
+            "sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "duracao_ativa_s": 7,
+            "fala_exclusiva_confirmada": true,
+            "sem_mix_confirmado": true,
+            "locutor_unico_confirmado": true,
+            "ruido_revisado_sem_risco": true,
+            "autorizado": true
+          }
+        ],
+        "autorizado": true
+      },
+      "esperado": {
+        "status": "apto_experimento_nao_certificado",
+        "motivos": [],
+        "duracao_ativa_confirmada_s": 13,
+        "identidade_certificada": false
+      }
+    },
+    {
+      "entrada": {
+        "recortes": [
+          {
+            "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "duracao_ativa_s": 6,
+            "fala_exclusiva_confirmada": true,
+            "sem_mix_confirmado": true,
+            "locutor_unico_confirmado": true,
+            "ruido_revisado_sem_risco": true,
+            "autorizado": true
+          },
+          {
+            "sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "duracao_ativa_s": 7,
+            "fala_exclusiva_confirmada": null,
+            "sem_mix_confirmado": null,
+            "locutor_unico_confirmado": null,
+            "ruido_revisado_sem_risco": null,
+            "autorizado": true
+          }
+        ],
+        "autorizado": true
+      },
+      "esperado": {
+        "status": "abster",
+        "motivos": [
+          "referencias_nao_verificadas",
+          "fala_ativa_total_menor_10s",
+          "menos_de_dois_recortes_distintos"
+        ],
+        "recortes_confirmados": 1
+      }
+    }
+  ],
+  "licenca": "propria do autor"
+}

@@ -1,0 +1,212 @@
+{
+  "nome": "Gate Qualidade Voz",
+  "versao": "0.1.0",
+  "categoria": "audio",
+  "origem": "proprio",
+  "descricao": "Portao multicriterio conservador: falta de medida ou veto humano rejeita; nenhum resultado certifica identidade ou autoriza promocao. Veto adicional por pior janela absoluta e sobra temporal, mesmo quando médias globais passam.",
+  "entradas": [
+    {
+      "nome": "medidas",
+      "tipo": "objeto",
+      "obrigatorio": true
+    },
+    {
+      "nome": "asr_independente_declarado",
+      "tipo": "booleano",
+      "obrigatorio": true
+    },
+    {
+      "nome": "feedback_humano",
+      "tipo": "texto",
+      "obrigatorio": true
+    },
+    {
+      "nome": "origem",
+      "tipo": "texto",
+      "obrigatorio": true
+    },
+    {
+      "nome": "autorizado",
+      "tipo": "booleano",
+      "obrigatorio": true
+    }
+  ],
+  "saidas": [
+    {
+      "nome": "status",
+      "tipo": "texto"
+    },
+    {
+      "nome": "identidade_certificada",
+      "tipo": "booleano"
+    },
+    {
+      "nome": "motivos",
+      "tipo": "lista"
+    },
+    {
+      "nome": "promocao_permitida",
+      "tipo": "booleano"
+    },
+    {
+      "nome": "fidelidade_certificada",
+      "tipo": "booleano"
+    }
+  ],
+  "parametros": [],
+  "capacidades": [
+    "gate-qualidade-voz"
+  ],
+  "limites": {
+    "ms_por_chamada": 1200,
+    "memoria_mb": 192,
+    "rede": false
+  },
+  "exemplos": [
+    {
+      "entrada": {
+        "medidas": {
+          "wer": 0,
+          "f0_delta_abs_st": 0,
+          "timbre_cosseno": 1,
+          "razao_duracao": 1,
+          "dtw_custo": 0,
+          "janelas_sem_par": 0,
+          "clipping_max": 0,
+          "f0_pior_janela_abs_st": 0,
+          "timbre_pior_janela": 1,
+          "rms_pior_janela_abs_db": 0,
+          "segundos_sem_par": 0,
+          "janelas_fala_sem_medida": 0
+        },
+        "asr_independente_declarado": true,
+        "feedback_humano": "pendente",
+        "origem": "fixture independente",
+        "autorizado": true
+      },
+      "esperado": {
+        "status": "candidato_escuta",
+        "motivos": [],
+        "promocao_permitida": false,
+        "identidade_certificada": false
+      }
+    },
+    {
+      "entrada": {
+        "medidas": {
+          "wer": 0,
+          "f0_delta_abs_st": 0,
+          "timbre_cosseno": 1,
+          "razao_duracao": 1,
+          "dtw_custo": 0,
+          "janelas_sem_par": 0,
+          "clipping_max": 0,
+          "f0_pior_janela_abs_st": 0,
+          "timbre_pior_janela": 1,
+          "rms_pior_janela_abs_db": 0,
+          "segundos_sem_par": 0,
+          "janelas_fala_sem_medida": 0
+        },
+        "asr_independente_declarado": true,
+        "feedback_humano": "reprovado",
+        "origem": "fixture independente",
+        "autorizado": true
+      },
+      "esperado": {
+        "status": "reprovado",
+        "motivos": [
+          "veto_humano"
+        ],
+        "promocao_permitida": false
+      }
+    },
+    {
+      "entrada": {
+        "medidas": {
+          "wer": null,
+          "f0_delta_abs_st": 0,
+          "timbre_cosseno": 1,
+          "razao_duracao": 1,
+          "dtw_custo": 0,
+          "janelas_sem_par": 0,
+          "clipping_max": 0,
+          "f0_pior_janela_abs_st": 0,
+          "timbre_pior_janela": 1,
+          "rms_pior_janela_abs_db": 0,
+          "segundos_sem_par": 0,
+          "janelas_fala_sem_medida": 0
+        },
+        "asr_independente_declarado": true,
+        "feedback_humano": "pendente",
+        "origem": "fixture independente",
+        "autorizado": true
+      },
+      "esperado": {
+        "status": "reprovado",
+        "motivos": [
+          "wer_ausente"
+        ]
+      }
+    },
+    {
+      "entrada": {
+        "medidas": {
+          "wer": 0,
+          "f0_delta_abs_st": 0,
+          "timbre_cosseno": 1,
+          "razao_duracao": 1,
+          "dtw_custo": 0,
+          "janelas_sem_par": 0,
+          "clipping_max": 0,
+          "f0_pior_janela_abs_st": 0,
+          "timbre_pior_janela": 1,
+          "rms_pior_janela_abs_db": 0,
+          "segundos_sem_par": 0,
+          "janelas_fala_sem_medida": 0
+        },
+        "asr_independente_declarado": false,
+        "feedback_humano": "pendente",
+        "origem": "fixture independente",
+        "autorizado": true
+      },
+      "esperado": {
+        "status": "reprovado",
+        "motivos": [
+          "asr_independente_ausente"
+        ]
+      }
+    },
+    {
+      "entrada": {
+        "medidas": {
+          "wer": 0,
+          "f0_delta_abs_st": 0,
+          "timbre_cosseno": 1,
+          "razao_duracao": 1,
+          "dtw_custo": 0,
+          "janelas_sem_par": 0,
+          "clipping_max": 0,
+          "f0_pior_janela_abs_st": 9,
+          "timbre_pior_janela": 0.184,
+          "rms_pior_janela_abs_db": 20,
+          "segundos_sem_par": 0,
+          "janelas_fala_sem_medida": 0
+        },
+        "asr_independente_declarado": true,
+        "feedback_humano": "pendente",
+        "origem": "fixture independente",
+        "autorizado": true
+      },
+      "esperado": {
+        "status": "reprovado",
+        "motivos": [
+          "f0_pior_janela_abs_st_fora_limite",
+          "timbre_pior_janela_fora_limite",
+          "rms_pior_janela_abs_db_fora_limite"
+        ],
+        "promocao_permitida": false
+      }
+    }
+  ],
+  "licenca": "propria do autor"
+}

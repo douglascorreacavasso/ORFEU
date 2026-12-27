@@ -41,5 +41,9 @@ def main():
     graph=c.post("/api/ops-production/status",base_url=base,headers={"Origin":base},json={}).get_json()
     assert graph["registered_contracts"]==9 and graph["model_state"]=="untrained" and graph["verified_receipts"]==0
     assert c.get("/api/ops-cognitive/panel",base_url=base).status_code==404
+    banks=c.get("/api/r32/banks/status",base_url=base).get_json()
+    assert banks["weights_trained"] is False and banks["learned_voices"]==banks["learned_instruments"]==0
+    qa=c.get("/api/r32/voice/quality/status",base_url=base).get_json()
+    assert qa["adapter_pinned"] and not qa["certified"]
     print("ORFEU: 24 rotas legadas e visuais, 9 contratos graph reais sem treino, capabilities DSP/temporal/speech/separation/RMS read-only verificadas; sem audio.")
 if __name__=="__main__":main()

@@ -39,6 +39,8 @@ def register_visual(app, qa=False):
     register_voice_reference(app,root,MV._ffmpeg)
     from voice_tri_r30 import register as register_voice_tri
     register_voice_tri(app)
+    from native_quality_r32 import registrar as register_motriz_quality
+    register_motriz_quality(app,root)
     from ops_review_desktop_r5 import register_ops_review
     register_ops_review(app,root)
     from ops_review_desktop_r5 import flags
