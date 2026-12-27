@@ -123,7 +123,13 @@ class Bridge:
    if not r or sha(self.clip_path(r['id']))!=r['clip_sha256']:raise ValueError('Recorte indisponível.')
    _,f=self.source(r['source_url'])
    if sha(f)!=r['source_sha256']:raise ValueError('Original alterado.')
-   r.update(approved=True,clean_speech_user_confirmed=True,authorized=True,approved_at=time.time());atomic(self.db,reg);return r
+   r.update(approved=True,clean_speech_user_confirmed=True,authorized=True,approved_at=time.time())
+   try:
+    from speech_mining_recipe_r31 import queue_reference
+    r['mining_recipe']=queue_reference(self.root/'dados_aprendizado'/'grafo_vozes',r)
+   except Exception as exc:
+    r['mining_recipe_error']=type(exc).__name__
+   atomic(self.db,reg);return r
  def validate_synthesis(self,b):
   common={'group','ids','confirmed_original_dialogue','device'}
   if set(b) not in (common|{'text'},common|{'sentences'}) or b['confirmed_original_dialogue'] is not True or b['device'] not in ('auto','cpu'):raise ValueError('Confirme apenas fala original, sem música ou canto.')
@@ -186,6 +192,13 @@ class Bridge:
   verify_sequence(dest,wr,obj['sentences'])
   ctx.checar_cancelamento()
   r={'id':key,'group':obj['group'],'text':obj['text'],'sentences':obj['sentences'],'reference_ids':[x['id'] for x in obj['reference_clips']],'reference_provenance':[{k:v for k,v in x.items() if k!='path'} for x in obj['reference_clips']],'receipt':wr,'state':'awaiting_validation','approved_output':False,'preview_url':'/api/r27/voice/result/'+key+'/audio'}
+  with self.lock:
+   reg=self.load();reg['results'][key]=r;atomic(self.db,reg)
+  try:
+   from clone_learning_r31 import record_operation
+   r['learning_operation']=record_operation(self.root/'dados_aprendizado'/'grafo_vozes','clonagem','XTTS',f,[x['path'] for x in obj['reference_clips']],wr['output_sha256'])
+  except Exception as exc:
+   r['learning_error']=type(exc).__name__
   with self.lock:
    reg=self.load();reg['results'][key]=r;atomic(self.db,reg)
   return r

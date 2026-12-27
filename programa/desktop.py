@@ -104,6 +104,11 @@ def espera_online(url, tentativas=60):
 
 
 def abre_janela_nativa(url):
+    # Assign the same explicit shell identity verified with the actual taskbar.
+    if sys.platform == "win32":
+        import ctypes
+        if ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("Douglas.ORFEU.Lira.Studio") != 0:
+            log("Aviso: AppUserModelID nao aplicado.")
     import webview
     from native_window_r5 import NativeOrfeuApi
     api=NativeOrfeuApi()

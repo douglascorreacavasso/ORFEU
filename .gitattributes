@@ -57,3 +57,7 @@ programa/web/ops_production_panel.js -text
 # Exact XTTS worker bytes are runtime-pinned.
 programa/xtts_voice_worker_r27.py -text -eol
 programa/speech_worker_src/xtts_voice_worker_r27.py -text -eol
+
+programa/speech_worker_src/hybrid_speech.py -text -eol
+programa/speech_worker_src/hybrid_speech_worker.py -text -eol
+programa/speech_worker_src/roteiro_draft_r5.py -text -eol

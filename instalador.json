@@ -1,7 +1,7 @@
 {
   "app_id": "douglas.orfeu.studio",
   "nome": "ORFEU",
-  "versao": "1.0.28",
+  "versao": "1.0.29",
   "modo": "python",
   "executavel": "ORFEU.exe",
   "pasta": "ORFEU",
@@ -98,7 +98,10 @@
       "mining_pipeline_r15",
       "voice_reference_r27",
       "xtts_voice_worker_r27",
-      "mining_duration_r16"
+      "mining_duration_r16",
+      "clone_learning_r31",
+      "speech_mining_recipe_r31",
+      "voice_tri_r30"
     ]
   },
   "teste_fumaca": {

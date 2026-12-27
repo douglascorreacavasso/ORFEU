@@ -19,6 +19,13 @@ class NativeOrfeuApi(NativeDSPApi):
         from System.Windows.Forms import FormWindowState
         import ctypes
         n=self._window.native
+        # The exact approved icon, not the old generic webview/application icon.
+        from pathlib import Path
+        from System.Drawing import Icon
+        icon_path=Path(__file__).resolve().parent/"web"/"orfeu-lira-aprovada.ico"
+        if icon_path.is_file():
+            self._native_icon=Icon(str(icon_path))
+            n.Icon=self._native_icon
         def apply_shape(*_):
             if n.IsDisposed or n.WindowState==FormWindowState.Minimized:
                 return

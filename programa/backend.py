@@ -2180,6 +2180,12 @@ def clonar_local():
                 BIB.add_som("Voz clonada (OpenVoice)", url, tags=["voz-clonada", "openvoice"], tipo="voz")
             except Exception:
                 pass
+            try:
+                from clone_learning_r31 import record_operation
+                op=record_operation(os.path.join(DATA_ROOT,"dados_aprendizado","grafo_vozes"),"conversao","OpenVoice",res,[ref_path])
+                log("Conversao registrada no grafo: "+op[:12])
+            except Exception as exc:
+                log("Grafo: conversao ainda nao registrada: "+type(exc).__name__)
             _job_estado["resultado"] = url
             log("PRONTO: " + url)
         else:

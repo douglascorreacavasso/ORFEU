@@ -395,6 +395,8 @@ def registrar(app,data,output,cover_fn=None,prepare_cover=None,library_fn=None,p
         import motor_voz as MV
         return MV._ffmpeg()
     registrar_vozes(app,treino.voice_root,_ff)
+    from clone_learning_r31 import registrar as registrar_clone_graph
+    registrar_clone_graph(app,treino.voice_root)
     @app.get("/api/treino/matriz/")
     def treino_matriz():
         from provas_clonagem import render
