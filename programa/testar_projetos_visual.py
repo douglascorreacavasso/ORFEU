@@ -1,5 +1,6 @@
 """Interface real: CRUD SQLite, exportação e envio da seleção ao Arranjador."""
 import json
+import hashlib
 import os
 import tempfile
 import threading
@@ -58,10 +59,34 @@ def main():
                 page.locator("#pj-items button").filter(has_text="Retirar referência").click()
                 page.wait_for_function("document.querySelector('#pj-status').textContent.includes('Referência retirada')")
                 assert (root/"gerados"/"tom.wav").is_file()
-                page.on("dialog",lambda dialog:dialog.accept())
+                # R51 confirmation is an actual in-app HTML dialog. Test cancellation
+                # and confirmed removal through the user-visible controls, not a native
+                # browser alert handler or a direct deletion API call.
+                native_dialogs=[]; delete_requests=[]
+                page.on("dialog",lambda dialog:(native_dialogs.append(dialog.type),dialog.dismiss()))
+                page.on("request",lambda req:delete_requests.append(req.url) if req.method=="POST" and req.url.endswith("/api/projeto_apagar") else None)
+                project_id=int(page.locator("#pj-select").input_value())
+                original=root/"gerados"/"tom.wav"
+                original_sha=hashlib.sha256(original.read_bytes()).hexdigest()
+                dialog=page.locator("#orfeu-dialog-r51")
                 page.locator("#pj-delete").click()
+                dialog.wait_for(state="visible")
+                assert dialog.get_attribute("aria-modal")=="true"
+                dialog.get_by_role("button",name="Voltar",exact=True).click()
+                dialog.wait_for(state="detached")
+                assert not delete_requests
+                still_present=page.request.get("http://127.0.0.1:"+str(server.server_port)+"/api/projetos").json()["projetos"]
+                assert any(int(item["id"])==project_id for item in still_present)
+                page.locator("#pj-delete").click()
+                dialog.wait_for(state="visible")
+                with page.expect_response(lambda res:res.url.endswith("/api/projeto_apagar") and res.request.method=="POST") as response:
+                    dialog.get_by_role("button",name="Confirmar",exact=True).click()
+                assert response.value.ok and response.value.json()["ok"]
                 page.wait_for_function("document.querySelector('#pj-status').textContent.includes('Projeto excluído')")
-                assert (root/"gerados"/"tom.wav").is_file()
+                after=page.request.get("http://127.0.0.1:"+str(server.server_port)+"/api/projetos").json()["projetos"]
+                assert not any(int(item["id"])==project_id for item in after)
+                assert len(delete_requests)==1 and not native_dialogs
+                assert original.is_file() and hashlib.sha256(original.read_bytes()).hexdigest()==original_sha
                 browser.close()
         finally:
             server.shutdown()
