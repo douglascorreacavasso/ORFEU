@@ -1,0 +1,36 @@
+name: ORFEU CAIN R24 - synthetic diagnostics only
+on:
+  push:
+    branches: ['candidate/orfeu-cain-r24-diagnostic-20261228']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  synthetic:
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            programa/cain_diagnostico.py
+            programa/qualidade_diagnostico.py
+            programa/test_cain_diagnostico.py
+            programa/cain24
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Minimal dependency for actual local HTTP route
+        run: python -m pip install Flask==3.1.2
+      - name: Run nonmusic diagnostics, memory, isolation, holdout and HTTP
+        shell: pwsh
+        run: |
+          Set-Location programa
+          python -B -X utf8 test_cain_diagnostico.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -B -X utf8 -c "import flask; assert flask"
+
