@@ -71,3 +71,19 @@ def historico(pasta, resolver, limite=500):
         except (OSError, ValueError, TypeError, KeyError):
             continue
     return sorted(registros, key=lambda r:r['quando'], reverse=True)[:limite]
+
+
+def registrar_calibracao_sintetica(app, profile):
+    """Bounded synthetic numeric-only CAIN diagnostic; no library access."""
+    from flask import jsonify, request
+    from cain_diagnostico import calibrate
+    @app.post("/api/qualidade/calibracao-cain-sintetica")
+    def qualidade_calibracao_cain():
+        try:
+            d=request.get_json(silent=True)
+            if not isinstance(d,dict) or set(d)-{"case","seed","manual"}:
+                raise ValueError("Somente caso, semente e modo manual.")
+            result=calibrate(profile,d.get("case","weak-impulses"),d.get("seed",37),d.get("manual",False))
+            return jsonify(result)
+        except (ValueError,TypeError,RuntimeError,OSError,subprocess.SubprocessError):
+            return jsonify(erro="Calibração sintética indisponível ou entrada inválida."),422

@@ -1,0 +1,275 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CAIN Studio · R17</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#ecf1fa;background:#0b101a;font:14px/1.5 "Segoe UI",sans-serif;color-scheme:dark}header,.row,nav,.line{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{padding:13px 24px;background:#111a29;border-bottom:1px solid #293449}header b{font-size:19px;letter-spacing:2px}header span{color:#8ff3d7}nav{margin-left:auto}a{color:#b3c4df;text-decoration:none}main{max-width:1560px;padding:20px;margin:auto;display:grid;grid-template-columns:320px minmax(0,1fr);gap:22px}aside,.box{background:#111a28;border:1px solid #25334a;border-radius:15px;padding:17px;min-width:0}aside{align-self:start}h1,h2,p{margin:0 0 10px}h1{font-size:25px;letter-spacing:-.7px}h2{font-size:16px}small,.note,label{font-size:12px;color:#acbbd2}label{display:block}button,input,textarea,select{font:inherit;color:inherit;border:1px solid #34425b;border-radius:8px;background:#19253a;padding:8px 10px;max-width:100%}button{cursor:pointer;font-weight:600}button:hover,button.sel{border-color:#73e5cb;color:#80ffe1}button:disabled{opacity:.45;cursor:default}button.primary{background:#70e8cc;color:#0e2527;border:0;width:100%;padding:12px;margin-top:10px}select,textarea{width:100%;margin:5px 0 8px}textarea{resize:vertical;font:13px/1.4 Consolas,monospace}input[type=number]{width:108px;display:block}input[type=range]{accent-color:#71e9cd;width:115px;padding:0}hr{border:0;border-top:1px solid #29364a;margin:16px 0}summary{cursor:pointer;color:#bacdea;margin:8px 0}.line{justify-content:space-between;gap:3px;font-size:12px;padding:5px 0}.line span{overflow-wrap:anywhere;max-width:100%}.line button{padding:2px 7px}.label{letter-spacing:1.6px;font-size:11px;font-weight:700;text-transform:uppercase;color:#83e8ce}.duo{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0}.canvas{background:#0b1320;border-radius:10px;overflow:hidden;border:1px solid #2d3950}.canvas svg{display:block;width:100%;height:auto}.caption{padding:10px 12px;color:#c7d7eb;font-size:13px}.bars{display:flex;align-items:end;height:40px;gap:4px;flex:1}.bars i{flex:1;background:#6bdac5;border-radius:3px 3px 0 0}.barrow{display:flex;gap:12px;align-items:center;margin:10px 0}.barrow span{width:110px;font-size:12px;color:#bacde7}.barrow:last-child i{background:#baa6ff}#status{color:#9ff3dc;margin:6px 0 16px}#status.err,#error{color:#ffc295}.box{margin-top:14px}#report{white-space:pre-wrap;overflow-wrap:anywhere;color:#c4d1e3}#choices button{flex:1;min-width:94px}#board{min-width:0}#file{width:100%;font-size:12px}.tag{color:#bcaaff}code{color:#a9dcd5}details pre{white-space:pre-wrap;max-height:220px;overflow:auto}button:focus-visible{outline:2px solid white}@media(max-width:1050px){.duo{grid-template-columns:1fr}}@media(max-width:760px){main{grid-template-columns:1fr;padding:10px}header{padding:10px}nav{margin:0}}
+ #added7{overflow-wrap:anywhere} </style>
+<header><b>CAIN</b><span>Studio R17</span><nav><button id="home17">Representações</button><button id="go17">Jogo e lógica</button><button id="home16">Invenção</button><button id="home15">Alvo</button><button id="home14">Traços</button><button id="home13">Origens</button><button id="home12">Núcleo</button><button id="home11">Movimento</button><button id="home10">Jardim</button><button id="home9">Oficina</button><button id="go8">Descoberta</button><button id="labBtn">Projetos com regras</button><a href="briefs.html">Bancada R5</a> · <a href="multiverse.html">Multiverso</a></nav></header><style>
+#lab17{max-width:1120px;margin:auto;padding:22px 3%;color:#e2edf7}#lab17[hidden]{display:none!important}#lab17 h2{font-size:clamp(22px,3vw,34px);margin:6px 0}#lab17 b{color:#7debd0}#lab17 p{line-height:1.5}#lab17 button{margin:3px}
+#lab17 article{border:1px solid #31465e;background:#101e2c;padding:15px;border-radius:15px;min-width:0}#lab17 .pair17{display:grid;grid-template-columns:1fr 1fr;gap:15px;margin:15px 0}#lab17 svg{display:block;width:100%;max-height:36vh;margin:12px auto}#lab17 textarea{width:100%;font:13px monospace;white-space:pre;overflow:auto}#lab17 summary{cursor:pointer;padding:10px}#lab17 small{color:#bacadd}#lab17 #answer17{color:#ffd18c} @media(max-width:620px){#lab17 .pair17{grid-template-columns:1fr}}
+</style>
+<section id="lab17">
+<b>CAIN &nbsp; / &nbsp; 17 &nbsp; · &nbsp; REPRESENTAÇÕES</b>
+<h2>Qual desenho cabe nas lacunas?</h2>
+<p>O motor recebe apenas as casas visíveis. Ele testa pares de coordenadas e liga os valores em um grafo. Uma casa só é preenchida se todas as soluções compatíveis concordarem.</p>
+<button id="new17">Outro desafio</button><button id="sparse17">Começar com 8 pistas</button><button id="ask17">Revelar a pista escolhida</button><button id="export17">Exportar prova</button>
+<div class="pair17"><article><b id="known17"></b><div id="left17"></div><small>Cinza indica lacuna. O contorno laranja marca a próxima pergunta.</small></article>
+<article><b id="found17"></b><div id="right17"></div><small>Verde representa 1 e azul escuro representa 0.</small></article></div>
+<article><b id="answer17" role="status"></b><p id="rule17"></p><small id="basis17"></small>
+<details><summary>Editar ou colar meu desenho</summary><p>Use 0 e 1 para as cores, ? para lacunas e uma linha por fileira. Ao testar seu desenho, o gabarito do exemplo é descartado.</p><textarea id="input17" rows="7" spellcheck="false" aria-label="Grade binária"></textarea><button id="solve17">Testar minha grade</button></details>
+</article></section>
+<style>
+#play17{max-width:1040px;margin:auto;padding:24px 3%;color:#eaf4ff}#play17[hidden]{display:none!important}#play17 .duo{display:grid;grid-template-columns:1.1fr 1fr;gap:16px}#play17 h2{font-size:29px;margin:8px 0}#play17 p{line-height:1.55}#play17 article{background:#101f2f;border:1px solid #31485d;border-radius:18px;padding:16px;min-width:0}#play17 b{color:#75ebd1}#play17 button{margin:3px}#play17 svg{display:block;width:100%;max-height:52vh}#play17 small{color:#bfd3e3}#play17 input{padding:8px;width:140px}#play17 pre{overflow:auto;white-space:pre-wrap} @media(max-width:700px){#play17 .duo{grid-template-columns:1fr}}
+</style>
+<section id="play17" hidden>
+<b>CAIN &nbsp; / &nbsp; ENSAIOS DE CRIATIVIDADE</b>
+<h2>Três interruptores, uma saída</h2>
+<p>Pise em A, B e C para inverter os bits marcados com 1. Repetir a passagem desfaz o efeito. Chegue a F com o sinal pedido. As casas escuras com × estão bloqueadas.</p>
+<div class="duo"><article><div id="map17"></div><p id="status17" role="status"></p>
+<button id="l17">←</button><button id="u17">↑</button><button id="d17">↓</button><button id="r17">→</button><button id="reset17">Reiniciar</button><button id="fx17">Ouvir percurso</button></article>
+<article><b id="switch17"></b><p id="hint17"></p><p id="resultGame17"></p><button id="altGame17">Mostrar outra rota</button><button id="clearGame17">Ocultar pista</button><button id="blockGame17">Bloquear uma passagem</button><button id="newGame17">Nova fase</button><button id="saveGame17">Exportar pedido e soluções</button>
+<p id="learnGame17"></p><small>A busca compara fila, onda reversa e prioridades. A validação automática simula a rota e devolve o resultado ao motor. O histórico desta mesa fica nesta sessão.</small></article></div>
+<article><b>Laboratório de caminhos matemáticos</b><p>Use quatro inteiros entre 1 e 99 e um alvo inteiro. Cada entrada vale uma vez.</p>
+<input id="numbers17" value="1 2 3 4" aria-label="Quatro inteiros"> <input id="target17" value="10" aria-label="Resultado desejado"><button id="math17">Buscar caminhos</button><pre id="proofMath17"></pre></article></section>
+<style>
+#lab16[hidden]{display:none!important}#lab16{max-width:1100px;margin:auto;padding:24px 4%;color:#e0eff9}#lab16 article{background:#101f30;border:1px solid #29425a;border-radius:18px;padding:18px;margin:14px 0}#lab16 h2{font-size:clamp(21px,3vw,34px);margin:8px 0}#lab16 b{color:#73edd1}#lab16 input{width:min(100%,360px);padding:10px}#lab16 button{margin:4px}#lab16 p{line-height:1.6}#net16 svg{width:100%;display:block}#lab16 small{color:#aec7db}#result16{font-size:18px;color:#88f5db}
+</style>
+<section id="lab16">
+<b>CAIN &nbsp; / &nbsp; LABORATÓRIO 16</b>
+<h2>Quanto pode falhar sem mudar a resposta?</h2>
+<p>Encontre o quinto menor de nove números mesmo que duas comparações deixem de acontecer. Cada traço vertical liga dois valores e coloca o menor em cima. Os dois traços vermelhos estão desligados.</p>
+<article><b id="score16"></b><div id="net16"></div>
+<label>Nove números &nbsp;<input id="values16" aria-label="Nove números separados por espaço"></label>
+<button id="try16">Comparar</button><button id="next16">Outro defeito</button>
+<p id="result16" role="status"></p><small id="detail16"></small></article>
+<article><b>De uma comparação a uma ferramenta</b><p id="growth16"></p><p id="repair16"></p>
+<button id="again16">Buscar mais 12 alternativas</button><button id="js16">Baixar mediana em JS</button><button id="sort16">Baixar ordenador em JS</button><button id="proof16">Exportar experiência</button>
+<p><small>O motor tenta diferentes ordens de construção. Uma nova busca pode empatar com a anterior. A proteção cobre operações omitidas, sem alterar os valores de entrada.</small></p></article></section>
+<style>
+#lab15[hidden],#lab15 [hidden]{display:none!important}#lab15{max-width:1480px;margin:auto;padding:22px 3vw 40px}#lab15 .studio-grid{grid-template-columns:minmax(0,1fr) 350px}#lab15 h1{font:normal 33px/1.2 Georgia;letter-spacing:-.5px}#lab15 h2{font:normal 23px Georgia;margin:0 0 12px}#lab15 p{margin:6px 0}#lab15 .label{color:#83ebd1;letter-spacing:2px}#lab15 button{padding:9px 13px;margin:0}#lab15 .rail{gap:11px}#lab15 .row>*{flex:1}#lab15 .row{flex-wrap:nowrap}#lab15 input,#lab15 select,#lab15 textarea{width:100%;padding:9px}#lab15 .box15{border:1px solid #2b4158;border-radius:16px;background:#101e2e;padding:18px;margin-bottom:14px;min-width:0}#lab15 .display15{background:radial-gradient(ellipse at 80% 0,#123f48,#0a1828 66%);padding:22px;border-radius:14px;margin-bottom:15px}#lab15 #expr15{font:normal clamp(21px,3vw,43px) Georgia;color:#adfce3;overflow-wrap:anywhere;margin:16px 0}#lab15 pre{font:14px/1.55 Consolas,monospace;color:#c4ddeb;white-space:pre-wrap;overflow-wrap:anywhere;margin:10px 0}#lab15 #proof15{color:#a3eed7}#lab15 .rail details{margin:0}#lab15 summary{cursor:pointer;color:#8beed4}#lab15 strong{color:#ffcc96}#lab15 .primary{padding:13px}#lab15 #steps15{display:flex;flex-wrap:wrap;gap:7px}#steps15 span{background:#1a3647;border:1px solid #375163;border-radius:10px;color:#f5dbba;padding:8px}#lab15 .warn15{color:#ffb997}#lab15 .metric15{font-size:18px;color:#8be8d2}@media(max-width:980px){#lab15 .studio-grid{grid-template-columns:1fr}}
+</style>
+<section id="lab15"><div class="studio-grid"><div>
+<div class="display15"><p class="label">01 &nbsp; / &nbsp; CHEGAR AO ALVO</p><div id="expr15"></div><div id="steps15"></div><p id="audit15"></p><select id="ways15" aria-label="Caminhos encontrados"></select><details id="identity15"><summary>Outras identidades para a mesma soma</summary><pre id="sum15"></pre></details></div>
+<div class="box15"><p class="label">02 &nbsp; / &nbsp; CRIAR UMA FERRAMENTA</p><h2 id="name15">Da meta à função</h2><p class="metric15" id="metric15"></p><pre id="proof15"></pre><select id="plans15" aria-label="Escolher implementação"></select>
+<pre id="plan15"></pre><p id="cost15"></p><div class="row"><button id="export15">Salvar função JS</button><button id="chain15">Criar função composta</button></div>
+<pre id="stack15"></pre><button id="expchain15" hidden>Salvar composição JS</button></div>
+<div class="box15"><strong>Como saber se vale?</strong><p>O motor expande a receita e confere os coeficientes de ac, ad, bc e bd em cada saída. Isso prova a identidade algébrica nesse modelo. Menos multiplicações pode exigir mais somas. Não equivale a medir o tempo de execução.</p><button id="report15">Salvar relatório JSON</button></div>
+</div><div class="rail">
+<div><p class="label">CAIN &nbsp; / &nbsp; META MATEMÁTICA</p><h1>O alvo é fixo.<br>O caminho pode mudar.</h1></div>
+<label>Entradas separadas por espaço<input id="nums15" value="3 3 8 8"></label>
+<label>Quero chegar a<input id="target15" value="24"></label>
+<button class="primary" id="run15">Procurar caminhos</button>
+<div class="row"><button id="ten15">10 + 10</button><button id="fraction15">Desafio 24</button></div>
+<small>Use cada entrada uma vez. De dois a cinco inteiros, quatro operações e parênteses. Frações exatas, sem arredondamento.</small>
+<p id="warn15" class="warn15"></p>
+<label>Meta da ferramenta<select id="kind15"><option value="infer">Aprender por exemplos</option><option value="giro">Giro e escala no plano</option><option value="produto">Combinar dois pares de coeficientes</option><option value="projecao">Projeção e área orientada</option><option value="custom">Definir minhas saídas</option></select></label>
+<label id="guide15">Uma linha por exemplo. Quatro entradas e dois resultados. Últimos 25% reservados.</label>
+<textarea rows="6" id="data15"></textarea>
+<small id="help15"></small>
+<button class="primary" id="solve15">Descobrir e verificar</button><button id="another15">Sortear objetivo matemático</button>
+<p id="bad15" class="warn15"></p>
+<details><summary>O que ele pode inventar?</summary><p>O motor combina a, b, a+b ou a−b com c, d, c+d ou c−d. Busca grupos de produtos reutilizáveis. Cada saída soma ou subtrai alguns deles uma vez. Apenas coeficientes −1, 0 e 1 são permitidos. O espaço de busca é finito. Os objetivos sorteados não dependem da meta numérica do primeiro painel.</p></details>
+</div></div></section>
+<style>
+#atlas14[hidden]{display:none}#atlas14{max-width:1470px;margin:auto;padding:20px 3vw}#atlas14 .studio-grid{grid-template-columns:340px minmax(0,1fr)}#atlas14 .rail{gap:9px}#atlas14 .rail button{margin:0;padding:10px}#atlas14 .row{flex-wrap:nowrap}#atlas14 .row>*{flex:1}#atlas14 select,#atlas14 input[type=file]{width:100%}#atlas14 h1{font:normal 33px Georgia;margin:0}#atlas14 .label{color:#83ebd1;letter-spacing:2px}#atlas14 p{margin:0}#atlas14 summary{cursor:pointer;color:#87dfce}#atlas14 .card14{border:1px solid #2c4256;border-radius:15px;padding:14px 16px;margin-bottom:12px;background:#101e2d}#pad14{display:block;background:#07141e;border-radius:12px;touch-action:none;cursor:crosshair;width:100%;border:1px solid #39546a;max-height:285px;aspect-ratio:1}#matches14{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin-top:12px}#matches14 button{margin:0;padding:9px;background:#14283a;min-width:0;overflow-wrap:anywhere}#matches14 strong{display:block;color:#88f3d7;font:normal 38px/1.4 'Segoe UI',sans-serif}#matches14 span{display:block;font-size:13px}#atlas14 small{overflow-wrap:anywhere}#atlas14 pre{white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.5 'Segoe UI',sans-serif;color:#c5dbea}#atlas14 .rail details{margin:0}#strip14{display:flex;flex-wrap:wrap;gap:6px;max-height:160px;overflow:auto}#strip14 button{padding:4px 7px;margin:0}#strip14 canvas{width:47px;height:47px;display:block}#strip14 .sel14{border-color:#70ebce}#msg14{color:#ffd094}#atlas14 h2{font-size:17px;margin:0 0 8px}#atlas14 .card14 button{margin:4px 0}#atlas14 .card14 p{overflow-wrap:anywhere}#atlas14 .card14 strong{color:#97efd9}#atlas14 input[type=checkbox]{accent-color:#8ff5d8}#atlas14 [hidden]{display:none!important}@media(max-width:980px){#atlas14 .studio-grid{grid-template-columns:1fr}#pad14{max-width:285px}#matches14{grid-template-columns:repeat(2,1fr)}}
+</style>
+<section id="atlas14"><div class="studio-grid"><div class="rail">
+<p class="label">CAIN &nbsp; / &nbsp; ESCRITAS</p><h1>Atlas de traços</h1>
+<small id="size14"></small>
+<canvas id="pad14" width="288" height="288" aria-label="Desenhe um único sinal"></canvas>
+<div class="row"><button id="reset14">Limpar traço</button><button id="add14" class="primary">Adicionar sinal</button></div>
+<small>Faça um sinal por vez. Para importar, use uma imagem por sinal, com traços escuros em fundo claro ou transparente.</small>
+<input type="file" accept="image/png,image/jpeg,image/webp" multiple id="images14">
+<button id="all14">Cruzar os 32 símbolos do R13</button>
+<select id="scope14" aria-label="Filtro por escrita"></select>
+<label><input type="checkbox" id="flex14"> Explorar também duas inclinações</label>
+<p id="msg14"></p>
+<details><summary>Dados, limites e créditos</summary><p>Repertórios de letras individuais da ICU do Windows, ampliados com maiúsculas quando possível. Inclinação e exemplos corrigidos são hipóteses adicionais. Símbolos de uma mesma família podem ter formas iguais em idiomas diferentes. Escritas com maior inventário têm mais oportunidades de coincidência. A ausência de um sinal no catálogo não exclui um idioma. Comparação local de formas. F1 adaptado do SUTIL de Douglas Corrêa Cavasso, com infraestrutura original de Claude. Adaptação R14 por Codex.</p><pre id="license14"></pre></details>
+</div><div>
+<div class="card14"><h2 id="which14">Amostras</h2><div id="strip14"></div><div class="row"><button id="remove14">Retirar sinal</button><button id="clear14">Novo conjunto</button><button id="export14">Salvar análise</button></div></div>
+<div class="card14"><h2 id="rank14">Correspondências visuais</h2><p id="notice14"></p><div id="matches14"></div><pre id="detail14"></pre>
+<div class="row"><input id="correct14" aria-label="Caractere correto" placeholder="Caractere correto"><button id="learn14">Ensinar este traço</button><button id="forget14">Desfazer ensino</button></div><small id="personal14"></small></div>
+<div class="card14"><h2>O que o conjunto sugere?</h2><pre id="groups14"></pre><strong id="ask14"></strong><pre id="patterns14"></pre><small>A contagem usa formas distintas. F1 usa a ordem de todos os sinais, inclusive repetições. Nenhuma sugestão confirma um idioma.</small></div>
+</div></div></section>
+<style>
+#origin13[hidden]{display:none}#origin13{max-width:1480px;margin:auto;padding:20px 3vw}#origin13 .studio-grid{grid-template-columns:minmax(0,1fr) 345px}#origin13 .rail{gap:10px}#origin13 h1{font:normal 33px Georgia;letter-spacing:-.6px;margin:0}#origin13 .label{letter-spacing:2px;color:#8bead2}#origin13 p{margin:0}#origin13 .row>*{flex:1}#origin13 button{margin:0;padding:10px}#origin13 .primary{padding:13px}#origin13 pre{white-space:pre-wrap;overflow-wrap:anywhere;color:#aeebdf;font:14px/1.5 Consolas,monospace}#origin13 summary{cursor:pointer;color:#91e2cd}#origin13 .rail details{margin:0}#origin13 select,#origin13 textarea,#origin13 input[type=text]{width:100%}#origin13 .row{flex-wrap:nowrap}#origin13 .hero{background:#071421}#origin13 .hero svg{max-height:55vh}#origin13 label{display:block;font-size:14px}#origin13 .proof13{border:1px solid #2b4256;background:#0d1c2b;border-radius:14px;padding:12px 16px;margin-top:12px}#origin13 strong{color:#ffcc91}#origin13 input[type=checkbox]{accent-color:#77eacf}#steps13 svg{max-height:105px}#word13 svg{max-height:158px}#origin13 #error13{color:#ffba86}#formula13{padding:14px;border:1px solid #334656;border-radius:12px}#origin13 [hidden]{display:none!important}@media(max-width:980px){#origin13 .studio-grid{grid-template-columns:1fr}}
+</style>
+<section id="origin13"><div class="studio-grid"><div>
+<div class="hero" id="sheet13"></div>
+<div class="proof13"><div class="row"><label>Escreva com os sinais<input type="text" id="text13" value="NERAEL" maxlength="96"></label><button id="saveword13">Salvar escrita SVG</button></div><div id="word13"></div><small>A–Z, Á, É, Í, Ó, Ú, Ç e espaço. O texto é convertido para maiúsculas.</small></div>
+<div class="proof13"><div class="row"><strong>De onde veio o sinal?</strong><select aria-label="Sinal" id="letter13"></select></div><div id="steps13"></div><p id="family13"></p></div>
+</div><div class="rail">
+<p class="label">CAIN &nbsp; / &nbsp; RECOMBINAÇÃO</p><h1>Um traço, 32 sinais</h1>
+<p>Posso mudar de direção e ligar traços. Giros, reflexos e deslocamentos da mesma figura contam uma vez.</p>
+<label><input id="lock13" type="checkbox" checked> Manter o limite de quatro traços</label><label><input id="orth13" type="checkbox"> Proibir diagonais</label>
+<button id="new13" class="primary">Buscar outro alfabeto</button>
+<pre id="trace13"></pre><p id="error13"></p>
+<small id="memory13"></small>
+<div class="row"><button id="art13">Salvar sinais</button><button id="report13">Salvar prova</button></div>
+<button id="send13">Levar estrutura para o Núcleo</button>
+<details id="formula13"><summary>Desafio de fórmulas</summary>
+<p>Procure uma relação além de uma reta. A quarta parte final fica fora da busca. Informe de 12 a 128 pares x,y.</p>
+<textarea rows="5" id="pairs13"></textarea>
+<div class="row"><button id="example13">Novo exemplo</button><button id="search13">Investigar</button></div>
+<pre id="result13"></pre><button id="js13" disabled>Salvar função JS</button>
+</details>
+<details><summary>O que pode mudar?</summary><p>A busca começa com três ou quatro segmentos de comprimento unitário na grade ortogonal. Pode usar uma quinta aresta ou um passo diagonal se você permitir. Mantém a conexão, sem cruzamento interno. A escolha valoriza diversidade geométrica. Turquesa indica caminho, laranja indica ramo e lilás indica ciclo. O Núcleo fornece um perfil de oito números quando há uma entrada compatível. As combinações de quatro sinais são sequências, sem vocabulário atribuído.</p></details>
+</div></div></section>
+<style>
+#mind12[hidden]{display:none}#mind12{max-width:1480px;margin:auto;padding:20px 3vw 36px}#mind12 .studio-grid{grid-template-columns:minmax(0,1fr) 350px}#mind12 .rail{gap:10px}#mind12 h1{font:normal 32px Georgia;margin:0}#mind12 p{margin:0}#mind12 .label{color:#84ead0;letter-spacing:2px}#mind12 .row>*{flex:1;margin:0}#mind12 .row{flex-wrap:nowrap}#mind12 input,#mind12 textarea,#mind12 select{width:100%}#mind12 summary{cursor:pointer;color:#92e3d4}#mind12 .rail details{margin:0}#mind12 button{margin:0}#mind12 .hero{background:#081421;min-height:300px}#mind12 .hero svg{max-height:53vh}#mind12 pre{white-space:pre-wrap;overflow-wrap:anywhere;color:#b5eddf;font:14px/1.6 Consolas,monospace}#mind12 .proof12{border:1px solid #273d50;border-radius:14px;padding:12px 15px;margin-top:12px;background:#111e2d}#mind12 .proof12 strong{display:block;color:#a6e8d4}#mind12 .rail p,#mind12 .rail small{overflow-wrap:anywhere}#mind12 #err12{color:#ffca8a}#view12 iframe{width:100%;border:0;height:48vh}#view12 pre{padding:16px}#variants12{display:flex;gap:8px;margin:12px 0}#variants12 button{flex:1}#variants12 .on12{border-color:#70edcc;color:#75ecd4}#mind12 [hidden]{display:none!important}#mind12 progress{accent-color:#86f2cc;width:100%}#mind12 .rail button{padding:9px 10px}#mind12 .rail .primary{padding:14px}#log12{max-height:160px;overflow:auto}#mind12 #task12{min-height:60px}
+@media(max-width:1000px){#mind12 .studio-grid{grid-template-columns:1fr}}
+</style>
+<section id="mind12"><div class="studio-grid"><div>
+<div class="hero" id="view12"></div><div id="variants12"></div>
+<div class="row"><button id="yes12">Útil</button><button id="no12">Não serviu</button><button id="save12">Salvar criação</button></div>
+<div class="proof12"><strong id="headline12"></strong><p id="basis12"></p><pre id="review12"></pre></div>
+<div class="proof12"><strong id="brain12"></strong><p id="delta12"></p><button id="prove12">Provar aprendizado com um erro</button><pre id="proof12" hidden></pre><details><summary>Abrir histórico de decisões</summary><pre id="log12"></pre><button id="graph12">Exportar grafo</button></details></div>
+</div><div class="rail"><p class="label">CAIN &nbsp; / &nbsp; NÚCLEO CRIATIVO</p><h1>O que vamos criar?</h1>
+<select id="area12" aria-label="Área de criação"><option value="">Escolha do CAIN</option><option>desenho</option><option>site</option><option>fase</option><option>fórmula</option><option>código</option><option>áudio</option></select>
+<textarea id="task12" placeholder="Ex. Crie uma fase de jogo ou um site para o meu estúdio"></textarea>
+<button class="primary" id="go12">Criar e testar</button><div class="row"><button id="free12">Surpreenda-me</button><button id="loop12">Iniciar pulsos</button></div>
+<small id="ex12">Sem pedido, exploro a área menos visitada. Pulsos repetem a cada 15 segundos nesta tela. Avaliar uma ideia pausa o ciclo.</small>
+<label>Fontes para combinar<input type="file" multiple id="files12" accept=".png,.jpg,.jpeg,.webp,.csv,.txt,.wav,.mp3,.flac,.ogg,.m4a"></label>
+<small id="sources12">Até 10 arquivos. Texto, CSV numérico, imagem ou áudio.</small><button id="clear12">Retirar fontes</button>
+<details id="pairbox12"><summary>Dados para fórmula e código</summary><small>Um par x,y por linha. Os últimos 25% ficam reservados. Edite os exemplos ou importe um CSV com duas colunas numéricas.</small><textarea id="pairs12" rows="8">-4,27
+-3,14
+-2,5
+-1,0
+0,-1
+1,2
+2,9
+3,20
+4,35
+5,54
+6,77
+7,104</textarea></details>
+<p id="err12"></p><button id="study12">Salvar relatório da rodada</button>
+<details><summary>O que é medido?</summary><p>Uso palavras-chave para escolher uma área e oito valores para resumir as fontes em desenho, site e fase. Comparo parâmetros recentes e grades de jogo. Fórmulas e código usam pares numéricos. Áudio usa o último trecho enviado ou um sinal de teste. Picos são hipóteses. Preferências e falhas alteram pesos do grafo. O histórico guarda as 450 transições mais recentes e mantém contadores acumulados. Originalidade limitada à memória local.</p></details>
+</div></div></section>
+<style>
+#cam11{max-width:1450px;margin:auto;padding:20px 3vw 36px}#cam11[hidden]{display:none}#cam11 .studio-grid{grid-template-columns:minmax(0,1fr) 328px}#cam11 .rail{gap:11px}#cam11 h1{font:normal 32px/1.1 Georgia;margin:0}#cam11 p{margin:0}#cam11 .label{color:#80e8ce;letter-spacing:2px}#cam11 button{margin:0}#cam11 .row>*{flex:1}#cam11 .row{flex-wrap:nowrap}#cam11 input{width:100%;accent-color:#79efce}#cam11 .hero{background:#07111f}#cam11 summary{cursor:pointer;color:#93dcd9}#cam11 small{display:block}#cam11 .read11{padding:12px;border:1px solid #2a4152;border-radius:14px;background:#111e2e}#cam11 strong{color:#8ceacb;font-size:21px}#cam11 .read11 p{font-size:13px;margin-top:4px}#cam11 .rail p{overflow-wrap:anywhere}#cam11 .row button{padding:10px}#note11{color:#ffd09c}#cam11 .tool11{padding:12px 0;display:flex;gap:12px;align-items:center}#cam11 .tool11 button{white-space:nowrap}#angle11{min-width:54px}#cam11 .rail details{margin:0}#cam11 .rail .primary{padding:13px}#cam11 #screen11 svg{max-height:65vh}@media(max-width:970px){#cam11 .studio-grid{grid-template-columns:1fr}}
+</style>
+<section id="cam11"><div class="studio-grid"><div>
+<div class="hero" id="screen11"></div>
+<div class="tool11"><button id="pause11">Pausar</button><input type="range" min="0" max="3599" step="1" value="0" id="phase11" aria-label="Ângulo"><span id="angle11">0°</span><button id="compare11">Ver uniforme</button></div>
+<div class="read11"><small id="label11"></small><strong id="delta11"></strong><p id="method11"></p></div>
+</div><div class="rail"><p class="label">CAIN &nbsp; / &nbsp; CINEMÁTICA</p><h1>Do desenho ao movimento</h1>
+<p>Dois cames giram juntos. O turquesa conduz X e o âmbar conduz Y. A ponta à direita combina os dois movimentos.</p>
+<button class="primary" id="next11">Surpreenda-me</button>
+<div class="row"><button id="icon11">Ícone do CAIN</button><button id="from10">Usar jardim</button></div>
+<label>Minha silhueta · PNG, JPEG ou WebP<input type="file" accept="image/png,image/jpeg,image/webp" id="file11"></label>
+<label>Limiar do fundo <span id="thresh11">75</span><input type="range" min="10" max="430" value="75" id="limit11"></label>
+<p id="note11"></p>
+<div class="row"><button id="stl11">Salvar STL</button><button id="study11">Salvar estudo</button></div>
+<small>O STL contém os dois discos em escala de milímetros. Modelo experimental sem validação de fabricação.</small>
+<details><summary>Como conferir o resultado</summary><p>Uso o maior contorno externo e suavizo os degraus dos pixels. A dimensão maior vira 20 mm. O alvo pontilhado é esse contorno suavizado. Busco reduzir o maior ângulo de pressão de um seguidor radial ideal. Cada disco tem 360 segmentos. A comparação limita o desvio amostrado a 0,12 mm e a segunda diferença radial a 105% da referência. O modo uniforme mantém o mesmo passo ao longo do contorno. O desenho separa dois discos coaxiais para facilitar a leitura. Os seguidores são pontuais, com contato imposto. Folgas, forças, desgaste, fixação e retorno mecânico não foram simulados.</p></details>
+</div></div></section>
+<style>
+#garden10{max-width:1460px;margin:auto;padding:18px 3vw}#garden10[hidden]{display:none}#garden10 .studio-grid{grid-template-columns:minmax(0,1fr) 355px}#garden10 .rail{gap:9px}#garden10 h1{font-size:32px}#garden10 p{margin:0}#garden10 .label{color:#91e8ce;letter-spacing:2px}#garden10 button{margin:0}#garden10 summary{cursor:pointer;padding:6px 0}#garden10 textarea,#garden10 input,#garden10 select{width:100%}#garden10 pre{white-space:pre-wrap;overflow-wrap:anywhere;color:#9beadd}#garden10 .row>*{flex:1}#garden10 .hero{background:#070e1a}#explain10{padding:10px 0;color:#bed3e4}#garden10 details{background:#101d2b;padding:6px 12px;border-radius:12px}#garden10 .rail details{margin:0}#status10{color:#a3f4d5}#garden10 .row{flex-wrap:nowrap}@media(max-width:980px){#garden10 .studio-grid{grid-template-columns:1fr}}
+</style>
+<section id="garden10"><div class="studio-grid"><div>
+<div id="art10" class="hero"></div>
+<div class="row"><button id="prev10">− Geração</button><button id="gen10">5 de 5</button><button id="plus10">+ Geração</button></div>
+<div id="explain10"></div>
+<details><summary>Ver a regra e os exemplos da obra</summary><pre id="proof10"></pre></details>
+</div><div class="rail"><p class="label">CAIN &nbsp; / &nbsp; JARDIM DE REGRAS</p><h1 id="title10">Uma semente, cinco gerações</h1>
+<p id="why10"></p><button class="primary" id="next10">Surpreenda-me</button>
+<div class="row"><button id="alt10">Outra forma</button><button id="save10">Salvar SVG</button></div>
+<details open><summary>Ensinar uma transformação</summary>
+<p>Use um par por linha. O último testa a previsão. ∅ representa uma saída vazia.</p>
+<textarea rows="4" id="pairs10">AB → ABA
+BC → CC
+ACB → ABACC
+CAB → CCABA</textarea>
+<button id="learn10">Descobrir regra</button>
+<pre id="status10"></pre>
+<label for="text10">Aplicar em outra sequência</label><input id="text10" value="CABBAC">
+<button id="apply10">Transformar</button> <button id="draw10">Desenhar regra</button><pre id="out10"></pre>
+<label for="labels10">Trocar símbolos por palavras ou cores</label>
+<input id="labels10" value="A=azul,B=ouro,C=verde">
+<button id="map10">Traduzir resultado</button><pre id="mapped10"></pre>
+</details>
+<details><summary>Receitas validadas</summary>
+<select id="bank10"></select><div class="row"><button id="load10">Recuperar</button><button id="delete10">Remover</button></div>
+<p id="mem10"></p></details>
+<button id="export10">Salvar estudo completo</button>
+<details><summary>Como funciona</summary><p>A busca testa substituições de zero a 32 símbolos por caractere. Até 12 exemplos de treino, 64 caracteres de entrada e 256 de saída. A arte usa um simulador que propõe ramificações e fornece exemplos. O CAIN tenta recuperar as regras, testa a previsão e classifica os desenhos pela ocupação do espaço, proporção e ramificação. Ensinar uma transformação usa uma bancada separada. Exemplos validados ficam no perfil local e vão no estudo exportado.</p></details>
+</div></div></section>
+<style>
+#forge9{max-width:1460px;margin:auto;padding:18px 3vw}#forge9[hidden]{display:none}#forge9 .studio-grid{grid-template-columns:minmax(0,1fr) 350px}#forge9 .rail{gap:9px}#forge9 h1{font-size:32px}#forge9 .rail p{margin:0}#forge9 .label{color:#71e9d5;letter-spacing:2px}#forge9 button{margin:0}#forge9 summary{cursor:pointer}#forge9 textarea{width:100%;min-height:68px}#forge9 pre{white-space:pre-wrap;overflow-wrap:anywhere;color:#8cebd4}#trail9{padding:12px 0;color:#aad2ed}#story9{border-left:2px solid #69efd5;padding-left:12px}#forge9 .hero{background:#070d1b}#forge9 .row>*{flex:1}@media(max-width:970px){#forge9 .studio-grid{grid-template-columns:1fr}}
+</style>
+<section id="forge9"><div class="studio-grid"><div>
+<div id="art9" class="hero"></div>
+<div id="trail9"></div><details><summary>Ver as duas receitas, perguntas e testes</summary><pre id="audit9"></pre></details>
+</div><div class="rail"><p class="label">CAIN &nbsp; / &nbsp; OFICINA DE REGRAS</p><h1>Uma ideia puxa outra</h1>
+<p id="story9"></p><button class="primary" id="next9">Surpreenda-me</button>
+<div class="row"><button id="make9">Inventar outra</button><button id="undo9">Ver original</button></div>
+<p id="goal9"></p><p id="bank9"></p>
+<div class="row"><button id="save9">Salvar SVG</button><button id="study9">Salvar estudo</button></div>
+<details open><summary>Experimentar com meus dados</summary>
+<p>Separe palavras, números ou cores com vírgulas.</p><textarea id="input9">céu, mar, brisa, areia, vidro, luz, sombra, pedra, rio</textarea><button id="try9">Aplicar receita</button><pre id="output9"></pre></details>
+<details><summary>Ensinar por exemplos</summary>
+<p>Uma transformação por linha. Use de 3 a 10 pares, com 3 a 64 caracteres cada. Reserve o último para conferir a previsão.</p>
+<textarea id="teach9">ABCD → ACBD
+ABCDE → ACEBD
+ABCDEFGH → ACEGBDFH
+ABCDEFGHI → ACEGIBDFH
+ABCDEFG → ACEGBDF</textarea><button id="fit9">Buscar e conferir</button><p id="fitmsg9"></p></details>
+<details><summary>Memória e método</summary><p>O simulador combina oito operações que reordenam sequências. Cada busca tenta 5.000 receitas. As perguntas distinguem hipóteses. Cada rodada aprende duas receitas e tenta combiná-las. O controle começa sem memória. A memória local guarda até 12 receitas validadas. A invenção busca fazer o primeiro fio visitar mais posições em três tamanhos.</p><button id="clean9">Limpar memória desta oficina</button></details>
+</div></div></section>
+
+<style>
+#loom8{max-width:1440px;margin:auto;padding:18px 3vw}#loom8[hidden]{display:none}#loom8 .hero{background:#050918}#loom8 h1{font-size:31px}#loom8 .rail{gap:10px}#loom8 .rail p{margin:0}#loom8 .label{color:#73f3d7;letter-spacing:2px}#proof8{border-left:2px solid #6bedcf;padding:6px 14px;margin:12px 0;color:#c6d9ed}#loom8 summary{cursor:pointer}#trace8{white-space:pre;overflow:auto;font:11px/1.15 Consolas,monospace;color:#8eefdb}#loom8 button{margin:0}#loom8 .row>*{flex:1}#loom8 textarea{width:100%;min-height:96px}
+</style>
+<section id="loom8"><div class="studio-grid"><div>
+<div class="hero" id="art8"></div><div id="proof8"></div>
+<details><summary>Ver observações e conferir a previsão</summary><pre id="trace8"></pre></details></div>
+<div class="rail">
+<p class="label">CAIN &nbsp; / &nbsp; DESCOBERTA</p><h1 id="title8"></h1><p id="why8"></p>
+<button class="primary" id="new8">Surpreenda-me</button>
+<div class="row"><button id="invent8">Inventar variação</button><button id="reset8">Original</button></div>
+<p id="diff8"></p>
+<div class="row"><button id="svg8">Salvar SVG</button><button id="json8">Salvar estudo</button></div>
+<button id="transfer8">Usar a trama em um mapa →</button>
+<button id="old8">Ateliê e arquivos pessoais</button>
+<details><summary>Descobrir uma regra minha</summary><p>Cole 3 a 40 linhas de zeros e uns, todas com a mesma largura de 13 a 160 posições. Uma linha por instante, com as pontas conectadas. A última fica reservada para o teste.</p><textarea id="data8"></textarea><button id="example8">Usar exemplo</button><button id="infer8">Investigar</button><p id="msg8"></p></details>
+<details><summary>Como escolhi</summary><p>Testo até três posições entre −6 e +6 e prefiro a explicação mais simples. Na exploração automática comparo 16 simulações por densidade, movimento e bordas. Uma previsão correta vale apenas para o teste mostrado. O desenho repete um setor radial e usa os parâmetros do Ateliê.</p></details>
+</div></div></section>
+
+<style>
+#studio[hidden],main[hidden]{display:none!important}#studio{max-width:1520px;margin:auto;padding:20px 26px 30px}.studio-grid{display:grid;grid-template-columns:minmax(0,1fr) 304px;gap:20px}.hero{border-radius:18px;border:1px solid #334251;background:#0c1722;overflow:hidden;position:relative;min-width:0;display:grid;align-items:center}.hero svg{width:100%;display:block;max-height:66vh}.rail{display:flex;flex-direction:column;gap:12px}.rail h1{font:normal 35px/1.12 Georgia,serif;letter-spacing:-.7px}.rail p{color:#acbfd4}.rail button{padding:11px 13px}.rail .primary{font-size:16px;margin:0;padding:14px}.rail .row button{flex:1}.rail .label{margin:0}.rail .box{margin:0}.rail details{margin:0}.picks{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:12px}.picks button{background:#131f30;overflow:hidden;padding:0 0 6px;border-radius:12px;font-size:12px}.picks svg{width:100%;height:90px;object-fit:cover;display:block;margin-bottom:3px}.picks button.sel{border:2px solid #6aecd1}.studio-grid>div{min-width:0}#hint{color:#88e7cf;min-height:21px;font-size:13px}#edition{position:absolute;left:16px;bottom:12px;color:#c3d2e9;font:11px Consolas,monospace;letter-spacing:1.5px}#memory7{font-size:12px;color:#b4c8de}#labBtn{color:#8bf3d6}header nav button{font-size:13px;padding:6px 12px}#counts{line-height:1.6}#pick7{width:100%}#replay{width:100%}
+@media(max-width:940px){.studio-grid{grid-template-columns:1fr}.picks svg{height:60px}#studio{padding:12px}.rail h1{font-size:28px}.hero svg{max-height:none}}
+ #added7{overflow-wrap:anywhere} </style>
+<section id="studio"><div class="studio-grid"><div>
+<div class="hero"><div id="picture"></div><div id="edition"></div></div>
+<div class="picks" id="gallery"></div></div>
+<div class="rail">
+<div><p class="label" id="type7"></p><h1 id="name7"></h1><p id="why7"></p></div>
+<button class="primary" id="more">✦ &nbsp; Surpreenda-me</button>
+<div class="row"><button id="evolve">Evoluir esta</button><button id="like">♡ Gostei</button></div>
+<div class="row"><button id="vector">Salvar SVG</button><button id="recipe">Receita JSON</button></div>
+<div id="hint" role="status"></div>
+<div class="box"><div class="label">Processo criativo</div><p id="counts"></p><div id="memory7"></div><details><summary>Como foi escolhida?</summary><div id="details7" class="note"></div></details></div>
+<details open><summary>Inspirar com meus dados</summary><input id="pick7" type="file" accept=".txt,.csv,image/jpeg,image/png,image/webp,audio/*" multiple><div id="added7" class="note"></div>
+<button id="clear7">Limpar fontes</button></details>
+<details><summary>Favoritos e receitas</summary><select id="fav7" aria-label="Favoritos"></select><div class="row"><button id="again">Reabrir</button><button id="forget">Esquecer</button></div><p></p><input id="replay" type="file" accept=".json" aria-label="Abrir receita salva"></details>
+<button id="send7">Usar padrão em um projeto →</button>
+</div></div></section>
+<main id="workbench" hidden><aside><button id="back7">Inspirar o ateliê com a mistura</button><hr><h2>O que criar?</h2>
+<select aria-label="Projeto" id="preset"></select>
+<details><summary>Editar regras do projeto</summary><textarea rows="7" id="brief" aria-label="Regras JSON"></textarea></details>
+<div class="row"><label>Semente<input type="number" min="0" max="4294967295" id="seed" value="2026"></label><label>Tentativas iniciais<input type="number" min="12" max="240" id="budget" value="60"></label></div>
+<hr><h2>Fontes de inspiração</h2>
+<p class="note">Ajuste o peso de cada fonte. Zero desativa a influência.</p>
+<div id="sources"></div>
+<textarea rows="2" id="text" placeholder="Cole um texto ou uma série de números" aria-label="Texto ou números"></textarea>
+<div class="row"><button id="add">Usar texto</button><button id="numbers">Usar números</button></div>
+<p></p><input type="file" multiple id="file" aria-label="Adicionar arquivos" accept="image/png,image/jpeg,image/webp,audio/*,.txt,.csv">
+<p class="note">PNG, JPG, WebP, áudio, TXT e séries CSV. Até 12 MB por arquivo. Processamento local.</p>
+<div id="error" role="alert"></div><button class="primary" id="run">Criar e comparar</button>
+<hr><h2>Memória entre projetos</h2><div id="saved"></div><p class="note">Guarde o perfil de uma alternativa. Em outro projeto, use-o como uma nova fonte.</p>
+</aside><section id="board"><div class="label">Experimento controlado · modo lógico</div><h1 id="title">Criação por combinação</h1>
+<div role="status" id="status"></div><div class="row" id="choices"></div>
+<div class="duo"><div class="canvas"><div class="caption">A &nbsp; Referência neutra</div><div id="base"></div><div id="baseInfo" class="caption"></div></div><div class="canvas"><div class="caption tag">B &nbsp; Mistura das fontes</div><div id="preview"></div><div id="mixInfo" class="caption"></div></div></div>
+<div class="row"><button id="save">Guardar perfil</button><button id="export">Exportar experimento</button><button id="svg">Salvar SVG</button></div>
+<section class="box"><h2>O que mudou?</h2><div id="report"></div><div id="graphs"></div><details><summary>Inspecionar medições e recusas</summary><pre id="raw"></pre></details></section>
+<details class="box"><summary>Como interpretar os resultados</summary>Os dois lados usam a mesma semente e o mesmo orçamento inicial. A fonte neutra tem oito valores iguais. B combina oito faixas por média ponderada. Texto mede comprimento de palavras e pausas, imagem mede brilho por coluna, áudio mede energia no tempo e séries medem a evolução dos valores. Não há interpretação semântica. A bancada usa 60% de utilidade, 32% de afinidade e 8% de diversidade nos projetos funcionais. Os refinamentos adicionais são contabilizados. Apenas opções com nota igual ou superior à referência inicial entram na seleção. Para a forma abstrata a seleção usa 45% de qualidade, 40% de semelhança com o perfil e 15% de diferença para as opções já escolhidas. A qualidade indica apenas o critério programado para o domínio. Não mede beleza nem criatividade universal.</details>
+</section></main><script src="creative_briefs.js"></script><script src="fusion-ui.js"></script></html>

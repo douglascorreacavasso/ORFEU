@@ -131,6 +131,8 @@ def registrar(app, resolver, out_dir, ffmpeg, cadastrar):
     from flask import request, jsonify
     out = Path(out_dir).resolve()
     pasta_hist = out / ".qualidade_historico"
+    from qualidade_diagnostico import registrar_calibracao_sintetica
+    registrar_calibracao_sintetica(app, out.parent / "CAIN-R24-Diagnostico-Sintetico")
     def fonte(url):
         if not isinstance(url, str) or not url.startswith("/gerados/"):
             raise ValueError("Selecione um audio local da biblioteca.")

@@ -1,6 +1,7 @@
 name: ORFEU - auditoria e capturas reais
 on:
   push:
+    branches-ignore: ['candidate/orfeu-cain-r24-diagnostic-20261228']
     paths:
       - 'programa/**'
       - '.github/workflows/orfeu-capturas.yml'

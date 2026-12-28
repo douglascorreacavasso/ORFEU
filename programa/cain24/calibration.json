@@ -1,0 +1,584 @@
+{
+  "version": 2,
+  "accepted": [],
+  "relations": [],
+  "effectProfiles": [],
+  "stats": {},
+  "legacy": {},
+  "metaPlans": [],
+  "planningR23": {
+    "version": 3,
+    "patterns": [
+      {
+        "id": "b55d300948183507371c163817231e5cf54e6723e3fa9240466f612284fb938c",
+        "roles": [
+          "prepare",
+          "route"
+        ],
+        "domains": [
+          "factory",
+          "stock"
+        ],
+        "receipts": [
+          "ed5005469b3e9ce9ebccd00164a28b9151302d71ac57d168b2e5daf8ebdaeaf0",
+          "d4ee5b79f4d9a22b6eeb71f355d419c02c801fb11d6b5f8cd52fc7e46b0c6749",
+          "414d1586527cec99c09bf2a7a26fc8b8fa671198d8edd84ce9fcd8cbd787b974",
+          "7d799a21bad41b265114aa20d4fd016b1257b79d29d80bcaec97cf134599d369",
+          "cf53c243cb0875e77e23b229b3eff2355f4caed9f67ba792108e501e17fb3c7d",
+          "0b2f75ddeee970a2a9e735b6aa2435f5cbf51a68a9674a13724ea4eabe074dc0",
+          "ea55eb1aeb203a1590dab12f05c88a0e53fde8e63fd9f51e3fefe02c94b218e3",
+          "67d337398dd98569d7f2cc453437ed74a184e9a3d56a293af10da15635285baa",
+          "6af8ab5654e8261462a13e7c0d057427a4c604b56ff93be0b19f1dc473339656",
+          "cb6013c24d2dd1fc4c9eaf8f9800db7416668b09ff4bc3dee724e8232f229682",
+          "a79b867b120ffbd2ea5a2605dff5385c389a6aff30e29269aab496caec1a8d8e",
+          "d812513ad4d3bd993fd02d3884973a297d59acd8b84e238aa63a3ea85c1eb5fc",
+          "0fee24eba2a9b03c77b7ecb9f6f4e6fda1ed0d486d2c3d6b72ef08a5dcc15c3a",
+          "03451d2ca28191b9ef4010e9d1b9cb284360717b3a9a7de77d37338e68377c7a",
+          "85506ad63e0ab818fe4c78b901ee0a90f0878fa345be137bf655265c9deaa8f0",
+          "d7742d74b08e6936dc2f6fa396fddb242f430a78265106b12e6555bbe409114c"
+        ],
+        "positive": 40,
+        "negative": 0
+      },
+      {
+        "id": "76bdbb8e3d4533bb1007658957530ddeaac2dd7cb2a53e681ea8e290e90169f4",
+        "roles": [
+          "route",
+          "combine"
+        ],
+        "domains": [
+          "factory"
+        ],
+        "receipts": [
+          "ed5005469b3e9ce9ebccd00164a28b9151302d71ac57d168b2e5daf8ebdaeaf0",
+          "d4ee5b79f4d9a22b6eeb71f355d419c02c801fb11d6b5f8cd52fc7e46b0c6749",
+          "414d1586527cec99c09bf2a7a26fc8b8fa671198d8edd84ce9fcd8cbd787b974",
+          "7d799a21bad41b265114aa20d4fd016b1257b79d29d80bcaec97cf134599d369",
+          "cf53c243cb0875e77e23b229b3eff2355f4caed9f67ba792108e501e17fb3c7d",
+          "0b2f75ddeee970a2a9e735b6aa2435f5cbf51a68a9674a13724ea4eabe074dc0",
+          "ea55eb1aeb203a1590dab12f05c88a0e53fde8e63fd9f51e3fefe02c94b218e3",
+          "67d337398dd98569d7f2cc453437ed74a184e9a3d56a293af10da15635285baa"
+        ],
+        "positive": 8,
+        "negative": 0
+      },
+      {
+        "id": "05b3f1cd1e507a3935acda4a94682d95720813e9a052bc314487362a02f0ed53",
+        "roles": [
+          "combine",
+          "verify"
+        ],
+        "domains": [
+          "factory",
+          "design"
+        ],
+        "receipts": [
+          "ed5005469b3e9ce9ebccd00164a28b9151302d71ac57d168b2e5daf8ebdaeaf0",
+          "d4ee5b79f4d9a22b6eeb71f355d419c02c801fb11d6b5f8cd52fc7e46b0c6749",
+          "414d1586527cec99c09bf2a7a26fc8b8fa671198d8edd84ce9fcd8cbd787b974",
+          "7d799a21bad41b265114aa20d4fd016b1257b79d29d80bcaec97cf134599d369",
+          "cf53c243cb0875e77e23b229b3eff2355f4caed9f67ba792108e501e17fb3c7d",
+          "0b2f75ddeee970a2a9e735b6aa2435f5cbf51a68a9674a13724ea4eabe074dc0",
+          "ea55eb1aeb203a1590dab12f05c88a0e53fde8e63fd9f51e3fefe02c94b218e3",
+          "67d337398dd98569d7f2cc453437ed74a184e9a3d56a293af10da15635285baa",
+          "1c45ff9a81f5614192f50471cf7c42cac9d240d7698309e21b9477938e09eb94",
+          "d1850cd2b054f6511d161f8f3f85f0a6eb86160a0761f3fb32b4d46a48ef9587",
+          "e1061837f89e883ac25f101dff02cbcea7630ac355ae61029f575739021bfabf",
+          "83f6b8fb43af3f8cf1d700b306ebdd230c1c7098707151c20f6ab4662e0b5e83",
+          "fc84e34e0a3fb8fa5d882152abc5bea709e9d0ec628e0bf9471e0c3eeb2c6867",
+          "3fb87366ef6573b5688e598a89ddb64ba994cb61680944b99511884590496330",
+          "6fd597bf30d85a0d48ecf08090bd0b70216dfbe3b153d1af94eac9eaa521665c",
+          "20e73d635b7dc803361ea4dbfa23c451fc83aa9d18111310c38f1a247c81588d"
+        ],
+        "positive": 16,
+        "negative": 0
+      },
+      {
+        "id": "e2afb4d334c826da43d2f683abcbd9afe657505657b7e875e20a5ab5103e6879",
+        "roles": [
+          "prepare",
+          "route",
+          "combine"
+        ],
+        "domains": [
+          "factory"
+        ],
+        "receipts": [
+          "ed5005469b3e9ce9ebccd00164a28b9151302d71ac57d168b2e5daf8ebdaeaf0",
+          "d4ee5b79f4d9a22b6eeb71f355d419c02c801fb11d6b5f8cd52fc7e46b0c6749",
+          "414d1586527cec99c09bf2a7a26fc8b8fa671198d8edd84ce9fcd8cbd787b974",
+          "7d799a21bad41b265114aa20d4fd016b1257b79d29d80bcaec97cf134599d369",
+          "cf53c243cb0875e77e23b229b3eff2355f4caed9f67ba792108e501e17fb3c7d",
+          "0b2f75ddeee970a2a9e735b6aa2435f5cbf51a68a9674a13724ea4eabe074dc0",
+          "ea55eb1aeb203a1590dab12f05c88a0e53fde8e63fd9f51e3fefe02c94b218e3",
+          "67d337398dd98569d7f2cc453437ed74a184e9a3d56a293af10da15635285baa"
+        ],
+        "positive": 8,
+        "negative": 0
+      },
+      {
+        "id": "f13a520eb651bc1f8bff12d65b8e3a164ca648269bd495c7d821130b52c2e7a4",
+        "roles": [
+          "route",
+          "combine",
+          "verify"
+        ],
+        "domains": [
+          "factory"
+        ],
+        "receipts": [
+          "ed5005469b3e9ce9ebccd00164a28b9151302d71ac57d168b2e5daf8ebdaeaf0",
+          "d4ee5b79f4d9a22b6eeb71f355d419c02c801fb11d6b5f8cd52fc7e46b0c6749",
+          "414d1586527cec99c09bf2a7a26fc8b8fa671198d8edd84ce9fcd8cbd787b974",
+          "7d799a21bad41b265114aa20d4fd016b1257b79d29d80bcaec97cf134599d369",
+          "cf53c243cb0875e77e23b229b3eff2355f4caed9f67ba792108e501e17fb3c7d",
+          "0b2f75ddeee970a2a9e735b6aa2435f5cbf51a68a9674a13724ea4eabe074dc0",
+          "ea55eb1aeb203a1590dab12f05c88a0e53fde8e63fd9f51e3fefe02c94b218e3",
+          "67d337398dd98569d7f2cc453437ed74a184e9a3d56a293af10da15635285baa"
+        ],
+        "positive": 8,
+        "negative": 0
+      },
+      {
+        "id": "03623bbd5f7f7b4d486d57858e1eafb4ceccede1f35319f22d26d479ed83f80e",
+        "roles": [
+          "prepare",
+          "route",
+          "combine",
+          "verify"
+        ],
+        "domains": [
+          "factory"
+        ],
+        "receipts": [
+          "ed5005469b3e9ce9ebccd00164a28b9151302d71ac57d168b2e5daf8ebdaeaf0",
+          "d4ee5b79f4d9a22b6eeb71f355d419c02c801fb11d6b5f8cd52fc7e46b0c6749",
+          "414d1586527cec99c09bf2a7a26fc8b8fa671198d8edd84ce9fcd8cbd787b974",
+          "7d799a21bad41b265114aa20d4fd016b1257b79d29d80bcaec97cf134599d369",
+          "cf53c243cb0875e77e23b229b3eff2355f4caed9f67ba792108e501e17fb3c7d",
+          "0b2f75ddeee970a2a9e735b6aa2435f5cbf51a68a9674a13724ea4eabe074dc0",
+          "ea55eb1aeb203a1590dab12f05c88a0e53fde8e63fd9f51e3fefe02c94b218e3",
+          "67d337398dd98569d7f2cc453437ed74a184e9a3d56a293af10da15635285baa"
+        ],
+        "positive": 8,
+        "negative": 0
+      },
+      {
+        "id": "ede147bde3089358929ada8e2593bcd238ecb5b50b387c5ae9ed0a9a255caea9",
+        "roles": [
+          "route",
+          "prepare"
+        ],
+        "domains": [
+          "stock"
+        ],
+        "receipts": [
+          "6af8ab5654e8261462a13e7c0d057427a4c604b56ff93be0b19f1dc473339656",
+          "cb6013c24d2dd1fc4c9eaf8f9800db7416668b09ff4bc3dee724e8232f229682",
+          "a79b867b120ffbd2ea5a2605dff5385c389a6aff30e29269aab496caec1a8d8e",
+          "d812513ad4d3bd993fd02d3884973a297d59acd8b84e238aa63a3ea85c1eb5fc",
+          "0fee24eba2a9b03c77b7ecb9f6f4e6fda1ed0d486d2c3d6b72ef08a5dcc15c3a",
+          "03451d2ca28191b9ef4010e9d1b9cb284360717b3a9a7de77d37338e68377c7a",
+          "85506ad63e0ab818fe4c78b901ee0a90f0878fa345be137bf655265c9deaa8f0",
+          "d7742d74b08e6936dc2f6fa396fddb242f430a78265106b12e6555bbe409114c"
+        ],
+        "positive": 24,
+        "negative": 0
+      },
+      {
+        "id": "5317a846abe5220c2887ab6bedbfe19f37571f33fb347294b2e8580938a3aede",
+        "roles": [
+          "route",
+          "verify"
+        ],
+        "domains": [
+          "stock"
+        ],
+        "receipts": [
+          "6af8ab5654e8261462a13e7c0d057427a4c604b56ff93be0b19f1dc473339656",
+          "cb6013c24d2dd1fc4c9eaf8f9800db7416668b09ff4bc3dee724e8232f229682",
+          "a79b867b120ffbd2ea5a2605dff5385c389a6aff30e29269aab496caec1a8d8e",
+          "d812513ad4d3bd993fd02d3884973a297d59acd8b84e238aa63a3ea85c1eb5fc",
+          "0fee24eba2a9b03c77b7ecb9f6f4e6fda1ed0d486d2c3d6b72ef08a5dcc15c3a",
+          "03451d2ca28191b9ef4010e9d1b9cb284360717b3a9a7de77d37338e68377c7a",
+          "85506ad63e0ab818fe4c78b901ee0a90f0878fa345be137bf655265c9deaa8f0",
+          "d7742d74b08e6936dc2f6fa396fddb242f430a78265106b12e6555bbe409114c"
+        ],
+        "positive": 8,
+        "negative": 0
+      },
+      {
+        "id": "d9af53d561d80358e664ca8e673000eb26c2fa1329c3d0c44178a137aa804b2f",
+        "roles": [
+          "prepare",
+          "route",
+          "prepare"
+        ],
+        "domains": [
+          "stock"
+        ],
+        "receipts": [
+          "6af8ab5654e8261462a13e7c0d057427a4c604b56ff93be0b19f1dc473339656",
+          "cb6013c24d2dd1fc4c9eaf8f9800db7416668b09ff4bc3dee724e8232f229682",
+          "a79b867b120ffbd2ea5a2605dff5385c389a6aff30e29269aab496caec1a8d8e",
+          "d812513ad4d3bd993fd02d3884973a297d59acd8b84e238aa63a3ea85c1eb5fc",
+          "0fee24eba2a9b03c77b7ecb9f6f4e6fda1ed0d486d2c3d6b72ef08a5dcc15c3a",
+          "03451d2ca28191b9ef4010e9d1b9cb284360717b3a9a7de77d37338e68377c7a",
+          "85506ad63e0ab818fe4c78b901ee0a90f0878fa345be137bf655265c9deaa8f0",
+          "d7742d74b08e6936dc2f6fa396fddb242f430a78265106b12e6555bbe409114c"
+        ],
+        "positive": 24,
+        "negative": 0
+      },
+      {
+        "id": "3c3d4a72a1f7bbf91f7555b6b1ec66084ff4ff3f67a17ad4587e07e78aa47276",
+        "roles": [
+          "route",
+          "prepare",
+          "route"
+        ],
+        "domains": [
+          "stock"
+        ],
+        "receipts": [
+          "6af8ab5654e8261462a13e7c0d057427a4c604b56ff93be0b19f1dc473339656",
+          "cb6013c24d2dd1fc4c9eaf8f9800db7416668b09ff4bc3dee724e8232f229682",
+          "a79b867b120ffbd2ea5a2605dff5385c389a6aff30e29269aab496caec1a8d8e",
+          "d812513ad4d3bd993fd02d3884973a297d59acd8b84e238aa63a3ea85c1eb5fc",
+          "0fee24eba2a9b03c77b7ecb9f6f4e6fda1ed0d486d2c3d6b72ef08a5dcc15c3a",
+          "03451d2ca28191b9ef4010e9d1b9cb284360717b3a9a7de77d37338e68377c7a",
+          "85506ad63e0ab818fe4c78b901ee0a90f0878fa345be137bf655265c9deaa8f0",
+          "d7742d74b08e6936dc2f6fa396fddb242f430a78265106b12e6555bbe409114c"
+        ],
+        "positive": 24,
+        "negative": 0
+      },
+      {
+        "id": "8a6ac75cb3478685255ebbaed9f01b21040da978205311aee9bd668042576753",
+        "roles": [
+          "prepare",
+          "route",
+          "verify"
+        ],
+        "domains": [
+          "stock"
+        ],
+        "receipts": [
+          "6af8ab5654e8261462a13e7c0d057427a4c604b56ff93be0b19f1dc473339656",
+          "cb6013c24d2dd1fc4c9eaf8f9800db7416668b09ff4bc3dee724e8232f229682",
+          "a79b867b120ffbd2ea5a2605dff5385c389a6aff30e29269aab496caec1a8d8e",
+          "d812513ad4d3bd993fd02d3884973a297d59acd8b84e238aa63a3ea85c1eb5fc",
+          "0fee24eba2a9b03c77b7ecb9f6f4e6fda1ed0d486d2c3d6b72ef08a5dcc15c3a",
+          "03451d2ca28191b9ef4010e9d1b9cb284360717b3a9a7de77d37338e68377c7a",
+          "85506ad63e0ab818fe4c78b901ee0a90f0878fa345be137bf655265c9deaa8f0",
+          "d7742d74b08e6936dc2f6fa396fddb242f430a78265106b12e6555bbe409114c"
+        ],
+        "positive": 8,
+        "negative": 0
+      },
+      {
+        "id": "cbd7f935300c1f7e7a6f58e570e6972d043f277c38534a14b64cc34775709ca2",
+        "roles": [
+          "prepare",
+          "route",
+          "prepare",
+          "route"
+        ],
+        "domains": [
+          "stock"
+        ],
+        "receipts": [
+          "6af8ab5654e8261462a13e7c0d057427a4c604b56ff93be0b19f1dc473339656",
+          "cb6013c24d2dd1fc4c9eaf8f9800db7416668b09ff4bc3dee724e8232f229682",
+          "a79b867b120ffbd2ea5a2605dff5385c389a6aff30e29269aab496caec1a8d8e",
+          "d812513ad4d3bd993fd02d3884973a297d59acd8b84e238aa63a3ea85c1eb5fc",
+          "0fee24eba2a9b03c77b7ecb9f6f4e6fda1ed0d486d2c3d6b72ef08a5dcc15c3a",
+          "03451d2ca28191b9ef4010e9d1b9cb284360717b3a9a7de77d37338e68377c7a",
+          "85506ad63e0ab818fe4c78b901ee0a90f0878fa345be137bf655265c9deaa8f0",
+          "d7742d74b08e6936dc2f6fa396fddb242f430a78265106b12e6555bbe409114c"
+        ],
+        "positive": 24,
+        "negative": 0
+      },
+      {
+        "id": "6aa65caaaf51e7fabebd7b4f8cd550a1d843bc933111a6c72f8e9baceffbfd7f",
+        "roles": [
+          "route",
+          "prepare",
+          "route",
+          "prepare"
+        ],
+        "domains": [
+          "stock"
+        ],
+        "receipts": [
+          "6af8ab5654e8261462a13e7c0d057427a4c604b56ff93be0b19f1dc473339656",
+          "cb6013c24d2dd1fc4c9eaf8f9800db7416668b09ff4bc3dee724e8232f229682",
+          "a79b867b120ffbd2ea5a2605dff5385c389a6aff30e29269aab496caec1a8d8e",
+          "d812513ad4d3bd993fd02d3884973a297d59acd8b84e238aa63a3ea85c1eb5fc",
+          "0fee24eba2a9b03c77b7ecb9f6f4e6fda1ed0d486d2c3d6b72ef08a5dcc15c3a",
+          "03451d2ca28191b9ef4010e9d1b9cb284360717b3a9a7de77d37338e68377c7a",
+          "85506ad63e0ab818fe4c78b901ee0a90f0878fa345be137bf655265c9deaa8f0",
+          "d7742d74b08e6936dc2f6fa396fddb242f430a78265106b12e6555bbe409114c"
+        ],
+        "positive": 16,
+        "negative": 0
+      },
+      {
+        "id": "b7996b722bdeb74c33a4cec6761db6a9cc1e3cdf17f4263836c73887c0540f49",
+        "roles": [
+          "route",
+          "prepare",
+          "route",
+          "verify"
+        ],
+        "domains": [
+          "stock"
+        ],
+        "receipts": [
+          "6af8ab5654e8261462a13e7c0d057427a4c604b56ff93be0b19f1dc473339656",
+          "cb6013c24d2dd1fc4c9eaf8f9800db7416668b09ff4bc3dee724e8232f229682",
+          "a79b867b120ffbd2ea5a2605dff5385c389a6aff30e29269aab496caec1a8d8e",
+          "d812513ad4d3bd993fd02d3884973a297d59acd8b84e238aa63a3ea85c1eb5fc",
+          "0fee24eba2a9b03c77b7ecb9f6f4e6fda1ed0d486d2c3d6b72ef08a5dcc15c3a",
+          "03451d2ca28191b9ef4010e9d1b9cb284360717b3a9a7de77d37338e68377c7a",
+          "85506ad63e0ab818fe4c78b901ee0a90f0878fa345be137bf655265c9deaa8f0",
+          "d7742d74b08e6936dc2f6fa396fddb242f430a78265106b12e6555bbe409114c"
+        ],
+        "positive": 8,
+        "negative": 0
+      },
+      {
+        "id": "6821dd174941f63e0fa0c7e2ee6c2db13792358d0c85e9ca56d7f7223057d22d",
+        "roles": [
+          "adjust",
+          "prepare"
+        ],
+        "domains": [
+          "design"
+        ],
+        "receipts": [
+          "1c45ff9a81f5614192f50471cf7c42cac9d240d7698309e21b9477938e09eb94",
+          "d1850cd2b054f6511d161f8f3f85f0a6eb86160a0761f3fb32b4d46a48ef9587",
+          "e1061837f89e883ac25f101dff02cbcea7630ac355ae61029f575739021bfabf",
+          "83f6b8fb43af3f8cf1d700b306ebdd230c1c7098707151c20f6ab4662e0b5e83",
+          "fc84e34e0a3fb8fa5d882152abc5bea709e9d0ec628e0bf9471e0c3eeb2c6867",
+          "3fb87366ef6573b5688e598a89ddb64ba994cb61680944b99511884590496330",
+          "6fd597bf30d85a0d48ecf08090bd0b70216dfbe3b153d1af94eac9eaa521665c",
+          "20e73d635b7dc803361ea4dbfa23c451fc83aa9d18111310c38f1a247c81588d"
+        ],
+        "positive": 8,
+        "negative": 0
+      },
+      {
+        "id": "4eb1fb2cb39859632b905d39785b3adaa69b523791712b4cbbbfbacacc98b06a",
+        "roles": [
+          "prepare",
+          "combine"
+        ],
+        "domains": [
+          "design"
+        ],
+        "receipts": [
+          "1c45ff9a81f5614192f50471cf7c42cac9d240d7698309e21b9477938e09eb94",
+          "d1850cd2b054f6511d161f8f3f85f0a6eb86160a0761f3fb32b4d46a48ef9587",
+          "e1061837f89e883ac25f101dff02cbcea7630ac355ae61029f575739021bfabf",
+          "83f6b8fb43af3f8cf1d700b306ebdd230c1c7098707151c20f6ab4662e0b5e83",
+          "fc84e34e0a3fb8fa5d882152abc5bea709e9d0ec628e0bf9471e0c3eeb2c6867",
+          "3fb87366ef6573b5688e598a89ddb64ba994cb61680944b99511884590496330",
+          "6fd597bf30d85a0d48ecf08090bd0b70216dfbe3b153d1af94eac9eaa521665c",
+          "20e73d635b7dc803361ea4dbfa23c451fc83aa9d18111310c38f1a247c81588d"
+        ],
+        "positive": 8,
+        "negative": 0
+      },
+      {
+        "id": "0089ad132f8fd5e80bf25ca9ebd03c671647e25ad2cf49ebe2c6d81145dfb584",
+        "roles": [
+          "adjust",
+          "prepare",
+          "combine"
+        ],
+        "domains": [
+          "design"
+        ],
+        "receipts": [
+          "1c45ff9a81f5614192f50471cf7c42cac9d240d7698309e21b9477938e09eb94",
+          "d1850cd2b054f6511d161f8f3f85f0a6eb86160a0761f3fb32b4d46a48ef9587",
+          "e1061837f89e883ac25f101dff02cbcea7630ac355ae61029f575739021bfabf",
+          "83f6b8fb43af3f8cf1d700b306ebdd230c1c7098707151c20f6ab4662e0b5e83",
+          "fc84e34e0a3fb8fa5d882152abc5bea709e9d0ec628e0bf9471e0c3eeb2c6867",
+          "3fb87366ef6573b5688e598a89ddb64ba994cb61680944b99511884590496330",
+          "6fd597bf30d85a0d48ecf08090bd0b70216dfbe3b153d1af94eac9eaa521665c",
+          "20e73d635b7dc803361ea4dbfa23c451fc83aa9d18111310c38f1a247c81588d"
+        ],
+        "positive": 8,
+        "negative": 0
+      },
+      {
+        "id": "36d35e4db05b594f1f3aa2cb88072dc65d594a75c4f71e9366e481d95a3c6d86",
+        "roles": [
+          "prepare",
+          "combine",
+          "verify"
+        ],
+        "domains": [
+          "design"
+        ],
+        "receipts": [
+          "1c45ff9a81f5614192f50471cf7c42cac9d240d7698309e21b9477938e09eb94",
+          "d1850cd2b054f6511d161f8f3f85f0a6eb86160a0761f3fb32b4d46a48ef9587",
+          "e1061837f89e883ac25f101dff02cbcea7630ac355ae61029f575739021bfabf",
+          "83f6b8fb43af3f8cf1d700b306ebdd230c1c7098707151c20f6ab4662e0b5e83",
+          "fc84e34e0a3fb8fa5d882152abc5bea709e9d0ec628e0bf9471e0c3eeb2c6867",
+          "3fb87366ef6573b5688e598a89ddb64ba994cb61680944b99511884590496330",
+          "6fd597bf30d85a0d48ecf08090bd0b70216dfbe3b153d1af94eac9eaa521665c",
+          "20e73d635b7dc803361ea4dbfa23c451fc83aa9d18111310c38f1a247c81588d"
+        ],
+        "positive": 8,
+        "negative": 0
+      },
+      {
+        "id": "678bbc13c0c45b681f6f444522f48713595a492f6c578ba7075b19f61a553a53",
+        "roles": [
+          "adjust",
+          "prepare",
+          "combine",
+          "verify"
+        ],
+        "domains": [
+          "design"
+        ],
+        "receipts": [
+          "1c45ff9a81f5614192f50471cf7c42cac9d240d7698309e21b9477938e09eb94",
+          "d1850cd2b054f6511d161f8f3f85f0a6eb86160a0761f3fb32b4d46a48ef9587",
+          "e1061837f89e883ac25f101dff02cbcea7630ac355ae61029f575739021bfabf",
+          "83f6b8fb43af3f8cf1d700b306ebdd230c1c7098707151c20f6ab4662e0b5e83",
+          "fc84e34e0a3fb8fa5d882152abc5bea709e9d0ec628e0bf9471e0c3eeb2c6867",
+          "3fb87366ef6573b5688e598a89ddb64ba994cb61680944b99511884590496330",
+          "6fd597bf30d85a0d48ecf08090bd0b70216dfbe3b153d1af94eac9eaa521665c",
+          "20e73d635b7dc803361ea4dbfa23c451fc83aa9d18111310c38f1a247c81588d"
+        ],
+        "positive": 8,
+        "negative": 0
+      }
+    ],
+    "verifiedFeedback": 24
+  },
+  "planningR24": {
+    "records": [
+      {
+        "profile": "small/single/free/short/tight",
+        "macro": "03623bbd5f7f7b4d486d57858e1eafb4ceccede1f35319f22d26d479ed83f80e",
+        "n": 24,
+        "fail": 0,
+        "baseCost": 1265,
+        "macroCost": 288,
+        "receipts": [
+          "14b0d7502abbd1572f42c3e25f10484f57081a8e00af66586f5b41fdf94a7603",
+          "af6a2f625bb9a7ad5c400da66c7d54a7cf4d354f52671b1b5e4d68398c5e304e",
+          "4d8a4c8c083d2f4d38c57a078bd81c5455c95bdf8d37792e3f6ef9fa98e965a0",
+          "23f6ec5ee8d9f971c6e66385fc909bc161bb4a61f545a9fa0bb504148a5a4f06",
+          "30952abbc1ae46da63de2583df42752e1113a218172ca6f5276e83b1d39b4a5c",
+          "e5c4292be0c43f4786c8452b2b13d44ce580c952d41d2c7e9200a8d3e3807523",
+          "6148efe17b52d80022a29aa12bc4d80a0445dc2ede56175a157d863839bb5058",
+          "e2fa5bbcfa449f6f2a91d644a9a2b03056bf992884ace894f3bd153d56ae48e7",
+          "92969d1ba042bc3b5aebf2c9eca06455a247d0fcea4d1d94ebc342e018dbe75f",
+          "087d6a06f1588f6ce26b3cf4a984354a5c6aa44f10ab5152824d53ab91b26d50",
+          "4d94ec5f30546d67ce394f16dc2561795ed7961922d67a64d522e578fde6dc88",
+          "8033c97a030cc4adc53b6734066acb60ce44a59c477b416d2608decbe293fb0a",
+          "2517fec886ade622202b30ff619f4b495ab694e67bbcd8aeb6e7bbbc557b59bf",
+          "960e3036d788e7a2e11266800cbcb511274609c53dc3b2851e9b86f77228812c",
+          "11c78276cf2f7cbb99b47030308c35fafa6ee67f6c1220b050aaa813eeb4a2ae",
+          "e99598cc0be1715f50e077d6c148a8fcad5581bc81a73e8ec47ae4bb12fde2e6",
+          "a5a9f9058f4b371d8135b7159e371b1f10faa591a4ade0cda7bcbebfa786ec4c",
+          "dee9f838c2335cedf56b4b47b086b4e3c8302b21bb6b39b4c76018df16e68459",
+          "d1bf1669ebcce61b4aa01fe4515e7c07834b1dab2d831c2cad092194a6c83f79",
+          "606a2643584ebdbc0fb9c731077e95c33e33dfb55d2cfcd7ca071934493a0178",
+          "cec5b3683eb7993353b5799aea03adc33c44f1a10bfad1518b83ba0fa4460bed",
+          "18c12ec1255e3a2f3ee22362f935acf83605ac418f4b1d3d031692dbd9bafe12",
+          "0e55354b2ad045c08917696510fb36466f0becb94aae5d64ea87faecb5d65896",
+          "7c4140c832e9d59a462d5003b3e3c18d000fcfceca420b96e3eebe4bb7d36f2d"
+        ]
+      },
+      {
+        "profile": "wide/single/guarded/long/tight",
+        "macro": "03623bbd5f7f7b4d486d57858e1eafb4ceccede1f35319f22d26d479ed83f80e",
+        "n": 12,
+        "fail": 0,
+        "baseCost": 552,
+        "macroCost": 96,
+        "receipts": [
+          "c9dc74b8484e3600afc0bfc062d49cf6e16e0443c8b1b43265ed33d25bbfb839",
+          "5a46bea8242440dda013158a2acdbd80f72b322ce992a9cf9a45d19f0fb9f02e",
+          "89bbf3f3c4fb8cb5dac6a245df849007f1f266e3529365950002ebffc9146e09",
+          "b738b68f6407caebbe9aa707a6aeb47504fdb03dc43c74b4734122889bfb5bb6",
+          "69c3f74ead7ce82c4ea1f6494858568c51b440f7bed526798bc6e5167889aa1f",
+          "dff2adcee0c0842028a5e8b326c9501df948227325bf79c2dc157fd2e7f425e2",
+          "a3a6da2305a0454470ead2378bd54c996f7412ca080e6990e911f6bcd239022b",
+          "9f6c4ac4e741e60615174d875704deecad69fa574ca4ace1da083e93531c125f",
+          "07e6433819e4b967119a98646839079f16e294a58e89daf13da21454b164c6c6",
+          "8c879635468ef5987e68d76627a270393b344d684bec69d1239a3615bf5d268b",
+          "a6d40c49cce68d9e8377e4a3365202ee8d83ea5119b99b74c4ff92162f25f641",
+          "7e95f556264ece9c8fc09940d9118ea6e7993551ab1a3a693e8c54003ba436d9"
+        ]
+      },
+      {
+        "profile": "small/single/free/short/roomy",
+        "macro": "03623bbd5f7f7b4d486d57858e1eafb4ceccede1f35319f22d26d479ed83f80e",
+        "n": 24,
+        "fail": 0,
+        "baseCost": 1265,
+        "macroCost": 288,
+        "receipts": [
+          "c7565ef0bc32227220ef73ce3b6902f9cffa8ca13c8d922826a0d1caa41662cb",
+          "817f9e5ae5704b5d97f3379728e94c0284ccb90d5e89824bf613544838ee6260",
+          "b792d381a0d463ea1afb5d2fab67b838d7c1598e4c94f6c84f596c47ab5fe4ff",
+          "e4df45801aece549ed013d6c6095089ffa402761f816b2ccb808b4343bb4bcc8",
+          "1919c3255ab7853a4051fd6994cda0dac35eda3fee4e55c6cffeb27fe6ca98a4",
+          "9edb058073a272d5ce6a5cecbc1c0a4e18d07866089957e9adab147fb57e6ed2",
+          "c0492ade2c279a0b5e5150c41c40663f100de4f5a86a0460d0cff987cca05174",
+          "40fb42badbdb964e6d78dd487b1ac1d54d14e67b857bd8bed1821aba0a0b0fc1",
+          "38a7ddf46e12f27733810488eb0a9ad50ec63d4b801053ac5ce62912c6733860",
+          "0bb4efe28ee8d75ffc9e3909577c7fc629298d82c18e59d7be15805347d45a75",
+          "600947a41b92a0a19c70093868bdf3126e02f102ca46ae942829072750fb286e",
+          "ebdd609489f9281729c401de75fd68c7852d03b0d5f60c3c9bde25882a655fd2",
+          "dcedb6a767723b11dd4abbd6ab23dee9740c578eec207f955ad94c9e0abb4e6e",
+          "46b3b74f192d16120f1855bc79651bc16855f528a869f543d01d6d7132183b37",
+          "dc32570065f4e95f7ef95a6171c7fa9175e36631316b000ed0087c93b99709cb",
+          "3ef04e5de5856ba06ee6635a5fca22030d747e06927e1a65e980ea717b900c45",
+          "c49cad8cbc9a9da24e775f620607c8b54916e37c1668b7fa1ecb8611e0e8ca2e",
+          "cf3503934f76484eb304871ec5ac22457b47249f8979b2d3b67eaabc65f4b942",
+          "39be92f9fdf1819d5ea88a277200bb0300b3bc75e9475e43cda656b05827fe95",
+          "b1453d15568b04ffee92ce9070cb2c9996df222b2d80a517250c17a6f235bdbc",
+          "1a5cb73e795e5867af9a07be6d32a99e8828a46875db51f321fdc605e7f2f8c5",
+          "28f1fda932c53faa1c058e99539b3dd32f848e215dd66a9150e92d8dc447140f",
+          "1f38ebfbee1ffcc014847ef3b96cf00818050c1a524fe8f5971a9959cc58f17a",
+          "f8b7da4c44fd5a73b183c8aa9aafc4b92d22ee074aab39eba04874986fe5ef3e"
+        ]
+      },
+      {
+        "profile": "wide/single/guarded/long/roomy",
+        "macro": "03623bbd5f7f7b4d486d57858e1eafb4ceccede1f35319f22d26d479ed83f80e",
+        "n": 12,
+        "fail": 0,
+        "baseCost": 552,
+        "macroCost": 96,
+        "receipts": [
+          "33655d3ddf5ce90c564593ea525ecf89cc53b8911c13822184c95afd1610b49f",
+          "3ca8ff4c45630949a4588465b32e0a523352a24c40c830e85cb9faf6da4a054a",
+          "8162abd84a0ccc9485fc4970196f0bd8b5d18f6d81b73af8236a27a32956d0c6",
+          "d8380d8ec7b2a87afafc1310529a9978c2c9a8dd6318c58a9cec37edef2b6f0b",
+          "2053ea2ca2ff6a2318c61c63593300c76d514a40e68eea37a89fbf7825f14bfe",
+          "11e0112baef4506219fef0ecd3adc31306471c6ece15cef24e07add9cfd4ffc0",
+          "a0c7aea5488ecc68d08f1b9dc732f3098967751a181d24afc35a92ec05d96949",
+          "0c888916a18b433d6a8f2c3c81506364bb2b7738a67a84bdb32213b3dbc347bc",
+          "999a0e197e5d969996d4b46db0b244b1c387edab2c792089fcfedd00896aa5d4",
+          "e6b8d5a7421a2b8b916d326ecb48cd2d72f97c0b33d9bbcd63dbabfaa2c338a3",
+          "a753fedc44fc7f1b7015e0f0b0fa32ce0e92285b6f55d5328f52b0547c037029",
+          "e32062663efc996969af63feb92435c25aa9a6c83b90c717ed92828aaa56e7f7"
+        ]
+      }
+    ]
+  }
+}
