@@ -47,11 +47,17 @@ def vocal_feedback(root):
   if "vocal_feedback" not in tables:return []
   c.row_factory=sqlite3.Row
   return [dict(r) for r in c.execute("SELECT * FROM vocal_feedback ORDER BY rowid")]
+def dsp_status_readonly(c):
+ tables={r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+ base={'nodes':0,'edges':0,'pulses':0,'measured':0,'abstentions':0,'weights_trained':False,'automatic_ranking':False,'human_feedback_events':0,'review_events':0,'scope':'technical observations and explicit human feedback; no neural update'}
+ if not {'dsp_nodes','dsp_edges','dsp_pulses'}<=tables:return base
+ base.update(nodes=c.execute('SELECT count(*) FROM dsp_nodes').fetchone()[0],edges=c.execute('SELECT count(*) FROM dsp_edges').fetchone()[0],pulses=c.execute('SELECT count(*) FROM dsp_pulses').fetchone()[0],measured=c.execute("SELECT count(*) FROM dsp_pulses WHERE state='measured'").fetchone()[0],abstentions=c.execute("SELECT count(*) FROM dsp_pulses WHERE state='abstention'").fetchone()[0],human_feedback_events=c.execute("SELECT count(*) FROM dsp_pulses WHERE state IN ('feedback_positive','feedback_negative')").fetchone()[0],review_events=c.execute("SELECT count(*) FROM dsp_pulses WHERE id LIKE 'track_review:%'").fetchone()[0])
+ return base
 def status(root):
  p=dbpath(root)
  if not p.is_file():return {'state':'missing','concepts':0,'sources':0,'evidence':0,'relations':0,'weights_trained':False}
  with closing(sqlite3.connect(p.resolve().as_uri()+'?mode=ro',uri=True)) as c:
-  return {'state':'knowledge_registered','concepts':c.execute('SELECT count(*) FROM concepts').fetchone()[0],'sources':c.execute('SELECT count(DISTINCT source_url) FROM concepts').fetchone()[0],'evidence':c.execute('SELECT count(*) FROM evidence').fetchone()[0],'relations':c.execute('SELECT count(*) FROM relations').fetchone()[0],'domains':dict(c.execute('SELECT domain,count(*) FROM concepts GROUP BY domain')),'implementation_states':dict(c.execute('SELECT implementation_state,count(*) FROM concepts GROUP BY implementation_state')),'integrity':c.execute('PRAGMA integrity_check').fetchone()[0],'weights_trained':False,'scope':'technical knowledge and provenance; not training or automatic certification'}
+  return {'state':'knowledge_registered','concepts':c.execute('SELECT count(*) FROM concepts').fetchone()[0],'sources':c.execute('SELECT count(DISTINCT source_url) FROM concepts').fetchone()[0],'evidence':c.execute('SELECT count(*) FROM evidence').fetchone()[0],'relations':c.execute('SELECT count(*) FROM relations').fetchone()[0],'domains':dict(c.execute('SELECT domain,count(*) FROM concepts GROUP BY domain')),'implementation_states':dict(c.execute('SELECT implementation_state,count(*) FROM concepts GROUP BY implementation_state')),'integrity':c.execute('PRAGMA integrity_check').fetchone()[0],'weights_trained':False,'scope':'technical knowledge and provenance; not training or automatic certification','dsp_observations':dsp_status_readonly(c)}
 def register(app,root):
  from flask import jsonify,request
  @app.get('/api/r35/knowledge/audio')

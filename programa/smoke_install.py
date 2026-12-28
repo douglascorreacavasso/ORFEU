@@ -88,7 +88,19 @@ def main():
     queue=lazy.get_json()
     assert queue['schema']=='orfeu-lazy-import/1' and queue['total']==sum(queue['counts'].values()) and type(queue['worker_live']) is bool
     assert c.post('/api/r44/lazy/command',base_url=base,json={'action':'start','confirmed':True}).status_code==403
+    # Packed R47/R48 modules require byte-exact on-disk source data for pins.
+    import mining_observations_r47 as r47
+    import mining_observations_r48 as r48
+    import analytics_r48
+    analytics_r48.verify_r47()
+    assert len(r47.PINS)==len(r48.PINS)==2
+    import track_feedback_r49,track_refinement_r49,dsp_observation_graph
+    assert app.extensions.get("r49_track_feedback") is not None
+    assert c.get("/api/r49/track-feedback/status?source_sha=absent",base_url=base).status_code==422
+    assert c.post("/api/r49/track-feedback/command",base_url=base,json={}).status_code==403
+    if kn["state"]=="knowledge_registered":
+        assert kn["dsp_observations"]["weights_trained"] is False
     from native_window_r5 import NativeOrfeuApi
     assert callable(NativeOrfeuApi().select_lazy_import_sources)
-    print("ORFEU: 24 rotas legadas e visuais, contratos opcionais conforme configuracao local, estado real de recibos e fila read-only verificados; sem audio.")
+    print("ORFEU: 24 rotas legadas/visuais e contratos R47-R49 pinados, recibos e fila read-only verificados; sem audio.")
 if __name__=="__main__":main()

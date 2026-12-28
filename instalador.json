@@ -1,7 +1,7 @@
 {
   "app_id": "douglas.orfeu.studio",
   "nome": "ORFEU",
-  "versao": "1.0.37",
+  "versao": "1.0.38",
   "modo": "python",
   "executavel": "ORFEU.exe",
   "pasta": "ORFEU",
@@ -21,7 +21,11 @@
       "programa/separation_worker_src;separation_worker_src",
       "programa/ops_contract_catalog;ops_contract_catalog",
       "programa/motriz_quality_assets;motriz_quality_assets",
-      "programa/motriz_micro_assets;motriz_micro_assets"
+      "programa/motriz_micro_assets;motriz_micro_assets",
+      "programa/dsp_analytics_r47.py;.",
+      "programa/extraction_r47.py;.",
+      "programa/analytics_r48.py;.",
+      "programa/spectral_r48.py;."
     ],
     "coletar": [
       "librosa",
@@ -114,7 +118,16 @@
       "voice_details_r38",
       "channel_residual_r38",
       "lazy_import_r44",
-      "mining_resume_r46"
+      "mining_resume_r46",
+      "mining_observations_r47",
+      "dsp_analytics_r47",
+      "extraction_r47",
+      "analytics_r48",
+      "spectral_r48",
+      "mining_observations_r48",
+      "dsp_observation_graph",
+      "track_feedback_r49",
+      "track_refinement_r49"
     ]
   },
   "teste_fumaca": {

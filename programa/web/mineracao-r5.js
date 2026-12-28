@@ -15,6 +15,178 @@ const btn=(t,c,fn)=>{const b=node('button',t,c);b.type='button';b.onclick=fn;ret
 async function miningCommand(payload){const r=await fetch('/api/r5/mining/command',{method:'POST',headers:{'Content-Type':'application/json','X-ORFEU-MINING-CSRF':mining.csrf},body:JSON.stringify({...payload,confirmed:true})});const d=await r.json();if(!r.ok)throw Error(d.error);mining=d;await refresh()}
 async function api(path,payload){const r=await fetch(path,payload===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});const j=await r.json();if(!r.ok)throw Error(j.error||j.erro||'HTTP '+r.status);return j}
 function status(t){$('#r5-mining-note',root).textContent=t}
+const r49Cache=new Map(),r49Busy=new Set(),r49Drafts=new Map(),r49RequestTime=new Map();
+function r49BoundedPut(map,key,value,max=8){map.delete(key);map.set(key,value);while(map.size>max)map.delete(map.keys().next().value)}
+const R49_STATES={unreviewed:'Sem revisão registrada',review_requested:'Refazer solicitado — aguardando motor compatível',queued_compatible_estimator:'Refazer solicitado — aguardando motor compatível',awaiting_compatible_estimator:'Refazer solicitado — aguardando motor compatível',refine_pending_resources:'Refazer aguarda recursos; checkpoints preservados',refinement_running:'Nova estimativa em processamento',new_estimate_available:'Nova estimativa disponível; anterior preservada',queued_reverification:'Reverificação na fila',reverification_running:'Reverificação em andamento',reverified:'Reverificada tecnicamente',pending_resources:'Aguardando recursos',technical_review_required:'Revisão técnica necessária',queued_waveform:'Forma de onda na fila',waveform_running:'Medindo forma de onda',waveform_measured:'Forma de onda medida'};
+function r49State(v){return Object.hasOwn(R49_STATES,v)?R49_STATES[v]:'Estado ainda não reconhecido no painel'}
+function r49Candidate(item,prod){const c=item?.refine?.details;return item?.refine?.state==='new_estimate_available'&&prod.label==='drums'&&c?.old_estimate_preserved===true&&r49sha(c.candidate_sha256)&&c.candidate_sha256!==prod.sha256&&typeof c.candidate_url==='string'&&/^\/gerados\/reestimativa-r49-[0-9a-f]{32}-percussiva\.wav$/.test(c.candidate_url)&&c.candidate_url!==prod.url&&Number.isFinite(c.candidate_duration_s)&&c.candidate_duration_s>0&&Number.isFinite(c.candidate_rms_linear)&&c.candidate_rms_linear>=0?c:null}
+function r49Aux(job,live){const running=job.analytics_state==='running'||job.r48_state==='running',waiting=job.analytics_state==='pending_resources'||job.r48_state==='pending_resources';const bits=[];if(running)bits.push(live?'Extração técnica concluída; observações DSP auxiliares em processamento.':'Extração técnica concluída; estado auxiliar registrado, executor não confirmado.');if(!running)bits.push('Extração técnica concluída; aguardando sua validação.');if(waiting)bits.push('Observações DSP auxiliares aguardam recursos.');for(const [label,prefix] of [['R47','analytics'],['R48','r48']]){const t=job[prefix+'_total'],m=job[prefix+'_measured'],a=job[prefix+'_abstentions'];if(Number.isInteger(t)&&t>0&&Number.isInteger(m)&&m>=0){const n=Number.isInteger(a)&&a>=0?a:0;if(m+n<=t)bits.push(label+': '+m+' medidos, '+n+' abstenções / '+t+' unidades.')}}return bits.join(' ')}
+const R49_LABELS=['vocals','drums','bass','guitar','piano','other'];
+const R49_REASONS={accepted_technical:'Aceita tecnicamente',silence_noise:'Silêncio / ruído',leakage:'Vazamento de outras fontes',wrong_voice_instrument:'Voz / instrumento incorreto',timbre_energy:'Timbre / energia',missing_segment:'Trecho faltante',rhythm_timing:'Ritmo / tempo',other:'Outro'};
+const r49sha=x=>typeof x==='string'&&/^[0-9a-f]{64}$/.test(x);
+const r49code=(label)=>R49_LABELS.includes(label)?String(R49_LABELS.indexOf(label)+1).padStart(2,'0'):'—';
+const r49key=(s,p,l)=>s+'|'+p+'|'+l;
+const r49db=(r)=>typeof r==='number'&&Number.isFinite(r)&&r>=0?(r===0?-Infinity:20*Math.log10(r)):null;
+const r49weak=(p)=>r49db(p.rms)!==null&&r49db(p.rms)<-60;
+const r49dbText=(v)=>v===-Infinity?'−∞':typeof v==='number'&&Number.isFinite(v)?v.toFixed(1):'—';
+function r49Item(source,product,label){
+ const j=r49Cache.get(source)?.data;
+ return Array.isArray(j?.items)?j.items.find(x=>x.product_sha256===product&&(x.product_label||x.label)===label):null;
+}
+function r49Draft(s,p,l){
+ const k=r49key(s,p,l);if(!r49Drafts.has(k)){if(r49Drafts.size>=256)r49Drafts.delete(r49Drafts.keys().next().value);r49Drafts.set(k,{reason:'',note:'',message:''})}return r49Drafts.get(k)
+}
+function r49Status(data,source){
+ if(!data||typeof data.csrf!=='string'||!data.csrf||!Array.isArray(data.items)||data.source_sha256&&data.source_sha256!==source)throw Error('Resposta de feedback sem contrato verificável.');
+ return data;
+}
+async function r49Load(source,force=false){
+ if(!r49sha(source)||r49Busy.has(source))return;
+ if(!force&&Date.now()-(r49RequestTime.get(source)||0)<2000)return;
+ r49BoundedPut(r49RequestTime,source,Date.now());r49Busy.add(source);
+ try{const r=await fetch('/api/r49/track-feedback/status?source_sha='+encodeURIComponent(source));const d=await r.json();if(!r.ok)throw Error(d.error||d.erro||'HTTP '+r.status);r49BoundedPut(r49Cache,source,{data:r49Status(d,source),error:null})}
+ catch(e){r49BoundedPut(r49Cache,source,{data:null,error:'Feedback indisponível: '+String(e.message).slice(0,160)})}
+ finally{r49Busy.delete(source);r49UpdateRows(source)}
+}
+async function r49Command(source,product,label,payload){
+ const k=product?r49key(source,product,label):source+'|waveforms';
+ if(!r49sha(source)||product&&(!r49sha(product)||!R49_LABELS.includes(label)))throw Error('Pista sem identidade de recibo.');
+ if(r49Busy.has(k))return;
+ const cache=r49Cache.get(source);
+ if(!cache?.data?.csrf)throw Error('Feedback indisponível; consulte novamente o estado.');
+ r49Busy.add(k);r49UpdateRows(source);
+ try{
+  const body={...payload,source_sha256:source,confirmed:true};if(product){body.product_sha256=product;body.product_label=label}
+  const resp=await fetch('/api/r49/track-feedback/command',{method:'POST',headers:{'Content-Type':'application/json','X-ORFEU-FEEDBACK-CSRF':cache.data.csrf},body:JSON.stringify(body)});
+  const d=await resp.json();if(!resp.ok)throw Error(d.error||d.erro||'HTTP '+resp.status);
+  // Server may return status directly or under status; retrieve fresh receipt if command returns acknowledgement.
+  const next=d.status?.items?d.status:d;
+  if(Array.isArray(next.items)&&next.csrf)r49BoundedPut(r49Cache,source,{data:r49Status(next,source),error:null});
+  else await r49Load(source,true);
+ }finally{r49Busy.delete(k);r49UpdateRows(source)}
+}
+function r49FindWave(item,prod){
+ const w=item?.waveform||item?.reverify?.details?.waveform;
+ if(!w||!r49sha(w.sha256)||w.sha256!==prod.sha256||!Number.isInteger(w.frames)||w.frames<=0||!Number.isFinite(w.sample_rate)||w.sample_rate<=0||!Number.isFinite(w.duration_s)||w.duration_s<=0||Math.abs(w.frames/w.sample_rate-w.duration_s)>.03||Math.abs(w.duration_s-prod.duration_s)>.3||!Array.isArray(w.bins)||!w.bins.length||w.bins.length>480)return null;
+ let end=0;for(const z of w.bins){if(!Number.isInteger(z.start_frame)||!Number.isInteger(z.end_frame)||z.start_frame!==end||z.end_frame<=z.start_frame||z.end_frame>w.frames||!Number.isFinite(z.min)||!Number.isFinite(z.max)||z.min>z.max||z.rms_dbfs!==null&&!Number.isFinite(z.rms_dbfs))return null;end=z.end_frame}
+ if(end!==w.frames)return null;return w;
+}
+function r49Audibility(item,w){const a=item?.reverify?.details?.audibility||w?.audibility;if(!a||a.heuristic_only!==true||a.threshold_dbfs!==-45||a.first_relevant_s!==null&&(!Number.isFinite(a.first_relevant_s)||a.first_relevant_s<0)||!Number.isFinite(a.measured_seconds)||!Number.isFinite(a.seconds_above_threshold))return null;return a}
+function r49PaintWave(canvas,hover){
+ const w=canvas._r49Wave;if(!w)return;const ctx=canvas.getContext('2d'),width=canvas.width,height=canvas.height,center=height/2;if(!ctx)return;
+ const actual=window.__ORFEU?.mediaState?.();ctx.clearRect(0,0,width,height);ctx.fillStyle='rgba(125,151,166,0.24)';ctx.fillRect(0,center,width,1);
+ for(const z of w.bins){
+  const x=z.start_frame/w.frames*width,b=Math.max(1,(z.end_frame-z.start_frame)/w.frames*width);
+  // Fixed +/-1 FS amplitude scale for every estimate. Never normalize residual or alter audio gain.
+  let top=center-Math.max(-1,Math.min(1,z.max))*center,bottom=center-Math.max(-1,Math.min(1,z.min))*center;
+  ctx.fillStyle=z.rms_dbfs!==null&&Number.isFinite(z.rms_dbfs)&&z.rms_dbfs>=-45?'#35c7bb':'rgba(135,161,177,0.7)';
+  ctx.fillRect(x,Math.min(top,bottom),Math.max(1,b-.3),Math.max(1,Math.abs(bottom-top)));
+ }
+ const sig=canvas._r49Audibility;
+ if(sig&&Number.isFinite(sig.first_relevant_s)&&sig.first_relevant_s>=0&&sig.first_relevant_s<w.duration_s){ctx.fillStyle='#d5ae64';ctx.fillRect(sig.first_relevant_s/w.duration_s*width,0,1.5,height)}
+ const pos=Number.isFinite(hover)?hover:actual?.url===canvas._r49Url?actual.currentTime:null;
+ if(Number.isFinite(pos)&&pos>=0){ctx.fillStyle='#fff';ctx.fillRect(Math.min(width-1,pos/w.duration_s*width),0,1.5,height)}
+}
+function r49WaveUI(panel,w,item,prod){
+ const host=$('.r49-wave-host',panel),a=r49Audibility(item,w);
+ if(!w){if(host.dataset.waveKey!=='missing'){host.dataset.waveKey='missing';host.replaceChildren(node('small','Forma de onda indisponível — prepare a medição real da pista. Nenhuma onda presumida.','r49-wave-empty'))}return}
+ const waveKey=w.sha256+':'+w.frames+':'+w.bins.length+':'+(a?.first_relevant_s??'null');
+ if(host.dataset.waveKey===waveKey)return;
+ host.dataset.waveKey=waveKey;host.replaceChildren();
+ const canvas=node('canvas');canvas.className='r49-track-wave';canvas.width=480;canvas.height=44;canvas._r49Wave=w;canvas._r49Url=prod.url;canvas._r49Audibility=a;canvas.tabIndex=0;canvas.setAttribute('role','slider');canvas.setAttribute('aria-label','Forma de onda real: clique/arraste para selecionar trecho da pista');canvas.setAttribute('aria-valuemin','0');canvas.setAttribute('aria-valuemax',String(w.duration_s));canvas.setAttribute('aria-valuenow','0');
+ const timeline=node('small','0:00 · '+formatDuration(w.duration_s)+' · amplitude fixa ±1 FS; cinza: RMS < −45 dBFS','r49-wave-legend');
+ const seekNote=node('small','','r49-wave-seek-state');seekNote.setAttribute('role','status');
+ function seek(t){t=Math.max(0,Math.min(w.duration_s-1/w.sample_rate,t));canvas.setAttribute('aria-valuenow',String(t));seekNote.textContent='Buscando '+t.toFixed(2)+' s no arquivo da pista…';window.__ORFEU.seekMedia(prod.url,prod.title,t).then(ok=>{seekNote.textContent=ok?'Trecho selecionado: '+t.toFixed(2)+' s. Reprodução no player.':'Não foi possível selecionar trecho.';r49PaintWave(canvas)})}
+ let drag=null;const at=e=>Math.max(0,Math.min(w.duration_s-1/w.sample_rate,(e.clientX-canvas.getBoundingClientRect().left)/Math.max(1,canvas.clientWidth)*w.duration_s));
+ canvas.onpointerdown=e=>{if(e.button!==0)return;drag=at(e);canvas.setPointerCapture(e.pointerId);r49PaintWave(canvas,drag)};
+ canvas.onpointermove=e=>{if(drag!==null){drag=at(e);seekNote.textContent='Destino: '+drag.toFixed(2)+' s';r49PaintWave(canvas,drag)}};
+ canvas.onpointerup=e=>{if(drag!==null){const t=at(e);drag=null;seek(t)}};canvas.onpointercancel=()=>{drag=null;r49PaintWave(canvas)};
+ canvas.onkeydown=e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();const m=window.__ORFEU.mediaState?.(),base=m?.url===prod.url?m.currentTime:0;seek(e.key==='Home'?0:e.key==='End'?w.duration_s:e.key==='ArrowRight'?base+1:base-1)};
+ host.append(canvas,timeline,seekNote);r49PaintWave(canvas)
+}
+function r49Playback(){
+ if(!root)return;const a=window.__ORFEU?.mediaState?.();if(!a)return;
+ for(const row of $$('.r49-track-review',root)){
+  const p=row._r49Product;if(!p)continue;const match=a.url===p.url,active=match&&!a.paused&&['loading','playing','waiting'].includes(a.state),playBtn=$('.r49-track-play',row);
+  if(playBtn){playBtn.textContent=active?(r49weak(p)?'Pausar resíduo':'Pausar estimativa'):(r49weak(p)?'Ouvir resíduo diagnóstico':'Ouvir estimativa');playBtn.setAttribute('aria-pressed',String(active))}
+  const state=$('.r49-track-playback',row);if(state){state.textContent=match?a.message:'';state.title=match?a.message:''}
+  const c=row._r49Candidate,cb=$('.r49-refine-play',row),cs=$('.r49-refine-playback',row);if(c&&cb&&cs){const cm=a.url===c.candidate_url,ca=cm&&!a.paused&&['loading','playing','waiting'].includes(a.state);cb.textContent=ca?'Pausar nova estimativa percussiva (HPSS)':'Ouvir nova estimativa percussiva (HPSS)';cb.setAttribute('aria-pressed',String(ca));cs.textContent=cm?a.message:'';}
+  const wave=$('.r49-track-wave',row);if(wave){wave.setAttribute('aria-valuenow',match?String(a.currentTime):'0');r49PaintWave(wave)}
+ }
+}
+window.addEventListener('orfeu:player-state',r49Playback);window.addEventListener('orfeu:player-position',r49Playback);
+function r49UpdateRows(source){
+ if(!root)return;
+ const cache=r49Cache.get(source);
+ const prep=$('.r49-wave-prepare[data-source-sha="'+source+'"]',root);
+ if(prep){prep.disabled=!cache?.data||r49Busy.has(source+'|waveforms');prep.textContent=r49Busy.has(source+'|waveforms')?'Preparando formas de onda…':'Preparar formas de onda reais'}
+ for(const row of $$('.r49-track-review',root)){
+  if(row.dataset.sourceSha!==source)continue;
+  const prod=row._r49Product,draft=r49Draft(source,prod.sha256,prod.label),item=r49Item(source,prod.sha256,prod.label),pending=r49Busy.has(r49key(source,prod.sha256,prod.label)),enabled=!!cache?.data&&!!item;
+  for(const b of $$('[data-r49-command]',row))b.disabled=!enabled||pending;
+  for(const b of $$('[data-r49-decision]',row)){b.setAttribute('aria-pressed',String(item?.latest?.decision===b.dataset.r49Decision))}
+  const s=$('.r49-track-status',row);
+  const latest=item?.latest,history=Number.isInteger(item?.history_count)?item.history_count:0;
+  let msg=!cache?'Consultando feedback…':cache.error||(!item?'Sem estado verificável da pista.':latest?((latest.decision==='positive'?'👍 Positivo':'👎 Negativo')+' · '+(R49_REASONS[latest.reason]||latest.reason||'Motivo não publicado')+' · '+history+' registro(s)'):'Sem feedback registrado');
+  if(item?.review_state)msg+=' · Estado: '+r49State(item.review_state);
+  if(item?.latest?.note)msg+=' · Nota: '+String(item.latest.note).slice(0,500);
+  const candidate=r49Candidate(item,prod),candidateBox=$('.r49-refine-candidate',row),candidateBtn=$('.r49-refine-play',row);row._r49Candidate=candidate;candidateBox.hidden=!candidate;
+  if(candidate){const d=r49db(candidate.candidate_rms_linear);$('.r49-refine-details',candidateBox).textContent='Nova estimativa HPSS percussiva: SHA '+candidate.candidate_sha256.slice(0,12)+' • '+candidate.candidate_duration_s.toFixed(2)+' s • RMS '+r49dbText(d)+' dBFS. Estimativa anterior preservada; instrumento não identificado.';candidateBtn.onclick=()=>window.__ORFEU.tocar(candidate.candidate_url,'Nova estimativa percussiva (HPSS)');}
+  if(item?.refine?.state)msg+=' • Refazer: '+r49State(item.refine.state);
+  if(draft.message)msg+=' · '+draft.message;
+  s.textContent=msg;
+  const wave=r49FindWave(item,prod),aud=r49Audibility(item,wave);r49WaveUI(row,wave,item,prod);
+  const verify=$('.r49-reverify-info',row),go=$('.r49-seek-signal',row);let bits=[];
+  if(item?.reverify){
+   const rv=item.reverify,d=rv.details||{};if(rv.state)bits.push('Reverificação: '+r49State(rv.state));
+   if(Number.isFinite(d.rms_dbfs))bits.push('RMS '+r49dbText(d.rms_dbfs)+' dBFS');if(Number.isFinite(d.sample_peak_dbfs))bits.push('Pico '+r49dbText(d.sample_peak_dbfs)+' dBFS');
+   if(rv.reason)bits.push(String(rv.reason).slice(0,160));
+  }
+  if(aud){bits.push(aud.first_relevant_s===null?'Nenhum trecho acima de −45 dBFS':('Primeiro trecho acima de −45 dBFS: '+aud.first_relevant_s.toFixed(2)+' s'));
+   bits.push('Tempo acima do limiar: '+aud.seconds_above_threshold.toFixed(1)+' / '+aud.measured_seconds.toFixed(1)+' s · heurística, não garante audibilidade.');}
+  verify.textContent=bits.join(' · ');
+  go.hidden=!aud||aud.first_relevant_s===null||!(aud.first_relevant_s>0);go.disabled=!wave&&!(Number.isFinite(prod.duration_s)&&aud&&aud.first_relevant_s<prod.duration_s);
+  go.onclick=()=>{if(aud&&Number.isFinite(aud.first_relevant_s)&&aud.first_relevant_s>0)window.__ORFEU.seekMedia(prod.url,prod.title,aud.first_relevant_s)};
+ }
+ r49Playback()
+}
+function r49Track(job,prod){
+ const src=job.source_sha256,row=node('div',undefined,'r15-output r49-track-review');row._r49Product=prod;row.dataset.sourceSha=src;row.dataset.productSha=prod.sha256;row.dataset.productLabel=prod.label||'';
+ const main=node('div',undefined,'r49-track-main');main.append(node('strong',r49code(prod.label),'r49-track-number'),node('span',prod.title||prod.label||'Estimativa'));row.append(main);
+ const p=btn(r49weak(prod)?'Ouvir resíduo diagnóstico':'Ouvir estimativa','outline r49-track-play',()=>window.__ORFEU.tocar(prod.url,prod.title));p.disabled=!safeImportAudio(prod.url);row.append(p,node('small','SHA '+String(prod.sha256||'').slice(0,12)+' · '+(Number.isFinite(prod.duration_s)?prod.duration_s.toFixed(2)+' s':'Duração não publicada')+' · RMS '+r49dbText(r49db(prod.rms))+' dBFS'));
+ if(r49weak(prod))row.append(node('small','Resíduo quase silencioso, instrumento não identificado. Escuta no nível original, sem amplificação automática.','r49-residual-note'));
+ const panel=node('div',undefined,'r49-track-feedback'),playState=node('small','','r49-track-playback');playState.setAttribute('role','status');panel.append(playState);
+ const wave=node('div',undefined,'r49-wave-host');panel.append(wave);
+ const controls=node('div',undefined,'r49-track-review-actions'),reason=node('select',undefined,'outline');reason.setAttribute('aria-label','Motivo do feedback da pista '+r49code(prod.label));reason.append(new Option('Motivo (obrigatório no negativo)',''));
+ for(const [k,v] of Object.entries(R49_REASONS))if(k!=='accepted_technical')reason.append(new Option(v,k));
+ const note=node('textarea');note.maxLength=500;note.rows=1;note.placeholder='Observação opcional (até 500 caracteres)';note.setAttribute('aria-label','Observação opcional da pista '+r49code(prod.label));
+ const draft=r49Draft(src,prod.sha256,prod.label);reason.value=draft.reason;note.value=draft.note;
+ reason.onchange=()=>{draft.reason=reason.value;draft.message=''};note.oninput=()=>{draft.note=note.value.slice(0,500)};
+ const submit=async decision=>{
+   if(decision==='negative'&&!reason.value){draft.message='Escolha o motivo do feedback negativo.';reason.focus();r49UpdateRows(src);return}
+   try{await r49Command(src,prod.sha256,prod.label,{action:'feedback',decision,reason:reason.value||(decision==='positive'?'accepted_technical':''),note:note.value.slice(0,500)});draft.message='Feedback registrado na pista; não é aprovação nem treino.';r49UpdateRows(src)}
+   catch(e){draft.message='Falha: '+String(e.message).slice(0,150);r49UpdateRows(src)}
+ };
+ for(const [v,t] of [['positive','👍'],['negative','👎']]){const b=btn(t,'outline',()=>submit(v));b.dataset.r49Command='feedback';b.dataset.r49Decision=v;b.setAttribute('aria-label',(v==='positive'?'Feedback positivo':'Feedback negativo')+' da pista '+r49code(prod.label));b.setAttribute('aria-pressed','false');b.disabled=true;controls.append(b)}
+ controls.append(reason);
+ const act=async action=>{try{await r49Command(src,prod.sha256,prod.label,{action});draft.message=action==='reverify'?'Pedido de reverificação registrado; consulte o estado publicado.':'Refinamento solicitado; nenhuma nova pista comprovada automaticamente.';r49UpdateRows(src)}catch(e){draft.message='Falha: '+String(e.message).slice(0,150);r49UpdateRows(src)}};
+ for(const [key,text] of [['reverify','Reverificar pista'],['request_refine','Refazer estimativa']]){const b=btn(text,'outline',()=>act(key));b.dataset.r49Command=key;b.disabled=true;controls.append(b)}
+ const go=btn('Ir ao primeiro trecho com sinal','outline r49-seek-signal',()=>{});go.hidden=true;controls.append(go);
+ const st=node('small','Consultando feedback…','r49-track-status');st.setAttribute('role','status');
+ const info=node('small','','r49-reverify-info');
+ const alt=node('div',undefined,'r49-refine-candidate');alt.hidden=true;alt.append(btn('Ouvir nova estimativa percussiva (HPSS)','outline r49-refine-play',()=>{}),node('small','','r49-refine-details'),node('small','','r49-refine-playback'));panel.append(controls,note,st,info,alt);row.append(panel);return row
+}
+function r49Estimates(stage,job){
+ stage.append(node('strong',job.products.length+' estimativas de pistas reais, com recibo verificado; não são identidades confirmadas.'));
+ const prep=btn('Preparar formas de onda reais','outline r49-wave-prepare',async()=>{try{await r49Command(job.source_sha256,null,null,{action:'prepare_waveforms'});status('Pedido registrado; aguarde a medição real publicada.')}catch(e){status('Falha na preparação: '+String(e.message).slice(0,160))}});prep.dataset.sourceSha=job.source_sha256;prep.disabled=true;stage.append(prep);
+ const products=[...job.products].sort((a,b)=>(R49_LABELS.indexOf(a.label)<0?99:R49_LABELS.indexOf(a.label))-(R49_LABELS.indexOf(b.label)<0?99:R49_LABELS.indexOf(b.label)));
+ for(const label of R49_LABELS){const p=products.find(x=>x.label===label);if(p)stage.append(r49Track(job,p));else stage.append(node('div',r49code(label)+' · '+label+' — Sem estimativa publicada com recibo para esta pista.','r15-output r49-track-missing'))}
+ for(const p of products.filter(x=>!R49_LABELS.includes(x.label)))stage.append(r49Track(job,p));
+ // Update once stage enters DOM; no promise can target a different source/product.
+ queueMicrotask(()=>{r49UpdateRows(job.source_sha256);r49Load(job.source_sha256)})
+}
+
+
 function meter(p){const n=node('progress');n.max=100;if(typeof p==='number')n.value=p;else n.removeAttribute('value');return n}
 function percent(p){return typeof p==='number'?p.toLocaleString('pt-BR')+'%':'—'}
 function cover(record){const e=node('div',undefined,'r5-job-cover');if(safeImportCover(record.cover)){const img=node('img');img.src=record.cover;img.alt='Capa cadastrada de '+record.name;e.append(img)}else{e.append(node('span',record.qa_fixture?'QA':'♪'));if(record.imported)e.title='Capa não cadastrada'}return e}
@@ -247,11 +419,11 @@ function draw(){
   if(x.group_label||x.manual_group)detail.append(node('span','Grupo indicado pelo usuário: '+(x.group_label||x.manual_group),'r26-group'));if(/\.(mp4|m4v|mov|webm|mkv|avi|mpeg|mpg)$/i.test(x.url))detail.append(node('small','Vídeo original preservado • análise da trilha de áudio local.','r5-note'));detail.append(node('strong','Entrada preservada · '+(job?.stage_label||'resultado ainda não produzido pela fila técnica')));
   const stage=node('section',undefined,'r15-stage');stage.setAttribute('aria-label','Etapa da faixa selecionada');
   if(job){
-   stage.append(node('strong',job.stage_label),node('span',job.state==='awaiting_validation'?'Extração técnica concluída; aguardando sua validação. Nenhum processamento em curso nesta fonte.':job.error||'Etapa confirmada pelo motor local.'));
+   stage.append(node('strong',job.stage_label),node('span',job.state==='awaiting_validation'?(r49Aux(job,mining?.worker_live)||'Extração técnica concluída; aguardando sua validação.'):job.error||'Etapa confirmada pelo motor local.'));
    if(['running','waiting_resources','paused','blocked'].includes(job.state)){if(Number.isInteger(job.total_segments)&&job.total_segments>0){stage.append(meter(100*(job.completed_segments||0)/job.total_segments),node('small',(job.completed_segments||0)+' / '+job.total_segments+' unidades da etapa verificadas'))}else stage.append(meter(null),node('small',job.state==='running'?'Operação em execução; sem percentual inferido.':'Checkpoint preservado; sem percentual inferido.'))}
    if(['running','waiting_resources'].includes(job.state)&&mining?.worker_live&&['vad','separation'].includes(job.stage)){const pause=btn(job.pause_requested?'Pausa solicitada':'Pausar após segmento atual','outline',async()=>{try{await miningCommand({action:'pause_source',sha:job.source_sha256});status('Pausa solicitada. O segmento atual termina normalmente.')}catch(e){status(e.message)}});pause.disabled=job.pause_requested===true;stage.append(pause)}
    if(job.resume_available&&!mining?.worker_live){const resume=btn('Verificar e retomar checkpoint','mint',async()=>{if(!confirm('Retomar somente os segmentos faltantes, revalidando os recibos e o SHA original? Falhas ficam registradas.'))return;try{await miningCommand({action:'resume_scoped',sha:job.source_sha256,group_scope:groupKey(x)});status('Retomada solicitada; conferindo recibos e recursos.')}catch(e){status(e.message)}});stage.append(resume,node('small','A retomada não aprova resultados nem treina modelos; recibos prévios devem continuar válidos.'))}
-   if(job.state==='awaiting_validation'){stage.append(node('strong',job.products.length+' estimativas de pistas reais, com recibo verificado; não são identidades confirmadas.'));for(const a of job.products){const row=node('div',undefined,'r15-output');row.append(node('span',a.title),btn('Ouvir estimativa','outline',()=>window.__ORFEU.tocar(a.url,a.title)),node('small','SHA '+a.sha256.slice(0,12)+' · '+a.duration_s.toFixed(2)+' s · RMS '+(20*Math.log10(a.rms)).toFixed(1)+' dBFS'+(20*Math.log10(a.rms)<-50?' · sinal muito baixo, não confirma instrumento':'')));stage.append(row)}stage.append(btn('Validar resultados e arquivar entrada','mint',async()=>{if(!confirm('Aprovar as estimativas locais verificadas e arquivar o original na fila histórica?'))return;try{await miningCommand({action:'approve',sha:x.tech.sha});status('Resultados aprovados; original preservado no histórico.')}catch(e){status(e.message)}}))}
+   if(job.state==='awaiting_validation'){r49Estimates(stage,job);stage.append(btn('Validar resultados e arquivar entrada','mint',async()=>{if(!confirm('Aprovar as estimativas locais verificadas e arquivar o original na fila histórica?'))return;try{await miningCommand({action:'approve',sha:x.tech.sha});status('Resultados aprovados; original preservado no histórico.')}catch(e){status(e.message)}}))}
   }else{const start=btn('Iniciar mineração','mint',async()=>{if(!confirm('Autoriza separar estimativas de pistas deste original local? O arquivo original será preservado. Sem clonagem, geração ou treino.'))return;try{await miningCommand({action:'start',url:x.url});status('Mineração explicitamente solicitada.')}catch(e){status(e.message)}});start.id='r15-start-mining';start.disabled=!mining?.adapter_available||mining?.running>0||mining?.worker_live;stage.append(start,node('small','Etapas: análise técnica, conversão, VAD, separação estimada, validação. Duração integral até 600 s; segmentos de até 4,5 s verificáveis, sem truncamento silencioso.'))}
   detail.append(stage);
   detail.append(node('p',formatDuration(x.duration),'r5-note'),node('strong','Original preservado • pronto para consulta técnica'));
@@ -272,10 +444,12 @@ function draw(){
  const note=node('textarea');note.id='r5-review-note';note.placeholder='Anotação consultiva opcional';note.value=review?.note||'';note.maxLength=1000;detail.append(note);
  const save=$('#r5-review-save',root);save.disabled=false;save.onclick=async()=>{try{await api('/api/r5/revisao',{id:x.id,decision:'decidir_depois',note:note.value});status('Revisão consultiva salva; nenhum aprendizado ou vínculo aplicado.');await refresh()}catch(e){status('Falha: '+e.message)}};
 }
-async function refresh(){if(busy)return;busy=true;try{data=await api('/api/r5/mineracao');try{banks=await api('/api/r32/banks/status')}catch(_){banks=null}if(mode==='review'){try{nativeReview=await api('/api/r33/review')}catch(_){nativeReview=null}}await loadImportedCatalog();try{mining=await api('/api/r5/mining/status')}catch(_){mining=null}if(mode==='mine'){try{incremental=await api('/api/r5/incremental/status')}catch(_){incremental=null}try{data.rms_control=await api('/api/rms-controle/status')}catch(_){data.rms_control=null}}if(mode==='mine'&&requestedNewBatch&&mining&&productFlow){const rows=importRows(),eligible=requestedNewBatch.filter(t=>/^[a-f0-9]{64}$/.test(t.sha)&&rows.some(x=>x.url===t.url&&sourceKey(x)===t.sha&&groupKey(x)===t.scope));if(eligible.length&&eligible.length===requestedNewBatch.length&&eligible.every(t=>t.scope===eligible[0].scope)){groupScope=eligible[0].scope;batchScope=groupScope;batchQueue=[...new Map(eligible.map(t=>[t.sha,{url:t.url,sha:t.sha}])).values()];batchScheduled=true;requestedNewBatch=null;}}draw();if(mode==='mine')await advanceBatch(importRows())}catch(e){mining=null;productFlow=null;if(data)draw();status('Sem consulta: '+e.message)}finally{busy=false}}
+async function refresh(){if(busy)return;busy=true;try{data=await api('/api/r5/mineracao');try{banks=await api('/api/r32/banks/status')}catch(_){banks=null}if(mode==='review'){try{nativeReview=await api('/api/r33/review')}catch(_){nativeReview=null}}await loadImportedCatalog();try{mining=await api('/api/r5/mining/status')}catch(_){mining=null}if(mode==='mine'){try{incremental=await api('/api/r5/incremental/status')}catch(_){incremental=null}try{data.rms_control=await api('/api/rms-controle/status')}catch(_){data.rms_control=null}}if(mode==='mine'&&requestedNewBatch&&mining&&productFlow){const rows=importRows(),eligible=requestedNewBatch.filter(t=>/^[a-f0-9]{64}$/.test(t.sha)&&rows.some(x=>x.url===t.url&&sourceKey(x)===t.sha&&groupKey(x)===t.scope));if(eligible.length&&eligible.length===requestedNewBatch.length&&eligible.every(t=>t.scope===eligible[0].scope)){groupScope=eligible[0].scope;batchScope=groupScope;batchQueue=[...new Map(eligible.map(t=>[t.sha,{url:t.url,sha:t.sha}])).values()];batchScheduled=true;requestedNewBatch=null;}}draw();if(mode==='mine'){const current=importRows().find(x=>x.id===selected);if(current?.mining?.state==='awaiting_validation')r49Load(current.mining.source_sha256);await advanceBatch(importRows())}}catch(e){mining=null;productFlow=null;if(data)draw();status('Sem consulta: '+e.message)}finally{busy=false}}
 function stop(){if(timer){clearInterval(timer);timer=null}batchScheduled=false;batchQueue=[];batchScope=''}
 function init(which){stop();mode=which;legacyReview=false;reviewSelected=null;root=$('#scr-'+(mode==='mine'?'mineracaoR5':'revisaoR5')+' .r5-mining');selected=null;if(mode==='review')window.ORFEUSeparation?.mount($('.r5-mining-grid',root),{selectSource:()=>window.pywebview.api.select_hybrid_source()});
  $('#r5-back',root).onclick=()=>window.ORFEUFlow.go('biblioteca',mode==='mine'?'biblioteca':'mineracao');const add=$('#r5-add-jobs',root);if(add)add.onclick=()=>window.ORFEUFlow.go('biblioteca','importar');$('#r5-refresh-jobs',root).onclick=()=>{refresh();if(mode==='mine')loadImportedCatalog()};refresh();if(mode==='mine')loadImportedCatalog();if(mode==='mine')timer=setInterval(()=>{if(!root?.closest('.screen')?.classList.contains('active'))stop();else refresh()},1000)}
 function render(which){const review=which==='review';return ['<div class="r5-mining '+(review?'r26-review':'r26-mine')+'"><div class="r5-mining-sticky"><button class="r5-back" id="r5-back">← '+(review?'Voltar à mineração':'Voltar à biblioteca')+'</button><header class="r5-mining-head"><h1>'+(review?'Revisar resultados':'Mineração de músicas')+'</h1><div class="r5-mining-progress"><span id="r5-mining-meta"></span><strong id="r5-general-number"></strong><progress id="r5-general-progress" max="100" value="0"></progress></div>',review?'<button class="mint" id="r5-review-save" disabled>Salvar revisão</button>':'<div class="r26-batch-actions"><button class="mint" id="r26-batch-run" disabled>Iniciar lote pendente</button><button class="outline" id="r5-batch-focus" disabled>Consultar fila</button></div>','</header><div id="r32-bank-phase" class="r5-note" role="status"></div></div><div class="r5-mining-grid"><section class="r5-mining-side"><h2>'+(review?'Músicas analisadas':'Fila de músicas')+'</h2><div id="r5-jobs"></div><span class="r5-spacer"></span>',review?'':'<label class="r28-group-label">Grupo de mineração<select id="r28-mining-group" aria-label="Grupo de mineração"><option value="">Todas as entradas • consulta, sem lote</option></select></label><p class="r5-note">Selecione uma entrada para iniciar mineração ou consultar o histórico.</p><button class="mint" id="r5-add-jobs">＋ Adicionar músicas</button>','<button class="outline" id="r5-refresh-jobs">Atualizar estado</button></section><section class="r5-mining-detail" id="r5-job-detail"></section></div><div id="r5-mining-note" role="status"></div></div>'].join('')}
 window.ORFEUMineracaoR5={mine:{icon:'▤',nome:'Mineração',render:()=>render('mine'),init:()=>init('mine')},review:{icon:'✓',nome:'Revisão',render:()=>render('review'),init:()=>init('review')},stop,rememberImports};
 })();
+
+

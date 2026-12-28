@@ -34,3 +34,9 @@ Esta página foi montada a partir dos arquivos que já existiam no projeto
 (README.md, readme.md, DESENHO.md, INDICE.md, ARQUITETURA.md, MANUAL.md, INSTALACAO.md, MANUAL_DO_PROTOTIPO.md). O que ainda falta para a entrega completa, segundo o protocolo:
 instaladores compilados para Windows, Linux e macOS, testes de instalação em
 ambiente limpo, relatório de homologação e capturas revisadas.
+
+## Candidato R47 / 1.0.38 (não instalado)
+Mapeamento e integração interna das 12 referências: [ORFEU-R47-12-TECNICAS-INTERNAS](ORFEU-R47-12-TECNICAS-INTERNAS.md).
+
+## Expansão R48 e feedback R49 no candidato 1.0.38
+[Integração interna R48/R49](ORFEU-R48-R49-INTEGRACAO-INTERNA.md) – métodos condicionais, grafo de evidências, ondas reais e feedback por pista, sem bancada nova.

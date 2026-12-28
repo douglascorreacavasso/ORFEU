@@ -32,6 +32,31 @@ class NativeOrfeuApi(NativeDSPApi):
         g.CombineRgn.restype=ctypes.c_int
         g.DeleteObject.argtypes=(wintypes.HGDIOBJ,);g.DeleteObject.restype=wintypes.BOOL
         u.GetDpiForWindow.argtypes=(wintypes.HWND,);u.GetDpiForWindow.restype=wintypes.UINT
+        # pywebview's default shadow=True extends a 1px DWM glass frame
+        # into each edge. With a custom HRGN that frame can show a bright
+        # corner line. The desktop launcher uses shadow=False; explicitly
+        # clear residual margins and suppress nonclient rendering as defense.
+        class Margins(ctypes.Structure):
+            _fields_=[("left",ctypes.c_int),("right",ctypes.c_int),("top",ctypes.c_int),("bottom",ctypes.c_int)]
+        def clear_dwm_frame(handle):
+            try:
+                dwm=ctypes.windll.dwmapi
+                extend=dwm.DwmExtendFrameIntoClientArea
+                extend.argtypes=(wintypes.HWND,ctypes.POINTER(Margins))
+                extend.restype=ctypes.c_long
+                empty=Margins(0,0,0,0)
+                extend(wintypes.HWND(handle),ctypes.byref(empty))
+                set_attr=dwm.DwmSetWindowAttribute
+                set_attr.argtypes=(wintypes.HWND,wintypes.DWORD,ctypes.c_void_p,wintypes.DWORD)
+                set_attr.restype=ctypes.c_long
+                disabled=ctypes.c_int(1) # DWMWA_NCRENDERING_POLICY / DWMNCRP_DISABLED
+                set_attr(wintypes.HWND(handle),2,ctypes.byref(disabled),ctypes.sizeof(disabled))
+                # Windows 11 only: suppress any independent DWM border color.
+                # Older supported versions return E_INVALIDARG; do not fake success.
+                none=ctypes.c_uint32(0xFFFFFFFE)
+                set_attr(wintypes.HWND(handle),34,ctypes.byref(none),ctypes.sizeof(none))
+            except (AttributeError,OSError):
+                pass
         self._native_region_key=None
         def apply_shape(*_):
             if n.IsDisposed or n.WindowState==FormWindowState.Minimized:return
@@ -41,6 +66,7 @@ class NativeOrfeuApi(NativeDSPApi):
             except Exception:dpi=96
             r=max(9,round(14*dpi/96));key=(w,h,r,maximized)
             if key==self._native_region_key or min(w,h)<=2*r:return
+            clear_dwm_frame(handle)
             # Prevent DWM from independently rounding the lower corners on supported Windows.
             try:
                 pref=ctypes.c_int(1)

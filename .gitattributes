@@ -73,3 +73,8 @@ programa/native_window_r5.py -text -eol
 programa/desktop.py -text -eol
 programa/web/native-chrome-r5.js -text -eol
 programa/web/ux-hub.css -text -eol
+# Exact R47/R48 DSP source hashes (do not normalize).
+programa/dsp_analytics_r47.py -text -eol
+programa/extraction_r47.py -text -eol
+programa/analytics_r48.py -text -eol
+programa/spectral_r48.py -text -eol

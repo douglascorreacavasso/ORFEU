@@ -236,6 +236,7 @@ class Pipeline:
                 self.state(key,bank_state='verified_estimates',bank_tracks=count)
             except Exception as exc:
                 self.state(key,bank_state='awaiting_bank_validation',bank_error=type(exc).__name__)
+            self.run_analytics(key,path)
         except (ResourceHold,UserPause) as e:
             j=self.jobs[key]
             safe=j.get('stage') in ('vad','separation') and j.get('coverage') and j.get('decoded_sha256')
@@ -254,6 +255,73 @@ class Pipeline:
                             target.unlink()
                     except OSError:pass
             self.state(key,state='blocked',error=str(e)[:240],stage_label='Bloqueada - original preservado')
+    def run_analytics(self,key,path):
+        try:
+            feedback=self.app.extensions.get('r49_track_feedback')
+            if feedback:feedback.prepare_waveforms(key)
+        except Exception:
+            pass
+        # R47 auxiliary failure must never invalidate already published R46 estimates.
+        try:
+            from mining_observations_r47 import scan
+            work=self.root/'gerados'/('.r15-'+key)
+            from threadpoolctl import threadpool_limits
+            with threadpool_limits(limits=1):
+                result=scan(work,key,path,self.jobs[key],self.adapter,progress=lambda **fields:self.state(key,**fields))
+            self.state(key,**result,analytics_error=None)
+        except Exception as e:
+            # No replay, no overwrite, and no synthetic completion on invalid provenance.
+            self.state(key,analytics_state='technical_review_required',analytics_error=type(e).__name__+': '+str(e)[:140])
+        # Independent R48 stage; existing R47 receipts and core estimates stay unchanged.
+        try:
+            from mining_observations_r48 import scan_r48
+            from threadpoolctl import threadpool_limits
+            work=self.root/'gerados'/('.r15-'+key)
+            with threadpool_limits(limits=1):
+                result=scan_r48(work,key,path,self.jobs[key],self.adapter,progress=lambda **fields:self.state(key,**fields))
+            self.state(key,**result,r48_error=None)
+        except Exception as e:
+            self.state(key,r48_state='technical_review_required',r48_error=type(e).__name__+': '+str(e)[:140])
+        try:
+            if self.jobs[key].get('analytics_state')=='technical_review_required' or self.jobs[key].get('r48_state')=='technical_review_required':
+                raise ValueError('technical integrity review required before graph projection')
+            # Only verified receipts are projected, no training or identity claim.
+            from dsp_observation_graph import record_graph
+            work=self.root/'gerados'/('.r15-'+key)
+            self.state(key,dsp_graph_global_status=record_graph(self.root,work,key),dsp_graph_error=None)
+        except Exception as e:
+            self.state(key,dsp_graph_error=type(e).__name__+': '+str(e)[:140])
+        try:
+            feedback=self.app.extensions.get('r49_track_feedback')
+            if feedback:feedback.drain_queued()
+        except Exception:
+            pass
+    def resume_analytics(self,key,confirmed,group_scope):
+        if confirmed is not True or not isinstance(key,str) or len(key)!=64:raise ValueError('Confirme observacao tecnica da fonte exata.')
+        with self.lock:
+            if self.worker and self.worker.is_alive():raise ValueError('Outra entrada possui o worker.')
+            lazy=self.app.extensions.get('lazy_import_r44')
+            if lazy and lazy.worker and lazy.worker.is_alive():raise ValueError('Importacao local ativa; aguarde.')
+            j=self.jobs.get(key)
+            if not j or j.get('state') not in ('awaiting_validation','archived') or j.get('authorization')!='explicit-selected-local-original':
+                raise ValueError('Sem recibo de mineracao local finalizado.')
+            eligible=('pending_resources','disabled',None,'running')
+            if j.get('analytics_state')=='technical_review_required' or j.get('r48_state')=='technical_review_required':
+                raise ValueError('Revisao tecnica necessaria; sem repeticao automatica.')
+            pending47=os.environ.get('ORFEU_R47_ANALYTICS','1')!='0' and j.get('analytics_state') in eligible
+            pending48=os.environ.get('ORFEU_R48_ANALYTICS','1')!='0' and j.get('r48_state') in eligible
+            if not (pending47 or pending48):raise ValueError('Observacoes finalizadas ou desativadas.')
+            if self.adapter is None:raise ValueError('Separador local indisponivel.')
+            if j.get('batch_group_scope',group_scope)!=group_scope:raise ValueError('Grupo divergente.')
+            entry=next((x for x in listar() if x.get('url')==j['url'] and 'fonte_original' in x.get('tags',[])),None)
+            if entry is None:raise ValueError('Original nao esta mais no catalogo.')
+            label=(entry.get('source_metadata') or {}).get('group_label') or next((t[14:] for t in entry.get('tags',[]) if isinstance(t,str) and t.startswith('grupo_usuario:')),'')
+            if group_scope!=('group:'+label if label else 'ungrouped'):raise ValueError('Grupo divergente.')
+            path=self.q.source(j['url'])
+            if sha(path)!=key:raise ValueError('Original alterado.')
+            self.state(key,analytics_state='running',analytics_error=None)
+            self.worker=threading.Thread(target=self.run_analytics,args=(key,path),daemon=True);self.worker.start()
+        return key
     def approve(self,key,confirmed):
         if confirmed is not True:raise ValueError('Confirme aprovação dos resultados estimados.')
         with self.lock:
@@ -268,6 +336,8 @@ class Pipeline:
         self.state(key,state='archived',stage='archived',stage_label='Finalizada · resultados aprovados na biblioteca',archived_at=time.time())
 def register(app,root,ff):
     p=Pipeline(app,root,ff);app.extensions['r15_pipeline']=p
+    from track_feedback_r49 import register as register_feedback
+    register_feedback(app,root,p)
     @app.get('/api/r5/mining/status')
     def mining_status():return jsonify(p.status())
     @app.post('/api/r5/mining/command')
@@ -278,6 +348,7 @@ def register(app,root,ff):
             if d.get('action')=='start' and set(d)=={'action','url','confirmed'}:p.start(d['url'],d['confirmed'])
             elif d.get('action')=='start_scoped' and set(d)=={'action','url','confirmed','expected_sha','group_scope'}:p.start(d['url'],d['confirmed'],d['expected_sha'],d['group_scope'])
             elif d.get('action')=='resume_scoped' and set(d)=={'action','sha','confirmed','group_scope'}:p.resume(d['sha'],d['confirmed'],d['group_scope'])
+            elif d.get('action')=='resume_analytics_scoped' and set(d)=={'action','sha','confirmed','group_scope'}:p.resume_analytics(d['sha'],d['confirmed'],d['group_scope'])
             elif d.get('action')=='pause_source' and set(d)=={'action','sha','confirmed'}:p.pause(d['sha'],d['confirmed'])
             elif d.get('action')=='approve' and set(d)=={'action','sha','confirmed'}:p.approve(d['sha'],d['confirmed'])
             else:raise ValueError('Comando inválido.')

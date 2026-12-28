@@ -330,6 +330,18 @@ html[data-tema="suave"] .oe-inspector{background:var(--panel2)}
 <link rel="stylesheet" href="/web/ux-hub.css"><link rel="stylesheet" href="/web/redesign-r5.css">
 
 <style id="r5-long-status-style">.r5-rms-longs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}.r5-long-status{min-width:0;margin:0!important;align-items:stretch!important;gap:5px!important;flex-wrap:wrap}.r5-long-status strong,.r5-long-status span,.r5-long-status small{display:block;width:100%;overflow-wrap:anywhere}.r5-long-status progress{width:100%;height:8px}@media(max-width:800px){.r5-rms-longs{grid-template-columns:1fr}}</style>
+<style id="r49-feedback-style">
+.r49-player-label{display:flex;flex-direction:column;gap:2px;min-width:0;max-width:180px}.r49-player-label strong,.r49-player-label>span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;display:block}
+.r49-player-label small{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.9}
+.r49-track-feedback{flex:1 1 100%;min-width:0;display:flex;flex-direction:column;gap:5px;padding:4px 0}
+.r49-track-review-actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-width:0}
+.r49-track-review-actions button{flex:none}.r49-track-review-actions select{min-width:135px;max-width:100%}
+.r49-track-feedback textarea{min-width:0;max-width:100%;resize:vertical;min-height:28px;padding:5px 7px;font-size:12px;width:100%;box-sizing:border-box}
+.r49-track-wave{width:100%;height:44px;display:block;touch-action:none;cursor:crosshair;border-radius:4px;background:rgba(5,15,24,.5)}.r49-wave-host{width:100%;min-width:0}.r49-wave-legend{display:block}.r49-track-feedback button[aria-pressed="true"]{outline:1px solid currentColor}
+.r49-track-number{font-variant-numeric:tabular-nums;font-weight:800;flex:0 0 auto}.r49-track-main{display:flex;align-items:center;flex:1 1 auto;gap:6px;min-width:0}
+.r49-track-main span{min-width:0;overflow-wrap:anywhere}.r49-track-playback,.r49-track-status{font-size:12px;overflow-wrap:anywhere}
+.r49-residual-note{flex:1 1 100%;font-size:12px;font-weight:700}.r49-track-missing{opacity:.8}
+</style>
 </head>
 <body>
 <!-- barra superior -->
@@ -353,7 +365,7 @@ html[data-tema="suave"] .oe-inspector{background:var(--panel2)}
 <!-- player global -->
 <div class="player" id="player">
   <button class="pbtn" id="player-btn">▶</button>
-  <div class="pname" id="player-name">Nada tocando</div>
+  <div class="pname r49-player-label"><span id="player-name">Nada tocando</span><small id="r49-global-player-state" role="status" aria-live="polite"></small></div>
   <div class="track" id="player-track"><div class="fill" id="player-fill"></div></div>
   <div class="ptime" id="player-time">0:00 / 0:00</div>
   <audio id="audio" style="display:none"></audio>
@@ -412,18 +424,67 @@ function fecharModal(){ $('#modal').querySelectorAll('audio,video').forEach(a=>a
 $('#overlay').onclick=e=>{ if(e.target===$('#overlay')) fecharModal(); };
 
 /* ---- player global ---- */
-const audio=$('#audio'); let playingUrl=null;
-function tocar(url,nome){
-  if(playingUrl===url && !audio.paused){ audio.pause(); $('#player-btn').textContent='▶'; return; }
-  if(playingUrl!==url){ audio.src=url; playingUrl=url; $('#player-name').textContent=nome||url.split('/').pop(); }
-  audio.play().then(()=>$('#player-btn').textContent='⏸').catch(()=>toast('Não consegui tocar o áudio','err'));
+const audio=$('#audio'); let playingUrl=null,playingName='Nada tocando',playerEpoch=0;
+let playerStage='idle',playerMessage='Nada tocando';
+function mediaState(){return {url:playingUrl,name:playingName,state:playerStage,message:playerMessage,currentTime:Number.isFinite(audio.currentTime)?audio.currentTime:0,duration:Number.isFinite(audio.duration)?audio.duration:null,volume:audio.volume,paused:audio.paused}}
+function emitMediaState(state,message){
+  playerStage=state;playerMessage=message;
+  const p=$('#r49-global-player-state');if(p){p.textContent=state==='idle'?'':message;p.title=message;}
+  const b=$('#player-btn');if(b){b.textContent=!audio.paused&&['playing','loading','waiting'].includes(state)?'⏸':'▶';b.title=message;b.setAttribute('aria-label',message)}
+  window.dispatchEvent(new CustomEvent('orfeu:player-state',{detail:mediaState()}));
 }
-$('#player-btn').onclick=()=>{ if(!playingUrl){toast('Nada carregado');return;} if(audio.paused){audio.play();$('#player-btn').textContent='⏸';} else {audio.pause();$('#player-btn').textContent='▶';} };
-audio.ontimeupdate=()=>{ if(audio.duration){ $('#player-fill').style.width=(audio.currentTime/audio.duration*100)+'%'; $('#player-time').textContent=fmtT(audio.currentTime)+' / '+fmtT(audio.duration);} };
-audio.onended=()=>$('#player-btn').textContent='▶';
-$('#player-track').onclick=e=>{ if(!audio.duration)return; const r=e.currentTarget.getBoundingClientRect(); audio.currentTime=(e.clientX-r.left)/r.width*audio.duration; };
-
-window.__ORFEU={API,$,$$,el,R,rnd,fmtT,toast,modal,fecharModal,tocar};
+function selectMedia(url,nome){
+  if(typeof url!=='string'||!url){emitMediaState('error','Arquivo não disponível para reprodução');return false;}
+  if(playingUrl!==url){playerEpoch++;audio.pause();playingUrl=url;playingName=nome||url.split('/').pop();$('#player-name').textContent=playingName;$('#player-fill').style.width='0%';$('#player-time').textContent='0:00 / 0:00';audio.src=url;emitMediaState('loading','Carregando áudio real…');}
+  return true;
+}
+function playCurrent(){
+  if(!playingUrl){emitMediaState('idle','Nada carregado');return Promise.resolve(false)}
+  const epoch=playerEpoch;
+  emitMediaState('loading','Solicitando reprodução…');
+  try{
+    return Promise.resolve(audio.play()).then(()=>epoch===playerEpoch).catch(e=>{
+      if(epoch!==playerEpoch)return false;
+      const msg=e?.name==='NotAllowedError'?'Reprodução bloqueada pelo navegador; toque novamente.':e?.name==='NotSupportedError'?'Formato ou arquivo não reproduzível.':e?.name==='AbortError'?'Reprodução interrompida.':'Falha ao reproduzir áudio.';
+      emitMediaState('error',msg);toast(msg,'err');return false;
+    });
+  }catch(_){if(epoch===playerEpoch){emitMediaState('error','Falha ao iniciar reprodução.');toast('Falha ao iniciar reprodução.','err')}return Promise.resolve(false)}
+}
+function tocar(url,nome){
+  if(playingUrl===url && !audio.paused){audio.pause();return Promise.resolve(true);}
+  if(!selectMedia(url,nome))return Promise.resolve(false);
+  if(audio.ended&&Number.isFinite(audio.duration))audio.currentTime=0;
+  return playCurrent();
+}
+function toggleMedia(){if(!playingUrl){emitMediaState('idle','Nada carregado');toast('Nada carregado');return Promise.resolve(false)}if(audio.paused)return playCurrent();audio.pause();return Promise.resolve(true)}
+function seekMedia(url,nome,seconds){
+  // Only an explicit user action invokes this. No autoplay, no gain normalization.
+  if(!Number.isFinite(seconds)||seconds<0||!selectMedia(url,nome))return Promise.resolve(false);
+  const epoch=playerEpoch,apply=()=>{
+    if(epoch!==playerEpoch||!Number.isFinite(audio.duration)||seconds>=audio.duration)return false;
+    try{audio.currentTime=seconds;emitMediaState(audio.paused?'paused':'loading',audio.paused?'Trecho selecionado em '+fmtT(seconds)+'; pressione reproduzir.':'Buscando trecho real…');return true}catch(_){return false}
+  };
+  if(audio.readyState>=1&&Number.isFinite(audio.duration)){const ok=apply();if(!ok)emitMediaState('error','Trecho fora da duração publicada.');return Promise.resolve(ok)}
+  emitMediaState('loading','Carregando metadados para localizar trecho…');
+  return new Promise(resolve=>{
+    let timeout;
+    const done=ok=>{clearTimeout(timeout);audio.removeEventListener('loadedmetadata',onMeta);audio.removeEventListener('error',onError);if(!ok&&epoch===playerEpoch&&playerStage!=='error')emitMediaState('error','Não foi possível localizar trecho do arquivo.');resolve(ok)};
+    const onMeta=()=>done(apply()),onError=()=>done(false);
+    audio.addEventListener('loadedmetadata',onMeta,{once:true});audio.addEventListener('error',onError,{once:true});timeout=setTimeout(()=>done(false),10000);
+    if(audio.readyState>=1)onMeta();
+  });
+}
+$('#player-btn').onclick=()=>toggleMedia();
+audio.addEventListener('play',()=>{if(playingUrl)emitMediaState('loading','Solicitando reprodução…')});
+audio.addEventListener('playing',()=>{if(playingUrl&&!audio.paused)emitMediaState('playing','Em reprodução')});
+audio.addEventListener('waiting',()=>{if(playingUrl&&!audio.paused)emitMediaState('waiting','Aguardando dados do áudio…')});
+audio.addEventListener('pause',()=>{if(playingUrl&&playerStage!=='error'&&!audio.ended)emitMediaState('paused','Pausado')});
+audio.addEventListener('ended',()=>{if(playingUrl)emitMediaState('ended','Reprodução concluída')});
+audio.addEventListener('error',()=>{if(!playingUrl)return;const msg={1:'Reprodução interrompida.',2:'Falha na leitura do arquivo de áudio.',3:'Falha ao decodificar o áudio.',4:'Arquivo ausente ou formato não suportado.'}[audio.error?.code]||'Falha no arquivo de áudio.';emitMediaState('error',msg)});
+audio.addEventListener('seeked',()=>{if(playingUrl&&playerStage!=='error')emitMediaState(audio.paused?'paused':'loading',audio.paused?'Trecho selecionado em '+fmtT(audio.currentTime):'Retomando reprodução…')});
+audio.ontimeupdate=()=>{ if(Number.isFinite(audio.duration)&&audio.duration>0){ $('#player-fill').style.width=(audio.currentTime/audio.duration*100)+'%'; $('#player-time').textContent=fmtT(audio.currentTime)+' / '+fmtT(audio.duration);window.dispatchEvent(new CustomEvent('orfeu:player-position',{detail:mediaState()}));} };
+$('#player-track').onclick=e=>{ if(!Number.isFinite(audio.duration)||audio.duration<=0)return; const r=e.currentTarget.getBoundingClientRect(); audio.currentTime=Math.max(0,Math.min(audio.duration,(e.clientX-r.left)/r.width*audio.duration)); };
+window.__ORFEU={API,$,$$,el,R,rnd,fmtT,toast,modal,fecharModal,tocar,toggleMedia,seekMedia,mediaState};
 
 /* =========================================================
    DADOS: estilos musicais (Suno + BR) · cores · formatos
@@ -2468,6 +2529,7 @@ setTimeout(verificarAtualizacao,3000);
 <script src="/web/studio-r5.js"></script><script src="/web/temporal-r5.js"></script>
 <script src="/web/performance-r5.js"></script><script src="/web/settings-r5.js"></script><script src="/web/native-chrome-r5.js"></script></body>
 </html>
+
 
 
 

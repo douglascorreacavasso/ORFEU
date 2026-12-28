@@ -114,7 +114,7 @@ def abre_janela_nativa(url):
     api=NativeOrfeuApi()
     win=webview.create_window("ORFEU - estudio", url, js_api=api,
                           width=1320, height=860, min_size=(940, 640),
-                          frameless=True, easy_drag=False, resizable=True,
+                          frameless=True, easy_drag=False, resizable=True, shadow=False,
                           background_color="#091421")
     api._bind(win)
     icon=os.path.join(APP_DIR,"web","orfeu-lira-aprovada.ico")
