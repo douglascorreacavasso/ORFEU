@@ -99,7 +99,7 @@ def status(root):
         tempo=sum(x.get('tempo_bpm_estimated') is not None for x in ds)
         tables={x[0] for x in c.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         tests=c.execute('SELECT count(*) FROM motriz_quality_receipts').fetchone()[0] if 'motriz_quality_receipts' in tables else 0
-        return {'sources_receipt_verified':source,'tracks_receipt_verified':sum(kinds.values()),'estimated':kinds,'aggregate_descriptors':len(ds),'omitted_estimates':c.execute('SELECT count(*) FROM bank_omissions').fetchone()[0],'estimated_tempos':tempo,'quality_receipts':tests,'approved_identities':0,'learned_voices':0,'learned_instruments':0,'learned_rhythms':0,'learned_melodies':0,'profile_states':profiles,'mining_complete_for_verified_sources':bool(source),'training_state':'awaiting_profile_validation','weights_trained':False}
+        return {'sources_receipt_verified':source,'tracks_receipt_verified':sum(kinds.values()),'estimated':kinds,'aggregate_descriptors':len(ds),'omitted_estimates':c.execute('SELECT count(*) FROM bank_omissions').fetchone()[0],'estimated_tempos':tempo,'quality_receipts':tests,'approved_identities':0,'learned_voices':0,'learned_instruments':0,'learned_rhythms':0,'learned_melodies':0,'profile_states':profiles,'mining_complete_for_verified_sources':bool(source),'training_state':'not_requested','review_state':'optional_review','weights_trained':False}
 def named_profiles(root):
     path=Path(root)/'dados_aprendizado'/'audio_banks_r32.sqlite3'
     if not path.is_file():return []

@@ -1,7 +1,7 @@
 {
   "app_id": "douglas.orfeu.studio",
   "nome": "ORFEU",
-  "versao": "1.0.38",
+  "versao": "1.0.39",
   "modo": "python",
   "executavel": "ORFEU.exe",
   "pasta": "ORFEU",
@@ -127,7 +127,11 @@
       "mining_observations_r48",
       "dsp_observation_graph",
       "track_feedback_r49",
-      "track_refinement_r49"
+      "track_refinement_r49",
+      "artist_grouping_r50",
+      "embedded_cover_r51",
+      "artist_metadata_r50",
+      "mining_batch_r52"
     ]
   },
   "teste_fumaca": {

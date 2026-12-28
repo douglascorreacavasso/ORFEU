@@ -76,7 +76,7 @@ function mount(target){
  q('sources').onclick=()=>task(async()=>{await sources();note('Biblioteca atualizada.')});
  q('create').onclick=()=>task(async()=>{const p=await api('/api/projeto_criar',{nome:q('name').value.trim()||'Novo projeto'});await refresh(p.id);note('Projeto criado em SQLite.')});
  q('rename').onclick=()=>task(async()=>{await api('/api/projeto_renomear',{id:active,nome:q('name').value});await refresh(active);note('Projeto renomeado.')});
- q('delete').onclick=()=>{if(active!==null&&confirm('Excluir este projeto? Os áudios da biblioteca serão preservados.'))task(async()=>{const r=await api('/api/projeto_apagar',{id:active});if(!r.ok)throw Error('Projeto não encontrado');await refresh(null);note('Projeto excluído. Áudios preservados.')})};
+ q('delete').onclick=async()=>{const target=active;if(target!==null&&await window.ORFEUDialog.confirm('Excluir este projeto? Os áudios da biblioteca serão preservados.' )&&active===target)task(async()=>{const r=await api('/api/projeto_apagar',{id:target});if(!r.ok)throw Error('Projeto não encontrado');await refresh(null);note('Projeto excluído. Áudios preservados.')})};
  q('add').onclick=()=>task(async()=>{const url=q('source').value;if(!url)throw Error('Escolha um áudio da biblioteca');const r=await api('/api/projeto_add',{id:active,url});if(!r.ok)throw Error('Projeto não encontrado');await refresh(active);note('Referência adicionada.')});
  q('arrange').onclick=async()=>{const stems=[...q('items').querySelectorAll('input:checked')].map(x=>({url:x.dataset.url,nome:x.dataset.nome}));if(!stems.length){note('Marque ao menos um áudio.');return}
   window.irPara('mixer');

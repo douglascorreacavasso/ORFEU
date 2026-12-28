@@ -519,7 +519,7 @@ function init(){
       const evs=p.q(0,ciclos).filter(ev=>ev.b>=0&&ev.b<ciclos); if(!evs.length) throw new Error('a música não tem nenhuma nota nos 4 primeiros ciclos');
       baixar(midiDeEventos(evs,TOC.cps,ciclos),'orfeu_codigo_'+new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')+'.mid');
       toast('MIDI salvo em Downloads ('+evs.length+' notas, '+Math.round(TOC.cps*240)+' BPM)'); }catch(e){ mostrarErro(e); } };
-  q('#bc-salvar').onclick=async()=>{ const titulo=prompt('Nome desta música em código:','batida '+new Date().toLocaleTimeString().slice(0,5)); if(!titulo) return;
+  q('#bc-salvar').onclick=async()=>{ const titulo=await window.ORFEUDialog.prompt('Nome desta música em código:','batida '+new Date().toLocaleTimeString().slice(0,5)); if(!titulo) return;
     try{ const r=await API.post('/api/codigo_musica',{titulo,codigo:txt.value,tipo:'codigo',bpm:Math.round(TOC.cps*240)}); toast('Guardada no Orfeu: '+(r.arquivo||'ok')); listarGuardadas(); }catch(e){ toast('Não guardou: '+e.message,'err'); } };
   async function listarGuardadas(){ try{ const r=await API.get('/api/codigo_musica'); const box=q('#bc-guardadas');
       box.innerHTML=(r.itens||[]).slice(0,30).map((it,i)=>`<div class="bc-lic" data-guard="${i}"><b>${it.titulo}</b><p>${it.data||''}</p></div>`).join('')||'<div class="lbl">nenhuma ainda</div>';
@@ -577,7 +577,7 @@ function init(){
       b('[data-arquivo]').onchange=async e=>{ const f=e.target.files[0]; if(f) carregar(await f.arrayBuffer(),f.name); };
       b('[data-play]').onclick=()=>{ if(D.tocando){ D.pause(); b('[data-play]').textContent='▶'; } else { D.play(); b('[data-play]').textContent='⏸'; } };
       b('[data-bpm]').title='clique para corrigir o BPM (às vezes a medida pega o dobro ou a metade)'; b('[data-bpm]').style.cursor='pointer';
-      b('[data-bpm]').onclick=()=>{ if(!D.buf) return; const v=parseFloat(prompt('BPM desta música (medido: '+D.bpm+'). Dica: o dobro é '+(D.bpm*2)+', a metade é '+(D.bpm/2),D.bpm));
+      b('[data-bpm]').onclick=async()=>{ if(!D.buf) return; const v=parseFloat(await window.ORFEUDialog.prompt('BPM desta música (medido: '+D.bpm+'). Dica: o dobro é '+(D.bpm*2)+', a metade é '+(D.bpm/2),D.bpm));
         if(v>30&&v<300){ D.bpm=v; b('[data-bpm]').textContent=(v*D.rate).toFixed(1)+' BPM'; } };
       b('[data-cue]').onclick=()=>{ D.cue=D.posAtual(); toast('Deck '+id+': cue em '+fmtT(D.cue)); };
       b('[data-volta]').onclick=()=>D.irPara(D.cue);

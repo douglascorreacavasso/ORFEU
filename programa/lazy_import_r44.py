@@ -122,7 +122,7 @@ class Queue:
         group=row['group_name'];tags=['importado','fonte_original','referencia-local-r44']
         if video:tags.append('video_original')
         if group:tags.append('grupo_usuario:'+group)
-        provenance={'group_label':group or None,'group_origin':'user' if group else None,'source_sha256':digest,'bytes':total,'original_filename':row['name'],'source_kind':video.get('source_kind','audio'),'duplicate_source_sha':False,'identity_confirmed':False,**video,'import_intent':{'analyze':True,'learn':True,'clone':False,'voice_authorized':False,'learning_state':'awaiting_validation','clone_state':'not_requested'},'lazy_selection_id':row['id'],'original_preserved':True}
+        provenance={'group_label':group or None,'group_origin':'user' if group else None,'source_sha256':digest,'bytes':total,'original_filename':row['name'],'source_kind':video.get('source_kind','audio'),'duplicate_source_sha':False,'identity_confirmed':False,**video,'import_intent':{'analyze':True,'learn':True,'clone':False,'voice_authorized':False,'learning_state':'not_requested','review_state':'optional_review','clone_state':'not_requested'},'lazy_selection_id':row['id'],'original_preserved':True}
         url='/gerados/'+name
         self.catalog_add(name_txt,url,tags=tags,tipo='musica',source_metadata=provenance)
         return {'nome':name_txt,'url':url,'tags':tags,'source_metadata':provenance}
@@ -152,6 +152,12 @@ class Queue:
             self.guard();self.update(i,stage='materializing')
             entry=self._materialize(row,p,digest)
         url=entry['url'];self.update(i,url=url,reused=int(reused),stage='technical')
+        # Only the currently processed and already SHA-verified local original.
+        # Never extract artwork during list selection/intake; artwork failure is nonfatal.
+        cover_store=self.app.extensions.get('r51_covers')
+        if cover_store:
+            try:cover_store.extract(url,digest,verified_digest=True,fallback=False)
+            except (OSError,ValueError,RuntimeError):pass
         q=self.app.extensions['rms_incremental']
         q.add(url,entry['nome'],digest)
         if q.status()['mode'] in ('complete','running','paused','resource_wait'):q.start()
@@ -160,11 +166,18 @@ class Queue:
             jobs=pipe.status()['jobs'];j=jobs.get(digest)
             if j and j['state'] in ('awaiting_validation','archived'):
                 self.update(i,state='duplicate' if reused else 'complete',stage='receipt_verified',receipt=j['receipt_sha256']);return
-            if j and (j['state'] in ('waiting_resources','paused') or (j['state']=='blocked' and j.get('resume_available'))):raise MiningCheckpointHold('Retome a fonte pela tela de mineração.')
+            if j and (j['state']=='paused' or (j['state']=='blocked' and j.get('resume_available'))):raise MiningCheckpointHold('Retome o checkpoint explicitamente.')
             if j and j['state']=='blocked':raise RuntimeError('Mineração bloqueada, revisão técnica necessária.')
-            label=(entry.get('source_metadata') or {}).get('group_label') or ''
+            label=(entry.get('source_metadata') or {}).get('group_label') or next((t[14:] for t in entry.get('tags',[]) if isinstance(t,str) and t.startswith('grupo_usuario:')),'')
             self.update(i,stage='mining')
-            pipe.start(url,True,digest,'group:'+label if label else 'ungrouped')
+            scope='group:'+label if label else 'ungrouped'
+            if not j or j['state']!='waiting_resources':
+                while True:
+                    try:self.guard();break
+                    except Exception:
+                        if self.pause_requested:raise MiningCheckpointHold('Pausa antes da separação.')
+                        self.mode_set('resource_wait');time.sleep(2)
+                self.mode_set('running');pipe.start(url,True,digest,scope)
             deadline=time.monotonic()+7260
             while time.monotonic()<deadline:
                 j=pipe.status()['jobs'].get(digest)
@@ -174,7 +187,14 @@ class Queue:
                         if not (pipe.worker and pipe.worker.is_alive()):break
                         time.sleep(.25)
                     return
-                if j and ((j['state'] in ('waiting_resources','paused') and not pipe.status().get('worker_live')) or (j['state']=='blocked' and j.get('resume_available'))):raise MiningCheckpointHold('Retome a fonte pela tela de mineração.')
+                if j and j['state']=='waiting_resources' and not pipe.status().get('worker_live'):
+                    if self.pause_requested:raise MiningCheckpointHold('Pausa solicitada; checkpoint preservado.')
+                    if not j.get('resume_available'):raise MiningCheckpointHold('Checkpoint não confirmado para retomada.')
+                    self.mode_set('resource_wait')
+                    try:self.guard()
+                    except Exception:time.sleep(2);deadline=time.monotonic()+7260;continue
+                    self.mode_set('running');pipe.resume(digest,True,scope);deadline=time.monotonic()+7260;continue
+                if j and (j['state']=='paused' or (j['state']=='blocked' and j.get('resume_available'))):raise MiningCheckpointHold('Retome o checkpoint explicitamente.')
                 if j and j['state']=='blocked':raise RuntimeError('Mineração bloqueada, revisão técnica necessária.')
                 time.sleep(.75)
             raise RuntimeError('Tempo de monitoramento excedido.')
@@ -198,7 +218,10 @@ class Queue:
                     x=c.execute("SELECT * FROM entries WHERE state IN ('pending','interrupted') ORDER BY seq LIMIT 1").fetchone()
                 if not x:self.mode_set('complete');return
                 try:self._available()
-                except Exception:self.mode_set('resource_wait');return
+                except Exception:
+                    self.mode_set('resource_wait')
+                    if self.analysis_mode!='mining':return
+                    time.sleep(2);continue
                 with self.lock:
                     if self.pause_requested:break
                     with closing(self.conn()) as c,c:
@@ -207,7 +230,7 @@ class Queue:
                 try:self._process(dict(x))
                 except MiningCheckpointHold:
                     self.update(x['id'],state='interrupted',stage='mining_checkpoint',error='Checkpoint preservado; retome a fonte na mineração antes de continuar a fila.')
-                    self.mode_set('resource_wait');return
+                    self.mode_set('paused' if self.pause_requested else 'resource_wait');return
                 except FileNotFoundError:self.update(x['id'],state='missing',stage='source_missing',error='Origem ausente.')
                 except Exception as e:self.update(x['id'],state='blocked',stage='processing_blocked',error=type(e).__name__+' — original preservado.')
             self.mode_set('paused')

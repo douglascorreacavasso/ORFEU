@@ -66,7 +66,7 @@ class Pipeline:
         with self.lock:
             if self.worker and self.worker.is_alive():raise ValueError('Outra entrada possui o worker.')
             lazy=self.app.extensions.get('lazy_import_r44')
-            if lazy and lazy.worker and lazy.worker.is_alive():raise ValueError('Importação local ativa; aguarde.')
+            if lazy and lazy.worker and lazy.worker.is_alive() and threading.current_thread() is not lazy.worker:raise ValueError('Importação local ativa; aguarde.')
             j=self.jobs.get(key)
             if not j or not self.status()['jobs'][key]['resume_available']:raise ValueError('Sem checkpoint retomável; falha preservada.')
             if self.adapter is None:raise ValueError('Separador local indisponível.')
@@ -236,6 +236,20 @@ class Pipeline:
                 self.state(key,bank_state='verified_estimates',bank_tracks=count)
             except Exception as exc:
                 self.state(key,bank_state='awaiting_bank_validation',bank_error=type(exc).__name__)
+            # R51 artwork uses only the currently completed original, never the whole library.
+            # An unavailable or absent cover is independent of the mining receipt.
+            cover=self.app.extensions.get('r51_covers')
+            if cover:
+                try:
+                    import psutil
+                    if psutil.virtual_memory().available>=9*2**30 and psutil.cpu_percent(.15)<55:
+                        cover.extract(self.jobs[key]['url'],key,verified_digest=False,fallback=False)
+                except Exception:pass # ancillary artwork cannot invalidate completed separation
+            # Bounded metadata only; failure never invalidates extraction.
+            grouping=self.app.extensions.get('r50_artist_grouping')
+            if grouping:
+                try:grouping.observe_source(self.jobs[key]['url'],key)
+                except Exception:pass # ancillary metadata cannot invalidate completed separation
             self.run_analytics(key,path)
         except (ResourceHold,UserPause) as e:
             j=self.jobs[key]

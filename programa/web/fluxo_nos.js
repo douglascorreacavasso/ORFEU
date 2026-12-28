@@ -85,7 +85,7 @@ function montar(raiz,{API,toast,tocar}){
   raiz.querySelector('#fx-add').onclick=()=>{ const t=raiz.querySelector('#fx-tipo').value; const id='n'+Date.now().toString(36);
     const params={}; TIPOS[t].campos.forEach(([k,,pad])=>params[k]=pad);
     F.nos.push({id,tipo:t,params,x:20+area.scrollLeft+(F.nos.length%5)*40,y:180+area.scrollTop}); salvar(); desenhar(); };
-  raiz.querySelector('#fx-limpar').onclick=()=>{ if(!confirm('Apagar todos os nós deste fluxo?')) return; F={nos:[],arestas:[]}; resultado={}; salvar(); desenhar(); };
+  raiz.querySelector('#fx-limpar').onclick=async()=>{ if(!await window.ORFEUDialog.confirm('Apagar todos os nós deste fluxo?')) return; F={nos:[],arestas:[]}; resultado={}; salvar(); desenhar(); };
   raiz.querySelector('#fx-json').onclick=()=>{ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([JSON.stringify(F,null,1)],{type:'application/json'}));
     a.download='orfeu_fluxo.json'; document.body.appendChild(a); a.click(); a.remove(); };
 

@@ -47,7 +47,7 @@ function draw(){
     const controls=node('div',null,'row');controls.style.flexWrap='wrap';
     const m=button(t.mudo?'M ✓':'M',()=>edit(()=>{t.mudo=!t.mudo})),s=button(t.solo?'S ✓':'S',()=>edit(()=>{t.solo=!t.solo}));
     m.classList.toggle('pri',t.mudo);s.classList.toggle('pri',t.solo);
-    controls.append(m,s,button('×',()=>{if(p.pistas.length===1){msg('Mantenha ao menos uma pista.');return}if(p.clips.some(c=>c.pista===t.id)&&!confirm('Excluir esta pista e seus clips do arranjo?'))return;edit(()=>{p.pistas=p.pistas.filter(x=>x.id!==t.id);p.clips=p.clips.filter(c=>c.pista!==t.id);for(const x of [...p.pistas,...p.buses])for(const e of x.fx||[])if(e.chave===t.id)e.chave='';selected=null;});}));
+    controls.append(m,s,button('×',async()=>{if(p.pistas.length===1){msg('Mantenha ao menos uma pista.');return}if(p.clips.some(c=>c.pista===t.id)&&!await window.ORFEUDialog.confirm('Excluir esta pista e seus clips do arranjo?'))return;edit(()=>{p.pistas=p.pistas.filter(x=>x.id!==t.id);p.clips=p.clips.filter(c=>c.pista!==t.id);for(const x of [...p.pistas,...p.buses])for(const e of x.fx||[])if(e.chave===t.id)e.chave='';selected=null;});}));
     const gain=node('label','dB '),pan=node('label',' L/R ');gain.append(field(t.ganho_db,-60,12,.5,n=>edit(()=>{t.ganho_db=n}),'Ganho da pista'));pan.append(field(t.balanco,-1,1,.05,n=>edit(()=>{t.balanco=n}),'Balanço da pista'));controls.append(gain,pan);
     const ab=button('Automação'+(Object.values(t.automacao||{}).some(a=>a.length)?' ✓':''),()=>{autoTrack=t.id;autoPoint=null;q('auto-box').open=true;drawAutomation();q('auto-box').scrollIntoView({block:'nearest'});});controls.append(ab);
     controls.append(button('FX'+(t.fx?.some(e=>e.ativo)?' ✓':''),()=>{fxTarget=t.id;q('fx-box').open=true;drawFx();q('fx-box').scrollIntoView({block:'nearest'});}));
@@ -233,8 +233,8 @@ function mount(target){
   q('title').onchange=()=>edit(()=>{p.titulo=q('title').value.trim()||'Novo arranjo'});
   q('undo').onclick=()=>changeHistory(undo,redo);q('redo').onclick=()=>changeHistory(redo,undo);
   q('zoom').oninput=()=>{px=Number(q('zoom').value);draw()};
-  q('new').onclick=()=>{if(dirty()&&!confirm('Descartar rascunho não salvo?'))return;p=blank();autoTrack=null;autoPoint=null;pid=null;rev=0;hist=[];undo=[];redo=[];selected=null;saved=snap();invalidate();revisions();draw();q('projects').value='';};
-  q('open').onclick=()=>{const id=q('projects').value;if(!id)return;if(dirty()&&!confirm('Descartar rascunho não salvo?'))return;task(async()=>{loadDoc(await API().get('/api/arranjo/projetos/'+id));msg('Projeto recuperado.');});};
+  q('new').onclick=async()=>{if(dirty()&&!await window.ORFEUDialog.confirm('Descartar rascunho não salvo?'))return;p=blank();autoTrack=null;autoPoint=null;pid=null;rev=0;hist=[];undo=[];redo=[];selected=null;saved=snap();invalidate();revisions();draw();q('projects').value='';};
+  q('open').onclick=async()=>{const id=q('projects').value;if(!id)return;if(dirty()&&!await window.ORFEUDialog.confirm('Descartar rascunho não salvo?'))return;task(async()=>{loadDoc(await API().get('/api/arranjo/projetos/'+id));msg('Projeto recuperado.');});};
   const save=asNew=>task(async()=>{const d=await API().post('/api/arranjo/salvar',{id:asNew?null:pid,rev:asNew?0:rev,projeto:p});p=normalizeProject(clone(d.projeto));pid=d.id;rev=d.rev;hist=d.historico;saved=snap();revisions();await listProjects();msg('Projeto salvo em disco.');});
   q('save').onclick=()=>save(false);q('save-as').onclick=()=>save(true);
   q('restore').onclick=()=>{const h=hist.find(x=>String(x.rev)===q('revisions').value);if(h)edit(()=>{p=normalizeProject(clone(h.projeto));selected=null;autoTrack=null;autoPoint=null;});};

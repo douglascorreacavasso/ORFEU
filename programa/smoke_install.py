@@ -98,6 +98,16 @@ def main():
     assert app.extensions.get("r49_track_feedback") is not None
     assert c.get("/api/r49/track-feedback/status?source_sha=absent",base_url=base).status_code==422
     assert c.post("/api/r49/track-feedback/command",base_url=base,json={}).status_code==403
+    r50=c.get('/api/r50/artist-groups/status',base_url=base)
+    assert r50.status_code==200 and not r50.get_json()['weights_trained'] and r50.get_json()['model_state']=='abstain_model_unavailable'
+    assert c.post('/api/r50/artist-groups/command',base_url=base,json={}).status_code==403
+    cover=c.get('/api/r51/capas/status',base_url=base)
+    assert cover.status_code==200 and cover.get_json()['metadata_only_list'] is True and cover.get_json()['manual_preserved'] is True
+    assert c.post('/api/r51/capas/extrair',base_url=base,json={}).status_code==403
+    assert app.extensions.get('r51_covers') is not None
+    batch=c.get('/api/r52/mining-batch/status',base_url=base)
+    assert batch.status_code==200 and batch.get_json()['review_optional'] is True and not batch.get_json()['weights_trained'] and not batch.get_json()['worker_live']
+    assert c.post('/api/r52/mining-batch/command',base_url=base,json={}).status_code==403
     if kn["state"]=="knowledge_registered":
         assert kn["dsp_observations"]["weights_trained"] is False
     from native_window_r5 import NativeOrfeuApi

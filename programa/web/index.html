@@ -379,11 +379,13 @@ html[data-tema="suave"] .oe-inspector{background:var(--panel2)}
 (function(){ var t='neon', g='0'; try{ if(!localStorage.getItem('orfeu_tron_restaurado')){localStorage.setItem('orfeu_tema','neon');localStorage.setItem('orfeu_tron_restaurado','1')} t=localStorage.getItem('orfeu_tema')||'neon'; g=localStorage.getItem('orfeu_grande')||'0'; }catch(e){}
   document.documentElement.setAttribute('data-tema',t); document.documentElement.setAttribute('data-grande',g); })();
 </script>
+<link rel="stylesheet" href="/web/orfeu-dialog-r51.css"><script src="/web/orfeu-dialog-r51.js"></script>
 <script src="/web/hybrid-speech-r5.js"></script>
 <link rel="stylesheet" href="/web/hybrid-separation-r5.css"><script src="/web/hybrid-separation-r5.js"></script>
 <script src="/web/roteiro-r5.js"></script>
 <link rel="stylesheet" href="/web/voice-reference-r27.css"><script src="/web/voice-reference-r27.js"></script>
 <script src="/web/catalogo-r5.js"></script>
+<link rel="stylesheet" href="/web/artist-grouping-r50.css"><script src="/web/artist-grouping-r50.js"></script>
 <script src="/web/biblioteca-r5.js"></script>
 <link rel="stylesheet" href="/web/biblioteca-revisao-local.css"><script src="/web/biblioteca-revisao-local.js"></script>
 <script src="/web/fluxo-r5.js"></script>
@@ -2028,7 +2030,7 @@ function seguirJob(onFim){
   },2000);
 }
 async function instalarTudo(btn){
-  if(!confirm('Instalar TODOS os motores que faltam?\n\nCada motor pesado (MusicGen, Stable Audio, RVC, OpenVoice) baixa o próprio ambiente (~1,5–2 GB cada) pra não conflitar com o que já funciona. Pode levar bastante tempo.')) return;
+  if(!await window.ORFEUDialog.confirm('Instalar TODOS os motores que faltam?\n\nCada motor pesado (MusicGen, Stable Audio, RVC, OpenVoice) baixa o próprio ambiente (~1,5–2 GB cada) pra não conflitar com o que já funciona. Pode levar bastante tempo.')) return;
   btn.disabled=true; btn.textContent='⏳ Instalando tudo...';
   const log=$('#mot-log'); if(log){ log.textContent+='\n\n=== INSTALANDO TUDO QUE FALTA (não feche o ORFEU) ==='; log.scrollTop=log.scrollHeight; }
   toast('Instalando todos os motores que faltam — pode demorar','ok');
@@ -2039,7 +2041,7 @@ async function instalarTudo(btn){
   }catch(e){ toast('Instalar tudo: '+e.message,'err'); btn.disabled=false; btn.textContent='⬇ Instalar tudo que falta'; }
 }
 async function instalarBuildTools(btn){
-  if(!confirm('Instalar o Microsoft C++ Build Tools?\n\nÉ um pacote grande do Windows e vai PEDIR PERMISSÃO DE ADMINISTRADOR (janela do Windows) — você precisa aceitar. Alguns motores precisam dele pra compilar.')) return;
+  if(!await window.ORFEUDialog.confirm('Instalar o Microsoft C++ Build Tools?\n\nÉ um pacote grande do Windows e vai PEDIR PERMISSÃO DE ADMINISTRADOR (janela do Windows) — você precisa aceitar. Alguns motores precisam dele pra compilar.')) return;
   btn.disabled=true; btn.textContent='⏳ Instalando (aceite a permissão)...';
   const log=$('#mot-log'); if(log){ log.textContent+='\n\n=== INSTALANDO C++ BUILD TOOLS (aceite a janela de permissão) ==='; log.scrollTop=log.scrollHeight; }
   try{
@@ -2527,7 +2529,7 @@ setTimeout(verificarAtualizacao,3000);
 <link rel="stylesheet" href="/web/hybrid-multiband-r5.css"><script src="/web/hybrid-multiband-r5.js"></script>
 <link rel="stylesheet" href="/web/edicao-avancada-r9.css"><script src="/web/edicao-avancada-r9.js"></script>
 <script src="/web/studio-r5.js"></script><script src="/web/temporal-r5.js"></script>
-<script src="/web/performance-r5.js"></script><script src="/web/settings-r5.js"></script><script src="/web/native-chrome-r5.js"></script></body>
+<script src="/web/performance-r5.js"></script><script src="/web/settings-r5.js"></script><link rel="stylesheet" href="/web/window-interaction-r52.css"><script src="/web/native-chrome-r5.js"></script></body>
 </html>
 
 

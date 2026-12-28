@@ -1,0 +1,10 @@
+/* Smooth, non-layout-changing feedback only on enabled controls. */
+button,.navbtn,.iconbtn,.btn,.chip,.mini{transition:background-color .18s ease,color .18s ease,border-color .18s ease,box-shadow .18s ease,filter .18s ease}
+@media (hover:hover){button:not(:disabled):not([aria-disabled=true]):hover{filter:brightness(1.09);box-shadow:0 0 0 1px rgba(63,216,211,.18)}}
+button:disabled,button[aria-disabled=true],.btn:disabled{cursor:not-allowed!important;filter:none!important;box-shadow:none!important}
+.orfeu-native-chrome .topbar,.orfeu-native-chrome .brand,.orfeu-native-chrome .r5-libheader h1,.orfeu-native-chrome .r5-mining-sticky h1,.orfeu-native-chrome .r5-mining-sticky h2{cursor:grab;user-select:none}
+.orfeu-native-chrome .topbar button:not(:disabled),.orfeu-native-chrome .topbar a{cursor:pointer}
+.r52-window-moving,.r52-window-moving .topbar,.r52-window-moving .brand{cursor:grabbing!important}
+@media(prefers-reduced-motion:reduce){button,.navbtn,.iconbtn,.btn,.chip,.mini{transition:none}}
+
+.orfeu-native-chrome .brand img{-webkit-user-drag:none;user-drag:none}

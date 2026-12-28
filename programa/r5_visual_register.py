@@ -61,5 +61,9 @@ def register_visual(app, qa=False):
     register_temporal_desktop(app,root)
     from rms_control_desktop_r5 import register_rms_desktop
     register_rms_desktop(app,root)
+    from artist_grouping_r50 import register as register_artist_grouping
+    register_artist_grouping(app,root)
+    from mining_batch_r52 import register as register_batch
+    register_batch(app,root,app.extensions['r15_pipeline'])
     app.extensions['r5_visual_registered']=True
 

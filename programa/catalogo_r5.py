@@ -5,6 +5,8 @@ from PIL import Image
 LOCK=threading.RLock()
 def register(app,data):
     data=pathlib.Path(data);output=data/'gerados';db=data/'catalogo-visual-r5.json'
+    from embedded_cover_r51 import CoverStore
+    cover_store=CoverStore(data);cover_token=secrets.token_hex(32);app.extensions['r51_covers']=cover_store
     def load():
         if not db.exists():return {'aliases':{},'covers':{},'favorites':{},'images':{}}
         return json.loads(db.read_text(encoding='utf8'))
@@ -23,6 +25,8 @@ def register(app,data):
     def inventory():
         d=load();sons=get_view('/api/biblioteca').get('sons',[]);projects=get_view('/api/projetos').get('projetos',[]);v=get_view('/api/vozes_criadas').get('vozes',{})
         items=[];images=dict(d['images'])
+        tech=app.extensions.get('rms_incremental')
+        cover_sha_by_url={x['url']:x['sha'] for x in tech.status().get('items',[]) } if tech else {}
         for x in sons:
             if not isinstance(x,dict) or not x.get('url'):continue
             k=key('b-',x['url']);item={**x,'candidate_id':k,'original_name':x.get('nome',''),'samples':[{'url':x['url'],'nome':x.get('nome',''),'duration':x.get('duration',x.get('duracao')),'waveform':x.get('waveform')}],'source_kind':'native_biblioteca'}
@@ -44,9 +48,45 @@ def register(app,data):
         for x in items:
             k=x['candidate_id'];x['nome']=d['aliases'].get(k,x.get('nome','Sem nome'));x['favorito']=d['favorites'].get(k,x.get('favorito',False))
             cover=d['covers'].get(k)
-            if cover and cover['image_id'] in images:x['capa']=images[cover['image_id']]['url'];x['cover_transform']=cover
+            if cover and cover['image_id'] in images:x['capa']=images[cover['image_id']]['url'];x['cover_transform']=cover;x['cover_origin']='manual'
+            elif cover:x['cover_origin']='manual_unavailable'
+            elif x.get('capa') or x.get('cover'):x.setdefault('cover_origin','existing')
+            elif x.get('source_kind')=='native_biblioteca' and any(t in (x.get('tags') or []) for t in ('fonte_original','importado')):
+                source_sha=(x.get('source_metadata') or {}).get('source_sha256') or cover_sha_by_url.get(x.get('url'))
+                result=cover_store.lookup(x['url'],source_sha)
+                x['cover_lookup_available']=True
+                if result:
+                    x['cover_state']=result['state']
+                    if result['state']=='embedded':
+                        x['capa']=result['cover_url'];x['cover_origin']='embedded';x['cover_metadata']=result['metadata']
         output_images=[{**v,'favorito':d['favorites'].get(k,False)} for k,v in images.items() if img_url(v.get('url'))]
         return items,output_images
+    @app.get('/api/r51/capas/status')
+    def r51_cover_status():
+        if request.remote_addr!='127.0.0.1':return jsonify(error='local'),403
+        return jsonify(schema='orfeu-embedded-cover/1',csrf=cover_token,supported=['id3_apic','id3_pic','mp4_covr','flac_picture','vorbis_picture','opus_picture','ffprobe_attached_pic'],metadata_only_list=True,manual_preserved=True,generated_cover=False)
+    @app.post('/api/r51/capas/extrair')
+    def r51_cover_extract():
+        if request.remote_addr!='127.0.0.1' or request.headers.get('Origin')!=request.host_url.rstrip('/') or request.headers.get('X-ORFEU-COVER-CSRF')!=cover_token:return jsonify(error='origem/token'),403
+        if request.content_length is None or request.content_length>4096:return jsonify(error='size'),413
+        req=request.get_json(silent=True)
+        if not isinstance(req,dict) or set(req)!={'id','confirmed'} or req.get('confirmed') is not True or not isinstance(req['id'],str):return jsonify(error='confirmação explícita requerida'),400
+        with LOCK:
+            items,_=inventory();x=next((v for v in items if v['candidate_id']==req['id']),None)
+            if not x or x.get('source_kind')!='native_biblioteca' or not any(t in (x.get('tags') or []) for t in ('fonte_original','importado')):return jsonify(error='Original local não autorizado.'),404
+            if load()['covers'].get(req['id']) or (x.get('cover_origin') not in (None,'embedded') and (x.get('capa') or x.get('cover'))):
+                return jsonify(state='manual_preserved',reason='Capa existente mantida.',source_preserved=True)
+            tech=app.extensions.get('rms_incremental')
+            sha_meta=(x.get('source_metadata') or {}).get('source_sha256')
+            if not sha_meta and tech:sha_meta=next((z['sha'] for z in tech.status().get('items',[]) if z['url']==x['url']),None)
+            try:ff=tech.ff() if tech else None
+            except (OSError,RuntimeError,ValueError):ff=None
+            url=x['url']
+        result=cover_store.extract(url,sha_meta,fallback=True,ffmpeg=ff)
+        # A manual selection made concurrently still wins in inventory.
+        with LOCK:
+            if load()['covers'].get(req['id']):return jsonify(state='manual_preserved',reason='Capa manual mantida.',source_preserved=True)
+        return jsonify(result)
     from audio_banks_r32 import register as register_banks
     register_banks(app,data,inventory)
     @app.get('/api/r5/catalogo')
@@ -99,7 +139,7 @@ def register(app,data):
                 approved.append({**x,'product_status':'approved','approval_receipt':r['sha256']})
             else:pending.append({**x,'product_status':'awaiting_validation','artifact_exists':True})
         return {'inputs':inputs,'archived_inputs':archived,'approved':approved,'awaiting_validation':pending,'other_workspaces':other,'images':images,
-                'counts':{'inputs':len(inputs),'archived':len(archived),'approved':len(approved),'awaiting_validation':len(pending),'other_workspaces':len(other)},'csrf':workflow_csrf}
+                'counts':{'inputs':len(inputs),'archived':len(archived),'approved':len(approved),'awaiting_validation':len(pending),'other_workspaces':len(other)},'csrf':workflow_csrf,'cover_csrf':cover_token}
     def approve_products(products):
         if not isinstance(products,list) or not products:raise ValueError('Sem artefatos')
         with LOCK:
