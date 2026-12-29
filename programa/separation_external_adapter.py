@@ -1,5 +1,5 @@
 """Frozen-safe external runtime adapter. Host never imports torch/demucs/ONNX."""
-import os,json,hashlib,threading,time,subprocess,sys,concurrent.futures
+import os,json,hashlib,threading,time,subprocess,sys,concurrent.futures,queue
 from pathlib import Path
 def sha(p):
     h=hashlib.sha256()
@@ -9,12 +9,13 @@ def sha(p):
 def canon(x):return json.dumps(x,sort_keys=True,separators=(",",":"),allow_nan=False).encode()
 def atomic(p,x):
     t=p.with_suffix(".tmp");t.write_bytes(canon(x));os.replace(t,p)
-WORKER_PINS={"hybrid_dsp_registry.py":"1dc5eafc72b219de687f4c38d3be49b7a0172623e298ab578625b8d7e4e5bed1","hybrid_eq3.py":"59edc9fe95658455d26909bbfe1ad8d20a0f9262fd58162e514ee230d6783826","hybrid_spectral.py":"270909e82f2d97a48d4f08c22298a939f19701c7992f6d0db1f4575e8df6db2f","hybrid_separation.py":"cd16a067a2dbef4b80ad8ac02da0ca7febc6451287d2d19b51298afa2449e717","separation_worker.py":"d66ea38949370e84a73f5af1d3677734ed6680bf66a7e984e25af97ec434f09c"}
+WORKER_PINS={"hybrid_dsp_registry.py":"1dc5eafc72b219de687f4c38d3be49b7a0172623e298ab578625b8d7e4e5bed1","hybrid_eq3.py":"59edc9fe95658455d26909bbfe1ad8d20a0f9262fd58162e514ee230d6783826","hybrid_spectral.py":"270909e82f2d97a48d4f08c22298a939f19701c7992f6d0db1f4575e8df6db2f","hybrid_separation.py":"b9833db7d8f991a394f308821d87e2d95ee0c057b00d42e9c2641c38f61fb4d7","separation_worker.py":"d66ea38949370e84a73f5af1d3677734ed6680bf66a7e984e25af97ec434f09c","separation_server.py":"2a640701f14eb2fca47f46d89fe9f97f9c4807e0ab3d2df90a008e8a271352fa"}
 RUNTIME_PINS={"Scripts/python.exe":"f0cba99a51c7a0660476fa35347be05c94389a8cb9e41476394f714e7e200064","pyvenv.cfg":"7b18ee66eb19fc17b3aa442e4176a36332f268eaba5c2a1e2b94a71ec7c66f82","Lib/site-packages/demucs/states.py":"7e4dd454714d308f3c65a855586ed688702e6a51c714b44a75955bd89f3e0310","Lib/site-packages/demucs/apply.py":"5a7a379ff5a554537ac32aa6f5af558ae137ee745ada2fbef843008b914eda8f","Lib/site-packages/faster_whisper/vad.py":"37a9c774aefdd3162d936b896c8dcf5571b2ed938d65bffecfd631770049a18d"}
 DEM="34c22ccb381c6f9fdbf324f04e1e2fe21aaaf293f5ded163a162697ff9a02ddd"
 VAD="4cbf549b8326f60f80f2536d9eefeb450a9abe83365a098031c89719f1be17d2"
 LABELS={"vocals.wav","drums.wav","bass.wav","guitar.wav","piano.wav","other.wav"}
 class Unavailable(RuntimeError):pass
+class SemServidor(RuntimeError):pass
 def valid(p,h):
     return p.is_file() and not p.is_symlink() and sha(p)==h
 class Adapter:
@@ -23,6 +24,7 @@ class Adapter:
         if self.jobs.is_relative_to(registry.root) or registry.root.is_relative_to(self.jobs):raise ValueError("separate output root")
         self.runpath=self.venv/"Scripts/python.exe"
         self.lock=threading.RLock();self.pool=concurrent.futures.ThreadPoolExecutor(max_workers=1,thread_name_prefix="orfeu-separation");self.futures={}
+        self.servidor=None;self.sem_servidor=False
     def status(self):
         en=os.getenv("ORFEU_HYBRID_SEPARATION")=="1"
         pinned=en and all(valid(self.worker/n,h) for n,h in WORKER_PINS.items()) and all(valid(self.venv/n,h) for n,h in RUNTIME_PINS.items())
@@ -41,10 +43,10 @@ class Adapter:
     def verify(self,d,request):
         if d.is_symlink() or (d/"worker-result.json").is_symlink():raise ValueError("result link")
         w=json.loads((d/"worker-result.json").read_bytes())
-        r=w["result"];contract={"schema":1,"source_sha256":request["source_sha256"],"operation":request["operation"],"model_sha256":DEM if request["operation"]=="demucs" else VAD,"device":"cpu"}
+        r=w["result"];contract={"schema":1,"source_sha256":request["source_sha256"],"operation":request["operation"],"model_sha256":DEM if request["operation"]=="demucs" else VAD,"device":"cuda" if request["operation"]=="demucs" and w.get("actual_device")=="cuda" else "cpu"}
         key=hashlib.sha256(canon(contract)).hexdigest()
         result_dir=d/"result"/("separation-"+key)
-        if result_dir.is_symlink() or r.get("contract")!=contract or r.get("id")!=key or w.get("job")!=request["id"] or w.get("actual_device")!="cpu" or r.get("source_preserved") is not True:raise ValueError("receipt mismatch")
+        if result_dir.is_symlink() or r.get("contract")!=contract or r.get("id")!=key or w.get("job")!=request["id"] or w.get("actual_device")!=contract["device"] or r.get("source_preserved") is not True:raise ValueError("receipt mismatch")
         if r.get("receipt_sha256")!=hashlib.sha256(canon({k:v for k,v in r.items() if k!="receipt_sha256"})).hexdigest():raise ValueError("receipt digest")
         disk=json.loads((result_dir/"receipt.json").read_bytes())
         if disk!=r:raise ValueError("receipt readback")
@@ -71,24 +73,69 @@ class Adapter:
             atomic(d/"status.json",{"job":key,"state":"queued","operation":operation,"queued_at":time.time(),"actual_worker_alive":False})
             self.futures[key]=self.pool.submit(self._execute,d,req)
             return key
+    def _abrir_servidor(self):
+        """Um processo para muitos trechos. Se ele não abrir, o modo antigo (um processo por trecho) continua valendo."""
+        p=self.servidor
+        if p is not None and p.poll() is None:return p
+        env={k:v for k,v in os.environ.items() if not k.upper().startswith("PYTHON")}
+        env.update(ORFEU_HYBRID_SEPARATION="1",OMP_NUM_THREADS="4",MKL_NUM_THREADS="4",OPENBLAS_NUM_THREADS="4",HF_HUB_OFFLINE="1",TRANSFORMERS_OFFLINE="1")
+        with (self.jobs/"servidor.log").open("wb") as log:
+            p=subprocess.Popen([str(self.runpath),"-I","-B","-u","-X","utf8",str(self.worker/"separation_server.py")],cwd=str(self.worker),env=env,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=log,
+                               text=True,encoding="utf8",creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0),shell=False)
+        p.respostas=queue.Queue()
+        def ler():
+            for linha in p.stdout:p.respostas.put(linha)
+            p.respostas.put(None)
+        threading.Thread(target=ler,daemon=True).start()
+        try:pronto=json.loads(p.respostas.get(timeout=90) or "{}").get("pronto")
+        except (queue.Empty,ValueError):pronto=False
+        if not pronto:
+            p.kill();p.wait();self.sem_servidor=True;raise SemServidor()
+        self.servidor=p;return p
+    def _pelo_servidor(self,d,req,state):
+        for tentativa in (0,1):
+            p=self._abrir_servidor()
+            try:p.stdin.write(str(d)+"\n");p.stdin.flush()
+            except OSError:         # fechou por ociosidade entre um pedido e outro
+                self.servidor=None;continue
+            deadline=time.monotonic()+(180 if req["operation"]=="demucs" else 90)
+            while True:
+                state("running",actual_worker_alive=True,pid=p.pid)
+                try:linha=p.respostas.get(timeout=.5)
+                except queue.Empty:
+                    if time.monotonic()>deadline:
+                        p.kill();p.wait();self.servidor=None;(d/"worker.log").touch();return 124
+                    continue
+                if linha is None:       # o processo terminou no meio
+                    rc=p.wait();self.servidor=None;break
+                r=json.loads(linha)
+                if r.get("job")==req["id"]:return r["rc"]
+            if (d/"worker.log").exists():return rc or 1
+        raise SemServidor()
     def _execute(self,d,req):
         started=time.time();proc=None
         def state(s,**kw):atomic(d/"status.json",{"job":req["id"],"state":s,"operation":req["operation"],"elapsed_s":round(time.time()-started,3),"heartbeat":time.time(),**kw})
         try:
             if not self.status()[req["operation"]+"_local"]:raise Unavailable("pin drift")
             self.registry.get(req["source_id"])
-            env={k:v for k,v in os.environ.items() if not k.upper().startswith("PYTHON")}
-            env.update(ORFEU_HYBRID_SEPARATION="1",CUDA_VISIBLE_DEVICES="",OMP_NUM_THREADS="1",MKL_NUM_THREADS="1",OPENBLAS_NUM_THREADS="1",HF_HUB_OFFLINE="1",TRANSFORMERS_OFFLINE="1")
-            with (d/"worker.log").open("xb") as log:
-                proc=subprocess.Popen([str(self.runpath),"-I","-B","-u",str(self.worker/"separation_worker.py"),str(d)],cwd=str(self.worker),env=env,stdin=subprocess.DEVNULL,stdout=log,stderr=log,creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0),shell=False)
-                deadline=time.monotonic()+(180 if req["operation"]=="demucs" else 90)
-                while proc.poll() is None:
-                    state("running",actual_worker_alive=True,pid=proc.pid)
-                    if time.monotonic()>deadline:
-                        proc.terminate();proc.wait(timeout=10);state("timeout",actual_worker_alive=False,reason="worker timeout");return
-                    time.sleep(.25)
-            if proc.returncode==124:state("timeout",actual_worker_alive=False,reason="worker watchdog");return
-            if proc.returncode!=0:raise Unavailable("worker exited nonzero")
+            rc=None
+            if not self.sem_servidor:
+                try:rc=self._pelo_servidor(d,req,state)
+                except SemServidor:pass
+            if rc is None:
+                env={k:v for k,v in os.environ.items() if not k.upper().startswith("PYTHON")}
+                env.update(ORFEU_HYBRID_SEPARATION="1",CUDA_VISIBLE_DEVICES="",OMP_NUM_THREADS="1",MKL_NUM_THREADS="1",OPENBLAS_NUM_THREADS="1",HF_HUB_OFFLINE="1",TRANSFORMERS_OFFLINE="1")
+                with (d/"worker.log").open("xb") as log:
+                    proc=subprocess.Popen([str(self.runpath),"-I","-B","-u",str(self.worker/"separation_worker.py"),str(d)],cwd=str(self.worker),env=env,stdin=subprocess.DEVNULL,stdout=log,stderr=log,creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0),shell=False)
+                    deadline=time.monotonic()+(180 if req["operation"]=="demucs" else 90)
+                    while proc.poll() is None:
+                        state("running",actual_worker_alive=True,pid=proc.pid)
+                        if time.monotonic()>deadline:
+                            proc.terminate();proc.wait(timeout=10);state("timeout",actual_worker_alive=False,reason="worker timeout");return
+                        time.sleep(.25)
+                rc=proc.returncode
+            if rc==124:state("timeout",actual_worker_alive=False,reason="worker watchdog");return
+            if rc!=0:raise Unavailable("worker exited nonzero")
             self.registry.get(req["source_id"]);self.verify(d,req)
             state("completed",actual_worker_alive=False,receipt_verified=True)
         except Exception as ex:

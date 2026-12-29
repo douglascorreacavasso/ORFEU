@@ -45,6 +45,8 @@ def register(app,data):
                 items.append({'candidate_id':key('g-',x['id']),'nome':x.get('nome'),'original_name':x.get('nome'),'tipo':'voz','tags':['Amostras registradas'],'samples':x.get('audios',[]),'source_kind':'native_graph','confidence':x.get('confianca'),'validation':x.get('validacao')})
         from audio_banks_r32 import named_profiles
         items.extend(named_profiles(data))
+        from vozes_r53 import itens_catalogo
+        items.extend(itens_catalogo(data))
         for x in items:
             k=x['candidate_id'];x['nome']=d['aliases'].get(k,x.get('nome','Sem nome'));x['favorito']=d['favorites'].get(k,x.get('favorito',False))
             cover=d['covers'].get(k)
@@ -60,7 +62,8 @@ def register(app,data):
                     if result['state']=='embedded':
                         x['capa']=result['cover_url'];x['cover_origin']='embedded';x['cover_metadata']=result['metadata']
         output_images=[{**v,'favorito':d['favorites'].get(k,False)} for k,v in images.items() if img_url(v.get('url'))]
-        return items,output_images
+        from biblioteca_r53 import filtrar_ocultos
+        return filtrar_ocultos(data,items,output_images)
     @app.get('/api/r51/capas/status')
     def r51_cover_status():
         if request.remote_addr!='127.0.0.1':return jsonify(error='local'),403

@@ -45,6 +45,7 @@ programa/separation_worker_src/hybrid_eq3.py -text
 programa/separation_worker_src/hybrid_separation.py -text
 programa/separation_worker_src/hybrid_spectral.py -text
 programa/separation_worker_src/separation_worker.py -text
+programa/separation_worker_src/separation_server.py -text
 programa/web/biblioteca-revisao-local.css -text
 programa/web/biblioteca-revisao-local.js -text
 programa/web/edicao-avancada-r9.css -text
@@ -78,3 +79,7 @@ programa/dsp_analytics_r47.py -text -eol
 programa/extraction_r47.py -text -eol
 programa/analytics_r48.py -text -eol
 programa/spectral_r48.py -text -eol
+
+# Bancos de som e redes: nunca mexer nos bytes
+*.sf2 binary
+*.npz binary

@@ -1,7 +1,7 @@
 {
   "app_id": "douglas.orfeu.studio",
   "nome": "ORFEU",
-  "versao": "1.0.39",
+  "versao": "1.0.46",
   "modo": "python",
   "executavel": "ORFEU.exe",
   "pasta": "ORFEU",
@@ -17,6 +17,7 @@
     "dados": [
       "programa/web;web",
       "programa/conhecimento;conhecimento",
+      "programa/ouvido;ouvido",
       "programa/speech_worker_src;speech_worker_src",
       "programa/separation_worker_src;separation_worker_src",
       "programa/ops_contract_catalog;ops_contract_catalog",
@@ -131,7 +132,11 @@
       "artist_grouping_r50",
       "embedded_cover_r51",
       "artist_metadata_r50",
-      "mining_batch_r52"
+      "mining_batch_r52",
+      "biblioteca_r53", "musica_r53",
+      "ouvido_r53", "instrumentos_r53", "voz_r53", "mcrf.ondas", "mcrf.familias", "mcrf.acaso", "sklearn.cluster",
+      "vozes_r53",
+      "formatos_r53"
     ]
   },
   "teste_fumaca": {

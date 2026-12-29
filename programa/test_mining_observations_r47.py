@@ -52,7 +52,7 @@ class Integrated(unittest.TestCase):
             return calls[0]<1
         # Patch default scan guard by explicit replacement. No guard bypass on real job.
         actual=side.scan
-        def first(*args,**kwargs):return actual(*args,available=available,**kwargs)
+        def first(*args,**kwargs):return actual(*args,**{**kwargs,'available':available})
         with patch.object(side,'measure',side_effect=wrapped),patch.object(side,'scan',side_effect=first):
             self.assertEqual(self.post(self.payload).status_code,200)
             j=self.wait()

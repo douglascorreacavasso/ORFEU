@@ -65,5 +65,7 @@ def register_visual(app, qa=False):
     register_artist_grouping(app,root)
     from mining_batch_r52 import register as register_batch
     register_batch(app,root,app.extensions['r15_pipeline'])
+    from biblioteca_r53 import register as register_biblioteca_r53
+    register_biblioteca_r53(app,root,MV._ffmpeg)
     app.extensions['r5_visual_registered']=True
 

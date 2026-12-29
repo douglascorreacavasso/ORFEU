@@ -92,10 +92,14 @@ class Pipeline:
     def run(self,key,path,prior=None):
         linked=[]
         deadline_job=time.monotonic()+JOB_TIMEOUT_S
+        folga=[0.]
         def stable_wait(force=False):
             # At a segment boundary wait for three consecutive conservative samples;
             # preserve progress, never fake processing while waiting for resources.
             import psutil
+            if time.monotonic()-folga[0]<30 and self.jobs[key]['state']!='waiting_resources' and not self.jobs[key].get('pause_requested') and time.monotonic()<deadline_job and psutil.virtual_memory().available>=9*2**30:
+                try:guard();return      # três medidas boas há pouco: basta conferir de novo
+                except Exception:pass
             count=0;end=time.monotonic()+120;waiting=False
             while time.monotonic()<end:
                 j=self.jobs[key]
@@ -109,6 +113,7 @@ class Pipeline:
                 if good:
                     count+=1
                     if count>=3:
+                        folga[0]=time.monotonic()
                         if waiting or j['state']=='waiting_resources':
                             label=j.get('resume_stage_label') or j['stage_label']
                             self.state(key,state='running',stage_label=label,error=None,resource_wait_reason=None,last_resource_wait_seconds=round(time.time()-j.get('resource_wait_started',time.time()),2))
@@ -193,7 +198,7 @@ class Pipeline:
                 check();v=verified_segment(self.adapter,ch['source_id'],'vad',stable_wait);record(i,'vad',v)
                 ch['vad_receipt_sha256']=v['receipt_sha256'];ch['speech_likely']=v.get('speech_likely',False);ch['speech_seconds']=v.get('speech_seconds',0)
                 if not (prior and prior['stage']=='separation') and i+1>=prior_vad:self.state(key,completed_segments=i+1)
-            self.state(key,stage='separation',stage_label='4/5 · separação estimada (Demucs CPU)',resume_stage_label=None,completed_segments=prior_dem,total_segments=total)
+            self.state(key,stage='separation',stage_label='4/5 · separação estimada (Demucs)',resume_stage_label=None,completed_segments=prior_dem,total_segments=total)
             for i,ch in enumerate(chunks):
                 check();r=verified_segment(self.adapter,ch['source_id'],'demucs',stable_wait);record(i,'demucs',r)
                 if not r.get('source_preserved') or r.get('instrument_identity_confirmed') is not False or set(r['files'])!={x+'.wav' for x in LABELS}:raise ValueError('Contrato de estimativa inválido.')
@@ -250,7 +255,14 @@ class Pipeline:
             if grouping:
                 try:grouping.observe_source(self.jobs[key]['url'],key)
                 except Exception:pass # ancillary metadata cannot invalidate completed separation
-            self.run_analytics(key,path)
+            fila=self.app.extensions.get('lazy_import_r44')
+            if fila and fila.tem_espera():     # separar as outras primeiro; as medidas desta ficam para o fim da fila
+                try:
+                    fb=self.app.extensions.get('r49_track_feedback')
+                    if fb:fb.prepare_waveforms(key)
+                except Exception:pass
+                self.state(key,analytics_state='pending_resources',r48_state='pending_resources')
+            else:self.run_analytics(key,path)
         except (ResourceHold,UserPause) as e:
             j=self.jobs[key]
             safe=j.get('stage') in ('vad','separation') and j.get('coverage') and j.get('decoded_sha256')
@@ -269,6 +281,27 @@ class Pipeline:
                             target.unlink()
                     except OSError:pass
             self.state(key,state='blocked',error=str(e)[:240],stage_label='Bloqueada - original preservado')
+    def folga_medidas(self,espera=90):
+        """Um pico de uso de um segundo não encerra as medidas: espera passar. Quem está na fila tem a vez."""
+        import psutil
+        fila=self.app.extensions.get('lazy_import_r44');fim=time.monotonic()+espera
+        cede=lambda:bool(fila and fila.worker and fila.worker.is_alive() and (fila.pause_requested or fila.tem_espera()))
+        if cede():return False
+        if time.monotonic()-getattr(self,'_folga_em',-99)<15:return True
+        while True:
+            if psutil.virtual_memory().available>=9*2**30 and psutil.cpu_percent(.25)<55:self._folga_em=time.monotonic();return True
+            if time.monotonic()>=fim or cede():return False
+            time.sleep(2)
+    def falta_medir(self,fora=()):
+        with self.lock:
+            return next((k for k,j in self.jobs.items() if k not in fora and j['state'] in ('awaiting_validation','archived') and 'technical_review_required' not in (j.get('analytics_state'),j.get('r48_state')) and 'pending_resources' in (j.get('analytics_state'),j.get('r48_state'))),None)
+    def medir(self,key):
+        """Completa as medidas de uma música já separada. Só acrescenta o que falta."""
+        with self.lock:
+            if self.worker and self.worker.is_alive():raise ValueError('Outra entrada possui o worker.')
+            path=self.q.source(self.jobs[key]['url'])
+            if sha(path)!=key:raise ValueError('Original alterado.')
+            self.worker=threading.Thread(target=self.run_analytics,args=(key,path),daemon=True);self.worker.start()
     def run_analytics(self,key,path):
         try:
             feedback=self.app.extensions.get('r49_track_feedback')
@@ -281,7 +314,7 @@ class Pipeline:
             work=self.root/'gerados'/('.r15-'+key)
             from threadpoolctl import threadpool_limits
             with threadpool_limits(limits=1):
-                result=scan(work,key,path,self.jobs[key],self.adapter,progress=lambda **fields:self.state(key,**fields))
+                result=scan(work,key,path,self.jobs[key],self.adapter,progress=lambda **fields:self.state(key,**fields),available=self.folga_medidas)
             self.state(key,**result,analytics_error=None)
         except Exception as e:
             # No replay, no overwrite, and no synthetic completion on invalid provenance.
@@ -292,7 +325,7 @@ class Pipeline:
             from threadpoolctl import threadpool_limits
             work=self.root/'gerados'/('.r15-'+key)
             with threadpool_limits(limits=1):
-                result=scan_r48(work,key,path,self.jobs[key],self.adapter,progress=lambda **fields:self.state(key,**fields))
+                result=scan_r48(work,key,path,self.jobs[key],self.adapter,progress=lambda **fields:self.state(key,**fields),available=self.folga_medidas)
             self.state(key,**result,r48_error=None)
         except Exception as e:
             self.state(key,r48_state='technical_review_required',r48_error=type(e).__name__+': '+str(e)[:140])

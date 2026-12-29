@@ -42,6 +42,7 @@ def safe_group(group):
     return group.strip()
 class Queue:
     def __init__(self,app,root,ff,*,catalog_list=None,catalog_add=None,guard=None,mode='mining'):
+        self.medindo=None;self.medidas_tentadas=set()
         self.app=app;self.root=Path(root).resolve();self.out=self.root/'gerados';self.out.mkdir(parents=True,exist_ok=True)
         self.db=self.root/'dados_aprendizado'/'lazy_import_r44.sqlite3';self.db.parent.mkdir(parents=True,exist_ok=True)
         if catalog_list is None or catalog_add is None:
@@ -166,12 +167,23 @@ class Queue:
             jobs=pipe.status()['jobs'];j=jobs.get(digest)
             if j and j['state'] in ('awaiting_validation','archived'):
                 self.update(i,state='duplicate' if reused else 'complete',stage='receipt_verified',receipt=j['receipt_sha256']);return
-            if j and (j['state']=='paused' or (j['state']=='blocked' and j.get('resume_available'))):raise MiningCheckpointHold('Retome o checkpoint explicitamente.')
-            if j and j['state']=='blocked':raise RuntimeError('Mineração bloqueada, revisão técnica necessária.')
+            parou=lambda j:bool(j and (j['state']=='paused' or (j['state']=='blocked' and j.get('resume_available'))))
+            if j and j['state']=='blocked' and not parou(j):raise RuntimeError('Mineração bloqueada, revisão técnica necessária.')
             label=(entry.get('source_metadata') or {}).get('group_label') or next((t[14:] for t in entry.get('tags',[]) if isinstance(t,str) and t.startswith('grupo_usuario:')),'')
             self.update(i,stage='mining')
             scope='group:'+label if label else 'ungrouped'
-            if not j or j['state']!='waiting_resources':
+            retomadas=0
+            def retomar():
+                # Iniciar ou continuar a fila já é o pedido de retomada; a pausa da pessoa vem antes.
+                while True:
+                    if self.pause_requested:raise MiningCheckpointHold('Pausa solicitada; checkpoint preservado.')
+                    try:
+                        if pipe.worker and pipe.worker.is_alive():raise RuntimeError('Trecho anterior terminando.')
+                        self.guard();break
+                    except Exception:self.mode_set('resource_wait');time.sleep(2)
+                self.mode_set('running');pipe.resume(digest,True,scope)
+            if parou(j):retomadas=1;retomar()
+            elif not j or j['state']!='waiting_resources':
                 while True:
                     try:self.guard();break
                     except Exception:
@@ -194,7 +206,10 @@ class Queue:
                     try:self.guard()
                     except Exception:time.sleep(2);deadline=time.monotonic()+7260;continue
                     self.mode_set('running');pipe.resume(digest,True,scope);deadline=time.monotonic()+7260;continue
-                if j and (j['state']=='paused' or (j['state']=='blocked' and j.get('resume_available'))):raise MiningCheckpointHold('Retome o checkpoint explicitamente.')
+                if parou(j):
+                    if self.pause_requested:raise MiningCheckpointHold('Pausa solicitada; checkpoint preservado.')
+                    if retomadas>=2:raise RuntimeError('Não consegui retomar esta música.')
+                    retomadas+=1;retomar();deadline=time.monotonic()+7260;continue
                 if j and j['state']=='blocked':raise RuntimeError('Mineração bloqueada, revisão técnica necessária.')
                 time.sleep(.75)
             raise RuntimeError('Tempo de monitoramento excedido.')
@@ -211,12 +226,36 @@ class Queue:
             if z and z['state']=='quarantine':raise RuntimeError('Medição técnica em quarentena.')
             time.sleep(.1)
         raise RuntimeError('Medição técnica excedeu tempo.')
+    def tem_espera(self):
+        """Há outra música esperando a vez nesta fila que está andando?"""
+        if self.analysis_mode!='mining' or not (self.worker and self.worker.is_alive()):return False
+        with closing(self.conn()) as c:return c.execute("SELECT 1 FROM entries WHERE state IN ('pending','interrupted') LIMIT 1").fetchone() is not None
+    def _medir_uma(self):
+        """Fila separada por inteiro: completa as medidas técnicas que ficaram para depois, uma música por vez."""
+        pipe=self.app.extensions.get('r15_pipeline')
+        if self.analysis_mode!='mining' or not hasattr(pipe,'falta_medir'):return False
+        k=pipe.falta_medir(self.medidas_tentadas)
+        if not k:return False
+        self.medidas_tentadas.add(k);self.medindo=k
+        try:
+            self.mode_set('running')
+            while pipe.worker and pipe.worker.is_alive() and not self.pause_requested:time.sleep(.5)
+            if self.pause_requested:self.medidas_tentadas.discard(k);return True
+            pipe.medir(k)
+            while pipe.worker and pipe.worker.is_alive():time.sleep(.5)
+            if self.pause_requested or self.tem_espera():self.medidas_tentadas.discard(k)
+        except Exception:pass          # medida auxiliar não derruba a fila nem a separação pronta
+        finally:self.medindo=None
+        return True
     def loop(self):
+        self.medidas_tentadas=set()
         try:
             while not self.pause_requested:
                 with closing(self.conn()) as c:
                     x=c.execute("SELECT * FROM entries WHERE state IN ('pending','interrupted') ORDER BY seq LIMIT 1").fetchone()
-                if not x:self.mode_set('complete');return
+                if not x:
+                    if self._medir_uma():continue
+                    self.mode_set('complete');return
                 try:self._available()
                 except Exception:
                     self.mode_set('resource_wait')
@@ -239,7 +278,9 @@ class Queue:
     def start(self):
         if self.foreign_owner:raise ValueError('Outra instância possui a fila.')
         with self.lock:
-            if self.worker and self.worker.is_alive():return
+            if self.worker and self.worker.is_alive():
+                if self.pause_requested:self.pause_requested=False;self.mode_set('running')
+                return
             self.pause_requested=False;self.mode_set('running');self.worker=threading.Thread(target=self.loop,daemon=True,name='orfeu-lazy-import-r44');self.worker.start()
     def pause(self):
         if self.foreign_owner:raise ValueError('Outra instância possui a fila.')
@@ -289,7 +330,9 @@ def pick(group):
     if SERVICE is None or not webview.windows:return {'ok':False,'reason':'Fila nativa indisponível.'}
     try:
         group=safe_group(group);w=webview.windows[0]
-        selection=w.create_file_dialog(webview.FileDialog.OPEN,allow_multiple=True,file_types=('Áudio e vídeo (*.wav;*.flac;*.mp3;*.m4a;*.aac;*.ogg;*.opus;*.aif;*.aiff;*.wma;*.mp4;*.m4v;*.mov;*.webm;*.mkv;*.avi;*.mpeg;*.mpg)',))
+        selection=w.create_file_dialog(webview.FileDialog.OPEN,allow_multiple=True,file_types=('Áudio e vídeo (*.wav;*.flac;*.mp3;*.m4a;*.aac;*.ogg;*.opus;*.aif;*.aiff;*.wma;*.mp4;*.m4v;*.mov;*.webm;*.mkv;*.avi;*.mpeg;*.mpg)','Todos os arquivos (*.*)',))
         if not selection:return {'ok':False,'reason':'Seleção cancelada.'}
+        novo=SERVICE.app.extensions.get('biblioteca_r53')
+        if novo and not group:return {'ok':True,**novo.adicionar(selection)}
         return SERVICE.selected(selection,group)
     except (ValueError,OSError,RuntimeError):return {'ok':False,'reason':'Seleção inválida ou dispositivo indisponível.'}

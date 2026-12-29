@@ -8,7 +8,6 @@
 sintética que testa atualização e bloqueio de downgrade).
 """
 import argparse
-import json
 import sys
 from pathlib import Path
 from string import Template
@@ -55,25 +54,26 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
-Name: "autoatualizar"; Description: "Verificar e instalar atualizações automaticamente (diariamente, só com o programa fechado)"; GroupDescription: "Atualizações:"
 
 [Files]
 Source: "$payload\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "$central\atualizador.ps1"; DestDir: "{app}\_atualizador"; Flags: ignoreversion
-Source: "$atualizacao_json"; DestDir: "{app}\_atualizador"; DestName: "atualizacao.json"; Flags: ignoreversion
 
 [Icons]
 Name: "{autoprograms}\$nome"; Filename: "{app}\$executavel"; WorkingDir: "{app}"
-Name: "{autoprograms}\$nome - Verificar atualizações"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""{app}\_atualizador\atualizador.ps1"""; WorkingDir: "{app}"; IconFilename: "{app}\$executavel"
+Name: "{autoprograms}\$nome - Ver versões novas"; Filename: "https://github.com/$repo/releases/latest"
 Name: "{autodesktop}\$nome"; Filename: "{app}\$executavel"; WorkingDir: "{app}"; Tasks: desktopicon
 
+; Remove o atualizador em PowerShell das versões antigas: script, atalho e tarefa agendada.
+[InstallDelete]
+Type: filesandordirs; Name: "{app}\_atualizador"
+Type: files; Name: "{autoprograms}\$nome - Verificar atualizações.lnk"
+
 [Run]
-Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""{app}\_atualizador\atualizador.ps1"" -Registrar"; Flags: runhidden waituntilterminated; Tasks: autoatualizar
-Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""{app}\_atualizador\atualizador.ps1"" -Remover"; Flags: runhidden waituntilterminated; Tasks: not autoatualizar
+Filename: "{sys}\schtasks.exe"; Parameters: "/Delete /F /TN ""\Douglas Cavasso\Atualizar $nome"""; Flags: runhidden waituntilterminated
 Filename: "{app}\$executavel"; Description: "{cm:LaunchProgram,$nome}"; WorkingDir: "{app}"; Flags: nowait postinstall skipifsilent
 
 [UninstallRun]
-Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""{app}\_atualizador\atualizador.ps1"" -Remover"; Flags: runhidden waituntilterminated; RunOnceId: "RemoverTarefaAtualizacao"
+Filename: "{sys}\schtasks.exe"; Parameters: "/Delete /F /TN ""\Douglas Cavasso\Atualizar $nome"""; Flags: runhidden waituntilterminated; RunOnceId: "RemoverTarefaAtualizacao"
 
 [UninstallDelete]
 Type: filesandordirs; Name: "{app}\_atualizador"
@@ -272,18 +272,13 @@ def gerar(projeto, payload, repo, saida, iss, versao=None):
         raise SystemExit(f"Payload sem {cfg['executavel']}: {payload}")
     iss = Path(iss).resolve()
     iss.parent.mkdir(parents=True, exist_ok=True)
-    atualizacao = iss.with_name(iss.stem + "-atualizacao.json")
-    atualizacao.write_text(json.dumps({
-        "app_id": cfg["app_id"], "nome": cfg["nome"], "pasta": cfg["pasta"], "versao": cfg["versao"],
-        "repo": repo, "instalador": cfg["instalador"], "executavel": cfg["executavel"],
-    }, ensure_ascii=False, indent=2), encoding="utf-8")
     icone = (Path(projeto) / cfg["icone"]).resolve() if cfg["icone"] else None
     texto = MODELO.substitute(
         versao=cfg["versao"], app_id=cfg["app_id"], nome=cfg["nome"], pasta=cfg["pasta"], repo=repo,
         executavel=cfg["executavel"], saida=str(Path(saida).resolve()),
         base_saida=Path(cfg["instalador"]).stem if not versao else f"anterior-{versao}",
         icone_setup=f"SetupIconFile={icone}" if icone and icone.is_file() else "",
-        payload=str(payload), central=str(AQUI), atualizacao_json=str(atualizacao),
+        payload=str(payload),
         webview2_obrigatorio="True" if cfg.get("webview2") else "False",
     )
     # Inno Setup 6 lê .iss UTF-8 com BOM (acentos corretos nas mensagens).

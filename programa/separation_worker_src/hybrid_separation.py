@@ -16,8 +16,9 @@ def enabled():return os.getenv("ORFEU_HYBRID_SEPARATION")=="1"
 def convert(x,sr,dst):
     g=math.gcd(sr,dst);return resample_poly(x,dst//g,sr//g,axis=0).astype(np.float32)
 class Service:
-    def __init__(self,base,demucs_checkpoint,vad_checkpoint):
-        self.base=base;self.model=None
+    def __init__(self,base,demucs_checkpoint,vad_checkpoint,device="cpu"):
+        if device not in ("cpu","cuda"):raise ValueError("device")
+        self.base=base;self.model=None;self.device=device
         self.dem=Path(demucs_checkpoint);self.vad=Path(vad_checkpoint)
     def status(self):
         deps=lambda names:all(importlib.util.find_spec(n) is not None for n in names)
@@ -36,15 +37,14 @@ class Service:
         import torch,soundfile as sf
         from demucs.states import load_model
         from demucs.apply import apply_model
-        guard()
         if not pin(self.dem,DEM_SHA):raise Unavailable("checkpoint absent")
         if self.model is None:
-            self.model=load_model(self.dem).eval().cpu()
+            self.model=load_model(self.dem).eval().to(self.device)
         if set(self.model.sources)!=LABELS or self.model.samplerate!=44100:raise Unavailable("model contract mismatch")
         y=convert(x,sr,44100)
         if y.shape[1]==1:y=np.repeat(y,2,axis=1)
         with torch.inference_mode():
-            out=apply_model(self.model,torch.from_numpy(y.T.copy())[None],shifts=0,split=True,overlap=.25,device="cpu",num_workers=0)[0].numpy()
+            out=apply_model(self.model,torch.from_numpy(y.T.copy())[None],shifts=0,split=True,overlap=.25,device=self.device,num_workers=0)[0].cpu().numpy()
         if out.shape!=(6,2,len(y)) or not np.isfinite(out).all():raise RuntimeError("bad estimate")
         files={};metrics={}
         for i,name in enumerate(self.model.sources):
@@ -52,7 +52,7 @@ class Service:
             with p.open("xb") as f:sf.write(f,out[i].T,44100,format="WAV",subtype="FLOAT")
             files[p.name]=sha(p);metrics[name]={"rms":float(np.sqrt(np.mean(out[i]**2))),"frames":len(y),"channels":2}
         error=float(np.sqrt(np.mean((out.sum(axis=0).T-y)**2)))
-        return {"analysis":"estimated_source_separation","model_sha256":DEM_SHA,"checkpoint_name":"htdemucs_6s","estimates":metrics,"files":files,"sum_residual_rms":error,"sample_rate":44100,"frames":len(y),"device":"cpu","instrument_identity_confirmed":False,"quality_certified":False}
+        return {"analysis":"estimated_source_separation","model_sha256":DEM_SHA,"checkpoint_name":"htdemucs_6s","estimates":metrics,"files":files,"sum_residual_rms":error,"sample_rate":44100,"frames":len(y),"device":self.device,"instrument_identity_confirmed":False,"quality_certified":False}
     def run(self,source_id,operation,confirmed):
         if confirmed is not True or operation not in ("vad","demucs"):raise ValueError("authorized analysis/edit required")
         if not self.status()[operation+"_local" if operation=="demucs" else "vad_local"]:raise Unavailable("checkpoint/dependency unavailable")
@@ -62,7 +62,7 @@ class Service:
             row=self.base.registry.get(source_id);info=sf.info(row["path"])
             limit=5 if operation=="demucs" else 30
             if info.frames>limit*info.samplerate or info.frames*info.channels*8>32*1024*1024:raise ValueError("bounded local analysis")
-            contract={"schema":1,"source_sha256":row["sha"],"operation":operation,"model_sha256":DEM_SHA if operation=="demucs" else VAD_SHA,"device":"cpu"}
+            contract={"schema":1,"source_sha256":row["sha"],"operation":operation,"model_sha256":DEM_SHA if operation=="demucs" else VAD_SHA,"device":self.device if operation=="demucs" else "cpu"}
             key=hashlib.sha256(canon(contract)).hexdigest();dest=self.base.out/("separation-"+key);rp=dest/"receipt.json"
             if dest.exists():
                 if dest.is_symlink() or not rp.is_file() or rp.is_symlink():raise ValueError("partial result")

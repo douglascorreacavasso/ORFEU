@@ -1,18 +1,16 @@
 # Banco de instrumentos
 
-Esta pasta guarda sons de instrumentos musicais. Eles servem de material para o ORFEU aprender a reconhecer instrumentos.
+`GeneralUser-GS.sf2` é um banco completo de instrumentos musicais (S. Christian Collins, versão 2.0),
+com licença que permite usar, mudar e redistribuir (`licencas/GeneralUser-GS.txt`). O autor avisa que
+não tem certeza da origem de todas as amostras.
 
-## O que tem aqui
+O programa instalado não precisa desta pasta: o que o ORFEU aprendeu está em `programa/ouvido`.
 
-- `GeneralUser-GS.sf2`: o banco **GeneralUser GS 2.0.3**, criado por **S. Christian Collins**. Traz os 128 instrumentos do padrão General MIDI e também baterias.
-- `licencas/GeneralUser-GS.txt`: o texto original da licença, em inglês.
+A pasta `refazer` tem os passos para treinar de novo, na ordem dos números. Os outros bancos são
+baixados à parte: `sgossner/VCSL`, `sgossner/VSCO-2-CE`, `sfzinstruments/karoryfer.*`,
+`freepats/spanish-classical-guitar`, `nbrosowsky/tonejs-instruments` (GitHub) e NSynth (Magenta).
 
-## O que a licença permite
+Ficaram de fora por não permitirem redistribuição: BBC Symphony Orchestra, Berlin Free Orchestra,
+Spitfire LABS e a maior parte do Pianobook.
 
-Você pode usar o banco nas suas músicas, inclusive para vender. Também pode usar em programas, mudar e redistribuir.
-
-O autor avisa que não tem certeza da origem de todas as amostras. Ele diz que nenhuma veio de pacotes vendidos comercialmente, mas pede atenção a quem for usar o banco num programa comercial.
-
-## De onde veio
-
-Site do autor: http://www.schristiancollins.com
+Site do autor do GeneralUser GS: http://www.schristiancollins.com

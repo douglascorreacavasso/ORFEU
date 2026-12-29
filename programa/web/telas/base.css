@@ -1,0 +1,113 @@
+/* Desenho aprovado em 26/12/2026: medidas tiradas das imagens de 1672 x 941. */
+@font-face{font-family:Figtree;src:url(/web/telas/figtree.woff2) format('woff2');font-weight:300 900;font-display:block}
+@font-face{font-family:Figtree;src:url(/web/telas/figtree-italic.woff2) format('woff2');font-weight:300 900;font-style:italic;font-display:block}
+:root{--of-fundo:#010d17;--of-painel:#03141d;--of-linha:#5b6c78;--of-linha2:#17323b;--of-ciano:#00fae1;--of-creme:#f3dfcb;--of-texto:#fff;--of-suave:#c3d0d6;--of-z:1}
+#of-topo,#of-player,.of-tela,.of-dialogo,.of-menu,.of-aviso,.of-guia{font-family:Figtree,'Segoe UI',sans-serif;font-weight:450;color:var(--of-texto);zoom:var(--of-z);letter-spacing:0;-webkit-font-smoothing:antialiased}
+.of-tela *,#of-topo *,#of-player *,.of-dialogo *,.of-menu *,.of-guia *{box-sizing:border-box}
+.of-tela button,#of-topo button,#of-player button,.of-dialogo button,.of-menu button,.of-guia button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cursor:pointer;min-width:0;min-height:0;box-shadow:none;text-transform:none;letter-spacing:inherit}
+.of-tela button:disabled,.of-dialogo button:disabled{opacity:.45;cursor:default}
+.of-tela :focus-visible,#of-topo :focus-visible,#of-player :focus-visible,.of-dialogo :focus-visible,.of-menu :focus-visible{outline:3px solid #fff;outline-offset:2px}
+.of-tela svg,#of-topo svg,#of-player svg,.of-dialogo svg,.of-menu svg{display:block;flex:none}
+body.of{background:var(--of-fundo)!important;display:flex;flex-direction:column;height:100vh;margin:0;overflow:hidden}
+#of-topo-caixa{display:block!important;height:auto!important;min-height:0!important;padding:0!important;margin:0!important;border:0!important;background:none!important;flex:none!important;box-shadow:none!important}
+body.of>.topbar:not(#of-topo-caixa),body.of>.player,body.of.of-ativa>#r5-flowbar{display:none!important}
+body.of.of-ativa>#stage{padding:0!important;background:radial-gradient(ellipse at 50% 0,#04141d 0,#010d17 60%)!important;overflow:hidden auto;flex:1;min-height:0}
+body.of.of-ativa .screen.active{max-width:none!important;margin:0!important;padding:0!important;height:100%;animation:none!important;background:none!important;border:0!important}
+/* barra superior */
+#of-topo{height:60px;flex:none;display:flex!important;align-items:center;border:0;border-bottom:1px solid #46545f;background:#010d17;padding:0 32px 0 45px;position:relative;z-index:30;user-select:none}
+#of-topo .of-marca{display:flex;align-items:center;gap:9px;font-size:37px;font-weight:800;letter-spacing:.5px;color:#0ff0e4;width:330px}
+#of-topo .of-marca img{width:64px;height:56px;object-fit:contain}
+#of-topo nav{flex:1;display:flex;justify-content:center;gap:40px;height:100%}
+#of-topo nav button{font-size:27px;font-weight:550;height:52px;align-self:flex-start;padding:2px 2px 0;border-bottom:4px solid transparent;white-space:nowrap}
+#of-topo nav button.on{border-bottom-color:var(--of-ciano);font-weight:800}
+#of-topo nav button:hover{color:var(--of-ciano)}
+#of-topo .of-ajuda{margin-left:26px;flex:none;height:44px;border:1.5px solid var(--of-ciano);border-radius:24px;padding:0 17px 0 18px;display:flex;align-items:center;gap:11px;font-size:26px;font-weight:550;white-space:nowrap}
+#of-topo .of-risco{width:1px;height:30px;background:#a49a92;margin:0 33px 0 19px}
+#of-topo .of-janela{display:none;gap:22px;margin-left:26px}
+html.orfeu-native-chrome #of-topo .of-janela{display:flex}
+html.orfeu-native-chrome #of-topo{padding-right:20px}
+html.orfeu-native-chrome #of-topo .of-marca{width:258px}
+html.orfeu-native-chrome #of-topo nav{gap:28px}
+html.orfeu-native-chrome #of-topo .of-risco{margin:0 18px}
+#of-topo .of-janela button{width:26px;height:36px;display:grid;place-items:center}
+#of-topo .of-janela button:last-child:hover{color:#ff6b6b}
+/* tocador */
+#of-player{height:88px;flex:none;border-top:1px solid #46545f;background:#010d17;display:flex;align-items:center;padding:0 30px 0 39px;position:relative;z-index:20}
+#of-player .of-pp{width:52px;height:52px;border-radius:50%;background:var(--of-ciano);color:#00151a;display:grid;place-items:center;margin:0 29px 0 34px}
+#of-player .of-risco{width:1px;height:38px;background:#66747d}
+#of-player .of-pcapa{width:77px;height:56px;border-radius:9px;margin:0 16px 0 32px;background:#0b2830 center/cover}
+#of-player .of-pnome{width:270px;font-size:25px;font-weight:700;margin-right:15px}
+#of-player .of-ptempo{width:127px;font-size:23px;text-align:center;margin:0 16px;white-space:nowrap}
+#of-player .of-vol{display:flex;align-items:center;gap:11px;margin:0 27px 0 35px}
+.of-barra{position:relative;height:6px;border-radius:4px;background:#2d5061;cursor:pointer;flex:1;touch-action:none}
+.of-barra>i{position:absolute;inset:0 auto 0 0;border-radius:4px;background:var(--of-ciano)}
+.of-barra>b{position:absolute;top:50%;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;background:#fff}
+#of-player .of-vol .of-barra{width:134px;flex:none}
+/* peças comuns */
+/* presa à área entre o topo e o tocador: quem rola é a lista, nunca a tela inteira */
+body.of.of-ativa .screen.active:has(>.of-tela){position:relative}
+.of-tela{position:absolute;inset:0;overflow:hidden auto;display:flex;flex-direction:column;background:none}
+.of-h1{font-size:50px;line-height:58px;font-weight:800;letter-spacing:-.2px;margin:0}
+.of-h2{font-size:36px;line-height:40px;font-weight:800;margin:0}
+.of-tela .of-b1{height:52px;border-radius:27px;background:var(--of-ciano);color:#00151a;font-size:28px;font-weight:700;padding:0 27px;display:inline-flex;align-items:center;justify-content:center;gap:12px;white-space:nowrap}
+.of-tela .of-b1:hover:not(:disabled),.of-dialogo .of-b1:hover:not(:disabled){background:#6cfff0}
+.of-tela .of-b2{height:52px;border-radius:27px;border:1.5px solid var(--of-creme);font-size:27px;font-weight:550;padding:0 26px;display:inline-flex;align-items:center;justify-content:center;gap:14px;white-space:nowrap}
+.of-tela .of-b2:hover:not(:disabled){border-color:var(--of-ciano)}
+.of-tela .of-voltar{display:inline-flex;align-items:center;gap:9px;color:#10f0e2;font-size:27px;font-weight:550;align-self:flex-start}
+.of-tela .of-tocar{border-radius:50%;background:var(--of-ciano);color:#00151a;display:grid;place-items:center;flex:none;width:var(--t,35px);height:var(--t,35px)}
+.of-tela .of-tocar:disabled{background:#28434c}
+.of-painel{border:1.5px solid #51636f;border-radius:20px;background:linear-gradient(180deg,rgba(3,22,31,.55),rgba(1,13,20,.4))}
+.of-busca{height:44px;border:1.5px solid var(--of-creme);border-radius:23px;display:flex;align-items:center;gap:15px;padding:0 21px;color:#fff}
+.of-tela .of-busca input{all:unset;flex:1;min-width:0;font-size:25px;color:#fff}
+.of-busca input::placeholder{color:#e6e2de}
+.of-selo{border:1.5px solid #e6ddd2;border-radius:18px;height:34px;padding:0 18px;display:inline-flex;align-items:center;gap:12px;font-size:23px;font-weight:550;white-space:nowrap}
+.of-onda{display:block;width:100%;height:100%;overflow:visible}
+.of-capa{background:#0b2830 center/cover no-repeat;border-radius:9px;overflow:hidden;position:relative;flex:none}
+.of-capa>img,.of-capa>svg{width:100%;height:100%;object-fit:cover;display:block}
+.of-corta{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+/* nome comprido: base.js deixa em duas linhas antes de cortar */
+.of-tela .of-corta.of-duas,#of-player .of-corta.of-duas{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.08;overflow-wrap:anywhere;text-overflow:clip}
+.of-nada{border:1.5px dashed #37515c;border-radius:16px;padding:26px 30px;font-size:25px;color:var(--of-suave);line-height:1.4}
+.of-tela select,.of-dialogo select,.of-dialogo input[type=text],.of-dialogo textarea,.of-tela input.of-campo{font:550 24px Figtree,'Segoe UI',sans-serif;color:#fff;background:#03141d;border:1.5px solid #9db0b8;border-radius:14px;height:48px;padding:0 16px;outline-offset:2px;box-shadow:none;margin:0}
+.of-tela select.of-pilula{border-radius:24px;border-color:#a9b9c0;appearance:none;padding:0 50px 0 24px;background:#010d17 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M4 8l7 7 7-7'/%3E%3C/svg%3E") no-repeat right 18px center}
+.of-check{width:36px;height:36px;border-radius:7px;border:2.5px solid #e8e4df;display:grid;place-items:center;flex:none;color:transparent}
+.of-check.on{background:var(--of-ciano);border-color:var(--of-ciano);color:#00151a}
+/* menus, avisos e janelas */
+.of-menu{position:fixed;z-index:9000;background:#04202a;border:1.5px solid #3e6470;border-radius:14px;padding:8px;min-width:280px;box-shadow:0 14px 40px #000a;font-size:24px}
+.of-menu button{display:flex;align-items:center;gap:14px;width:100%;padding:10px 16px;border-radius:9px;text-align:left}
+.of-menu button:hover,.of-menu button:focus-visible{background:#0b3a45}
+.of-menu .perigo{color:#ff9d9d}
+.of-menu hr{border:0;border-top:1px solid #24464f;margin:6px 8px}
+.of-aviso{position:fixed;left:50%;bottom:104px;transform:translateX(-50%);z-index:9500;background:#04202a;border:1.5px solid var(--of-ciano);border-radius:16px;padding:14px 24px;font-size:24px;max-width:900px;box-shadow:0 14px 40px #000a}
+.of-aviso.erro{border-color:#ff8a8a}
+.of-dialogo{border:1.5px solid #51636f;border-radius:22px;background:#03141d;padding:30px 34px;width:720px;max-width:92%;max-height:86vh;overflow:auto;box-shadow:0 30px 90px #000}
+.of-dialogo::backdrop{background:#000a}
+.of-dialogo h2{font-size:34px;margin:0 0 18px;font-weight:800}
+.of-dialogo p{font-size:24px;line-height:1.4;color:var(--of-suave);margin:0 0 18px}
+.of-dialogo label.of-linha{display:grid;gap:8px;font-size:23px;color:var(--of-suave);margin-bottom:18px}
+.of-dialogo .of-marcar{display:flex;gap:16px;align-items:center;font-size:24px;margin-bottom:18px;text-align:left}
+.of-dialogo .of-acoes{display:flex;gap:14px;justify-content:flex-end;flex-wrap:wrap;margin-top:8px}
+.of-dialogo .of-b1,.of-dialogo .of-b2{height:50px;border-radius:26px;font-size:25px;font-weight:700;padding:0 26px;display:inline-flex;align-items:center;gap:10px}
+.of-dialogo .of-b1{background:var(--of-ciano);color:#00151a}.of-dialogo .of-b2{border:1.5px solid var(--of-creme)}
+.of-dialogo .of-b1.perigo{background:#ff8f8f}
+.of-dialogo textarea{height:380px;width:100%;padding:16px;resize:vertical;line-height:1.5}
+.of-guia{position:fixed;inset:0;z-index:9300;zoom:1}
+.of-guia .furo{position:fixed;border-radius:34px;box-shadow:0 0 0 9999px rgba(0,6,11,.62),0 0 22px #00fae1aa;border:2px solid #cffff9;pointer-events:none}
+.of-guia .balao{position:fixed;zoom:var(--of-z);width:442px;border:2px solid var(--of-ciano);border-radius:20px;background:linear-gradient(170deg,#021232,#020f1f);padding:18px 24px 14px 30px}
+.of-guia .balao small{font-size:22px;font-weight:700;display:flex;justify-content:space-between}
+.of-guia .balao h3{font-size:34px;margin:6px 0 2px;font-weight:800}
+.of-guia .balao p{font-size:26px;line-height:29px;margin:0 0 12px}
+.of-guia .balao div{display:flex;justify-content:space-between;align-items:center;font-size:26px}
+.of-guia .balao u{cursor:pointer}
+.of-guia .of-b1{height:46px;border-radius:24px;background:var(--of-ciano);color:#00151a;font-weight:700;padding:0 28px}
+@media(prefers-reduced-motion:no-preference){.of-tela button,.of-cartao{transition:background .15s,border-color .15s}}
+.of-guia .balao .bico{position:absolute;top:-13px;width:24px;height:24px;border:2px solid var(--of-ciano);border-right:0;border-bottom:0;transform:rotate(45deg);background:#020f26}
+/* o estilo antigo zera a margem de tudo; a janela de confirmação fica no centro */
+dialog.of-dialogo,.of-dialogo{margin:auto!important;inset:0}
+/* ondas no tocador */
+#of-player .of-bonda{height:60px;background:none;border-radius:8px;cursor:pointer;overflow:visible}
+#of-player .of-bonda canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#of-player .of-bonda>i{display:none}#of-player .of-bonda>b{width:3px;height:60px;border-radius:2px;top:0;margin:0;transform:translateX(-1px);background:#fff;box-shadow:0 0 8px #00fae1}
+#of-player .of-bonda:not(.com):before{content:'';position:absolute;left:0;right:0;top:27px;height:6px;border-radius:3px;background:#35505a}
+#of-player .of-bonda em{position:absolute;bottom:100%;transform:translateX(-50%);font-style:normal;font-size:22px;line-height:32px;padding:0 10px;border-radius:9px;background:#0d2a33;border:1px solid #2f5b66;opacity:0;pointer-events:none;white-space:nowrap}
+#of-player .of-bonda:hover em:not(:empty){opacity:1}

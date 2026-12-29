@@ -80,7 +80,7 @@ def eq_sos(hz,db,q):
     a=10**(db/40);w=2*np.pi*hz/SR;alpha=np.sin(w)/(2*q);c=np.cos(w)
     return np.array([[1+alpha*a,-2*c,1-alpha*a,1+alpha/a,-2*c,1-alpha/a]])/(1+alpha/a)
 
-def cadeia(x,fx,keys=None):
+def cadeia(x,fx,keys=None,curva_reverb=None):
     keys=keys or {}
     for e in fx:
         if not e["ativo"]:continue
@@ -99,7 +99,9 @@ def cadeia(x,fx,keys=None):
             aplicar_ganho(high,db);x+=high
         elif t in ("delay","reverb"):
             dry=x.copy();wet=p["mix"]
-            if not wet:continue
+            if t=="reverb" and curva_reverb:      # quantidade de reverb desenhada na automação
+                wet=np.interp(np.arange(len(x)),[q["ms"]*48 for q in curva_reverb],[q["valor"] for q in curva_reverb]).astype(np.float32)[:,None]
+            elif not wet:continue
             x*=1-wet
             if t=="delay":
                 step=round(p["ms"]*48)
@@ -109,7 +111,8 @@ def cadeia(x,fx,keys=None):
                       [(19,.42,False),(31,.29,True),(47,.21,False),(73,.16,True),(109,.10,False),(151,.07,True),(211,.04,False)]]
             for offset,g,swap in taps:
                 if 0<offset<len(x) and g:
-                    x[offset:]+=dry[:-offset,::-1] * (wet*g) if swap else dry[:-offset]*(wet*g)
+                    w=wet[offset:] if isinstance(wet,np.ndarray) else wet
+                    x[offset:]+=dry[:-offset,::-1]*(w*g) if swap else dry[:-offset]*(w*g)
         elif t=="limiter":
             ceiling=10**(p["ceiling_db"]/20)
             for i in range(0,len(x),65536):

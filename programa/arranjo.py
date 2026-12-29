@@ -23,7 +23,7 @@ MAX_TRACKS = 16
 MAX_CLIPS = 48
 MAX_HISTORY = 20
 MAX_POINTS = 256
-AUTO_PARAMS = {"ganho_db": (-60,12), "balanco": (-1,1)}
+AUTO_PARAMS = {"ganho_db": (-60,12), "balanco": (-1,1), "reverb": (0,1)}
 LOCK = threading.RLock()
 RENDER_LOCK = threading.Lock()
 ID = re.compile(r"[a-zA-Z0-9_-]{1,64}")
@@ -92,7 +92,7 @@ def aplicar_fader(x,track,clip_gain,start_frame):
         x[:,0]*=min(1,1-track["balanco"]);x[:,1]*=min(1,1+track["balanco"])
         return
     keys={k:(np.asarray([pt["ms"]*48 for pt in pts],dtype=np.int64),
-             np.asarray([pt["valor"] for pt in pts],dtype=np.float64)) for k,pts in curves.items()}
+             np.asarray([pt["valor"] for pt in pts],dtype=np.float64)) for k,pts in curves.items() if k!="reverb"}
     for i in range(0,len(x),65536):
         block=x[i:i+65536]
         samples=np.arange(start_frame+i,start_frame+i+len(block),dtype=np.int64)
@@ -160,7 +160,7 @@ def validar(out,projeto):
         bid=ident(bus.get("id"))
         if bid in bids or bid in ids:raise ValueError("Identificador de bus duplicado.")
         bids.add(bid)
-        bs.append({"id":bid,"nome":texto(bus.get("nome","Bus")) or "Bus","ganho_db":numero(bus.get("ganho_db",0),-60,12),
+        bs.append({"id":bid,"nome":texto(bus.get("nome","Bus")) or "Bus","ganho_db":numero(bus.get("ganho_db",0),-60,12),"balanco":numero(bus.get("balanco",0),-1,1),
                    "fx":FX.validar_cadeia(bus.get("fx",[]),ids)})
     for t,raw in zip(ts,tracks):
         route=raw.get("bus","")
@@ -309,7 +309,7 @@ def renderizar(ff,out,projeto,destino):
                 dest=np.zeros_like(mix) if route else mix
                 for tid in members:
                     dry=np.load(dry_files[tid],allow_pickle=False)
-                    FX.cadeia(dry,tracks[tid]["fx"],keys)
+                    FX.cadeia(dry,tracks[tid]["fx"],keys,tracks[tid]["automacao"].get("reverb"))
                     aplicar_fader(dry,tracks[tid],0,0)
                     dest+=dry
                     del dry
@@ -317,6 +317,7 @@ def renderizar(ff,out,projeto,destino):
                     bus=next(b for b in p["buses"] if b["id"]==route)
                     FX.cadeia(dest,bus["fx"],keys)
                     dest*=10**(bus["ganho_db"]/20)
+                    dest[:,0]*=min(1,1-bus["balanco"]);dest[:,1]*=min(1,1+bus["balanco"])
                     mix+=dest
                     del dest
         for url,info in sources.items():

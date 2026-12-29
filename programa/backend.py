@@ -741,7 +741,7 @@ def musica():
         for i, u in enumerate(dados["urls"]):
             BIB.add_som("Musica: " + (estilo[:28] or "sem titulo")
                         + (" v{}".format(i + 1) if len(dados["urls"]) > 1 else ""),
-                        u, tags=["musica", "gerada"], tipo="musica")
+                        u, tags=["musica", "gerada"], tipo="musica", source_metadata={"letra": letra})
         ep = GEP.registrar("compor", (letra or estilo)[:600], {"bpm": corpo.get("bpm"), "tom": corpo.get("key_scale") or "",
                                                                "ousadia": _num(d.get("ousadia"), 50), "fidelidade_estilo": _num(d.get("fidelidade_estilo"), 50),
                                                                "duracao": corpo.get("audio_duration"), "versoes": corpo.get("batch_size"),
@@ -768,7 +768,7 @@ def musica():
             break
     if url_final:
         BIB.add_som("Musica: " + (estilo[:28] or "sem titulo"), url_final,
-                    tags=["musica", "gerada"], tipo="musica")
+                    tags=["musica", "gerada"], tipo="musica", source_metadata={"letra": letra})
         return jsonify({"url": url_final, "bruto": dados})
     return jsonify({"erro": "O motor respondeu mas nao devolveu audio. "
                             "Resposta: {}".format(str(dados)[:200])}), 502
@@ -826,7 +826,7 @@ def _ace_edicao(d, task_type):
     for i, u in enumerate(dados.get("urls") or []):
         BIB.add_som("{}: {}".format(rot, (estilo[:24] or os.path.basename(src)))
                     + (" v{}".format(i + 1) if len(dados["urls"]) > 1 else ""),
-                    u, tags=["musica", task_type], tipo="musica")
+                    u, tags=["musica", task_type], tipo="musica", source_metadata={"letra": letra})
     ep = GEP.registrar("trocar_trecho" if task_type == "repaint" else "recriar_estilo", estilo or os.path.basename(src),
                        {k: v for k, v in corpo.items() if k in ("repainting_start", "repainting_end", "audio_cover_strength")},
                        _resolver_local(dados.get("url") or ""), conceitos=GEP._palavras_estilo(estilo), log=log)
@@ -1439,6 +1439,15 @@ def musica_status():
                     "url": ACE_STEP_URL})
 
 
+def _desligar_motor_musica(proc):
+    if proc.poll() is not None:
+        return
+    if os.name == "nt":
+        subprocess.run(["taskkill", "/PID", str(proc.pid), "/T", "/F"], capture_output=True, creationflags=subprocess.CREATE_NO_WINDOW)
+    else:
+        proc.terminate()
+
+
 @app.route("/api/ligar_musica", methods=["POST"])
 def ligar_musica():
     """Liga o servidor de API do ACE-Step (uv run acestep-api). Baixa modelos na 1a vez."""
@@ -1466,10 +1475,13 @@ def ligar_musica():
             env.setdefault("ACESTEP_LM_MODEL_PATH", "acestep-5Hz-lm-1.7B")
         env.setdefault("ACESTEP_LM_BACKEND", "pt")
     try:
-        flags = subprocess.CREATE_NEW_CONSOLE if os.name == "nt" else 0
-        subprocess.Popen(cmd, cwd=ACE_DIR, creationflags=flags, env=env)
-        return jsonify({"ok": True, "msg": "Ligando o motor... na 1a vez baixa os modelos "
-                        "(GBs). Acompanhe a janela que abriu. Pode levar minutos."})
+        # sem janela preta: o que o motor escreve vai para um arquivo, e ele desliga junto com o ORFEU
+        flags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
+        with open(os.path.join(OUT_DIR, "_motor_musica.log"), "ab") as saida:
+            proc = subprocess.Popen(cmd, cwd=ACE_DIR, creationflags=flags, env=env, stdin=subprocess.DEVNULL, stdout=saida, stderr=subprocess.STDOUT)
+        import atexit
+        atexit.register(_desligar_motor_musica, proc)
+        return jsonify({"ok": True, "msg": "Ligando o motor de musica. Pode levar alguns minutos."})
     except Exception as e:
         return jsonify({"erro": "Nao consegui ligar: {}".format(e)}), 500
 

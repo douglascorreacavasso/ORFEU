@@ -374,11 +374,13 @@ html[data-tema="suave"] .oe-inspector{background:var(--panel2)}
 <div class="overlay" id="overlay"><div class="modal" id="modal"></div></div>
 <div class="toasts" id="toasts"></div>
 
+<script src="/web/telas/config-som.js"></script>
 <script>
 /* 01/12: tema salvo (padrao suave) aplicado antes de tudo */
 (function(){ var t='neon', g='0'; try{ if(!localStorage.getItem('orfeu_tron_restaurado')){localStorage.setItem('orfeu_tema','neon');localStorage.setItem('orfeu_tron_restaurado','1')} t=localStorage.getItem('orfeu_tema')||'neon'; g=localStorage.getItem('orfeu_grande')||'0'; }catch(e){}
   document.documentElement.setAttribute('data-tema',t); document.documentElement.setAttribute('data-grande',g); })();
 </script>
+<link rel="stylesheet" href="/web/telas/base.css"><link rel="stylesheet" href="/web/telas/biblioteca.css"><link rel="stylesheet" href="/web/telas/musica.css"><link rel="stylesheet" href="/web/telas/estudio.css"><link rel="stylesheet" href="/web/telas/lote.css"><link rel="stylesheet" href="/web/telas/audios.css"><link rel="stylesheet" href="/web/telas/dj.css"><link rel="stylesheet" href="/web/telas/dj-editor.css"><link rel="stylesheet" href="/web/telas/dj-vivo.css"><link rel="stylesheet" href="/web/telas/beat.css"><link rel="stylesheet" href="/web/telas/asmr.css"><link rel="stylesheet" href="/web/telas/config.css">
 <link rel="stylesheet" href="/web/orfeu-dialog-r51.css"><script src="/web/orfeu-dialog-r51.js"></script>
 <script src="/web/hybrid-speech-r5.js"></script>
 <link rel="stylesheet" href="/web/hybrid-separation-r5.css"><script src="/web/hybrid-separation-r5.js"></script>
@@ -405,6 +407,9 @@ html[data-tema="suave"] .oe-inspector{background:var(--panel2)}
 <script src="/web/midi_studio.js"></script>
 <script src="/web/loops_studio.js"></script>
 <script src="/web/smr_studio.js"></script>
+<script src="/web/telas/base.js"></script>
+<script src="/web/telas/biblioteca.js"></script>
+<script src="/web/telas/musica.js"></script><script src="/web/telas/estudio-som.js"></script><script src="/web/telas/estudio.js"></script><script src="/web/telas/estudio-master.js"></script><script src="/web/telas/estudio-exportar.js"></script><script src="/web/telas/estudio-sint.js"></script><script src="/web/telas/lote.js"></script><script src="/web/telas/audios.js"></script><script src="/web/telas/audios-montagem.js"></script><script src="/web/telas/dj-som.js"></script><script src="/web/telas/dj-criar.js"></script><script src="/web/telas/dj.js"></script><script src="/web/telas/dj-editor.js"></script><script src="/web/telas/dj-mesa.js"></script><script src="/web/telas/dj-vivo.js"></script><script src="/web/telas/oficina.js"></script><script src="/web/telas/beat-som.js"></script><script src="/web/telas/beat.js"></script><script src="/web/telas/asmr-som.js"></script><script src="/web/telas/asmr-3d.js"></script><script src="/web/telas/asmr.js"></script><script src="/web/telas/asmr-bancada.js"></script><script src="/web/telas/config.js"></script>
 <script>
 /* =========================================================
    ORFEU FRONT-END v8 — camada de API + utilidades
@@ -2408,8 +2413,10 @@ SCREENS.clonagem={icon:'🧬',nome:'Clonagem'};
 SCREENS.roteiro=window.ORFEURoteiro;SCREENS.remixVersoesR5=window.ORFEURemixR5;
 SCREENS.bibliotecaR5=window.ORFEUBibliotecaR5;
 SCREENS.mineracaoR5=window.ORFEUMineracaoR5.mine;SCREENS.revisaoR5=window.ORFEUMineracaoR5.review;SCREENS.versoesR5=window.ORFEUVersoesR5;
+window.OFTelas.registrar(SCREENS);
 const ORDEM=['inicio','bibliotecaR5','mineracaoR5','revisaoR5','treino','compositor','versoesR5','roteiro','voz','clonagem','dj','beatbox','mixer'].concat(window.BANCADA_CODIGO?['codigo']:[]) .concat(['smr','lab','qualidade','video','biblioteca','motores','orquestrador']);
 function irPara(id){
+  id=window.OFTelas.destino(id);
   if(id!=='smr')window.ORFEUSMR?.stop();
   if(id!=='mixer'){window.ORFEUStopMixer?.();window.ORFEUArranjo?.stop();window.ORFEUMidi?.stop();window.ORFEULoops?.stop();}
   if(id!=='qualidade')window.ORFEUQualidade?.stopAudio();
@@ -2428,7 +2435,7 @@ function irPara(id){
   $$('.screen').forEach(s=>s.classList.remove('active'));
   scr.classList.add('active');
   initAll(scr);
-  if(SCREENS[id].init && (!scr.dataset.init || id==='biblioteca'||id==='inicio'||id==='bibliotecaR5'||id==='mineracaoR5'||id==='revisaoR5'||id==='versoesR5'||id==='remixVersoesR5')){ scr.dataset.init=1; try{ SCREENS[id].init(); }catch(e){ console.error(e); } }
+  if(SCREENS[id].init && (!scr.dataset.init || id==='biblioteca'||id==='inicio'||id==='bibliotecaR5'||id==='mineracaoR5'||id==='revisaoR5'||id==='versoesR5'||id==='remixVersoesR5'||SCREENS[id].of)){ scr.dataset.init=1; try{ SCREENS[id].init(); }catch(e){ console.error(e); } }
   if(id==='compositor')window.ORFEUMusicR5?.mount();
   if(id==='voz'){
     const tab=scr.querySelector('[data-voztab="'+(navId==='clonagem'?'clonar':'texto')+'"]');
@@ -2442,11 +2449,11 @@ function irPara(id){
     if(title)title.textContent=navId==='dj'?'Mesa DJ':navId==='beatbox'?'Beatbox e sequenciador':'Bancada de música em código';
     if(navId==='beatbox'){const bank=scr.querySelector('#dj-banco');if(bank)bank.value='boca';}
   }
-  window.telaAtualOrfeu=id;window.ORFEUFlow?.visit(navId);window.ORFEUStudioR5?.visit(id);window.ORFEUPerformanceR5?.visit(navId); if(window.TOUR_ORFEU && window.ORFEUSessao.getVisual('orfeu_tour_off')==='0') window.TOUR_ORFEU.primeiraVez(id);   // 01/12: passo a passo em balões
+  window.telaAtualOrfeu=id;window.OFTelas.aberta(navId);window.ORFEUFlow?.visit(navId);window.ORFEUStudioR5?.visit(id);window.ORFEUPerformanceR5?.visit(navId); if(window.TOUR_ORFEU && window.ORFEUSessao.getVisual('orfeu_tour_off')==='0') window.TOUR_ORFEU.primeiraVez(id);   // 01/12: passo a passo em balões
 }
 window.irPara=irPara;
-function abrirEditorAudio(item){if(!item?.url){toast('Selecione um áudio','err');return;}irPara('compositor');window.ORFEditor.open({url:item.url,titulo:item.titulo||item.nome||'Áudio',estilo:item.estilo||'',letra:item.letra||''},true);}
-function referenciaCompositor(item){irPara('compositor');document.querySelector('#cmp-layout')?.classList.remove('editing');document.querySelector('#cmp-editor').hidden=true;window.ORFEditor.stop();window.ORFReferences.open(item);}
+function abrirEditorAudio(item){if(!item?.url){toast('Selecione um áudio','err');return;}window.OFTelas.tecnica('compositor');window.ORFEditor.open({url:item.url,titulo:item.titulo||item.nome||'Áudio',estilo:item.estilo||'',letra:item.letra||''},true);}
+function referenciaCompositor(item){window.OFTelas.tecnica('compositor');document.querySelector('#cmp-layout')?.classList.remove('editing');document.querySelector('#cmp-editor').hidden=true;window.ORFEditor.stop();window.ORFReferences.open(item);}
 
 function montarNav(){
  const main=[['compositor','Músicas'],['roteiro','Áudios'],['dj','DJ'],['beatbox','Beatbox'],['smr','ASMR']];
@@ -2493,7 +2500,8 @@ $('#btn-config').onclick=()=>{modal(`<div class="modal-h">⚙ Configurações <s
 
 /* BOOT */
 montarNav();
-irPara('bibliotecaR5');
+window.OF.iniciar();
+irPara(window.OFConfig.inicial());
 atualizarSysmini();
 setInterval(atualizarSysmini,8000);
 

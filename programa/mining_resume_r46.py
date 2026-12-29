@@ -81,11 +81,25 @@ def cached(adapter,source_id,operation):
         return {**adapter.verify(d,req),'reused':True}
     return None
 
+RETRY_REASONS=('worker_resource_guard','worker_timeout','host_restarted')
+def worker_alive(st):
+    """O processo do trecho pode sobreviver ao programa; o número reaproveitado por outro processo não conta."""
+    import psutil
+    if st.get('state')=='timeout' or not st.get('pid'):return False
+    try:return psutil.Process(st['pid']).create_time()<=st.get('heartbeat',0)
+    except psutil.Error:return False
+
 def resource_failure(adapter,source_id,operation):
     key,req,d=request_for(adapter,source_id,operation)
     if not d.is_dir():return None
     if json.loads(owned(d/'request.json',d).read_bytes())!=req:raise ValueError('retry provenance mismatch')
     st=adapter.state(key)
+    if (d/'worker-result.json').exists() or any((d/'result').rglob('receipt.json')):return None
+    if st.get('state')=='timeout' or (st.get('state')=='interrupted' and st.get('reason')=='host restarted; no running claim'):
+        # O tempo acabou ou o programa fechou no meio do trecho: não há resultado, então vale tentar de novo.
+        if worker_alive(st):return None
+        log=owned(d/'worker.log',d)
+        return (key,req,d,st,log) if log.is_file() else None
     if st.get('state')!='blocked' or st.get('actual_worker_alive') is not False:return None
     if st.get('reason') not in ('Unavailable','RuntimeError','resource_guard'):return None
     log=owned(d/'worker.log',d)
@@ -106,7 +120,7 @@ def verify_retry_history(adapter,key):
         receipt=owned(d/'retry-archive-receipt.json',d)
         if not receipt.is_file():raise ValueError('incomplete resource archive; review required')
         evidence=json.loads(receipt.read_bytes())
-        if evidence.get('job')!=key or evidence.get('reason')!='worker_resource_guard':raise ValueError('archive provenance')
+        if evidence.get('job')!=key or evidence.get('reason') not in RETRY_REASONS:raise ValueError('archive provenance')
         for name,field in [('status.json','status_sha256'),('request.json','request_sha256'),('worker.log','worker_log_sha256')]:
             if sha(owned(d/name,d))!=evidence[field]:raise ValueError('archive hash changed')
 
@@ -126,7 +140,7 @@ def archive_resource_failure(adapter,source_id,operation,max_attempts=2):
         target=hist/('attempt-'+uuid.uuid4().hex);owned(target,hist)
         # Exact same-volume move of an immutable failed directory, never delete or overwrite.
         if d.resolve().parent!=adapter.jobs.resolve() or d.name!=key or target.exists():raise ValueError('retry archive target')
-        evidence={'job':key,'attempt':len(previous)+1,'status_sha256':sha(d/'status.json'),'request_sha256':sha(d/'request.json'),'worker_log_sha256':sha(log),'reason':'worker_resource_guard','preserved_at':time.time()}
+        evidence={'job':key,'attempt':len(previous)+1,'status_sha256':sha(d/'status.json'),'request_sha256':sha(d/'request.json'),'worker_log_sha256':sha(log),'reason':{'timeout':'worker_timeout','interrupted':'host_restarted'}.get(st.get('state'),'worker_resource_guard'),'preserved_at':time.time()}
         d.rename(target)
         with (target/'retry-archive-receipt.json').open('xb') as out:out.write(canon(evidence))
         return True
