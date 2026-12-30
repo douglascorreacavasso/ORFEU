@@ -48,7 +48,7 @@ class Tech:
 
 class ResumeTests(unittest.TestCase):
     def setUp(self):
-        self.tmp=tempfile.TemporaryDirectory(prefix='orfeu-r46-noise-',ignore_cleanup_errors=True);self.root=Path(self.tmp.name)
+        self.tmp=tempfile.TemporaryDirectory(prefix='orfeu-r46-noise-',ignore_cleanup_errors=True);self.root=Path(self.tmp.name).resolve()
         self.media=self.root/'gerados';self.media.mkdir();(self.root/'dados_aprendizado').mkdir();self.jobs=self.root/'jobs';self.jobs.mkdir()
         self.source=self.media/'noise.wav';noise=np.random.default_rng(46).uniform(-.02,.02,size=(RATE*10,CHANNELS)).astype('float32')
         sf.write(self.source,noise,RATE,subtype='FLOAT');self.key=sha(self.source);self.work=self.media/('.r15-'+self.key);self.work.mkdir()
@@ -115,7 +115,7 @@ class ResumeTests(unittest.TestCase):
         import types
         self.extra=tempfile.TemporaryDirectory(prefix='orfeu-split-storage-',ignore_cleanup_errors=True)
         self.addCleanup(self.extra.cleanup)
-        self.dest=Path(self.extra.name)/'artifacts'
+        self.dest=Path(self.extra.name).resolve()/'artifacts'
         (self.root/'orfeu_dados.json').write_text('{"schema":1}')
         self.storage_disk=patch('mining_storage.shutil.disk_usage',return_value=types.SimpleNamespace(free=40*2**30))
         self.storage_disk.start();self.addCleanup(self.storage_disk.stop)
