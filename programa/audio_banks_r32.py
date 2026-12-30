@@ -1,3 +1,4 @@
+from mining_storage import generated
 """Typed banks and retained profile feedback; progress comes only from receipts."""
 import hashlib,json,math,os,re,secrets,sqlite3,time
 from pathlib import Path
@@ -25,8 +26,8 @@ def connect(root):
     c=sqlite3.connect(path,timeout=30);c.execute('PRAGMA foreign_keys=ON');c.executescript(SCHEMA);return c
 def safe_audio(root,url):
     if not isinstance(url,str) or not re.fullmatch(r'/gerados/[^/\\?#]+\.(wav|mp3|flac|ogg|opus|m4a|aac|aiff?|wma|mp4|webm)',url,re.I):raise ValueError('Local audio required')
-    d=Path(root)/'gerados'; p=d/Path(url).name
-    if p.is_symlink() or not p.is_file() or p.resolve().parent!=d.resolve():raise ValueError('Local file invalid')
+    p=generated(root,Path(url).name)
+    if not p.is_file():raise ValueError('Local file invalid')
     return p
 def ingest(root,job,receipt,bank_root=None):
     """Only verified mining results. No instrument or identity inferred from separation labels."""

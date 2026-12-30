@@ -84,6 +84,7 @@ REP.reparo_silencioso()  # auto-repara pastas/dados quebrados ao iniciar
 
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
 from data_root import root_for
+from mining_storage import generated as generated_mining
 DATA_ROOT = str(root_for(APP_DIR))
 WEB_DIR = os.path.join(APP_DIR, "web")
 OUT_DIR = os.path.join(DATA_ROOT, "gerados")
@@ -174,7 +175,11 @@ def web(f):
 
 @app.route("/gerados/<path:f>")
 def gerados(f):
-    return send_from_directory(OUT_DIR, f)
+    try:
+        p=generated_mining(DATA_ROOT,f)
+        if p.is_file():return send_from_directory(str(p.parent),p.name)
+    except ValueError:pass
+    return jsonify({"erro":"Arquivo nao encontrado."}),404
 
 
 @app.route("/api/baixar")
@@ -192,13 +197,11 @@ def baixar():
     nome_custom = (request.args.get("nome") or "").strip()
     norm = request.args.get("norm") in ("1", "true", "sim")
     nome = os.path.basename(rel)
-    caminho = os.path.join(OUT_DIR, nome)
-    if not os.path.exists(caminho):
-        alt = os.path.join(OUT_DIR, rel.replace("/gerados/", "").lstrip("/"))
-        if os.path.exists(alt):
-            caminho, nome = alt, os.path.basename(alt)
-        else:
-            return jsonify({"erro": "Arquivo nao encontrado."}), 404
+    try:
+        p=generated_mining(DATA_ROOT,rel.replace('/gerados/','').lstrip('/'))
+        if not p.is_file():raise ValueError('not file')
+        caminho,nome=str(p),p.name
+    except ValueError:return jsonify({"erro":"Arquivo nao encontrado."}),404
     precisa_converter = fmt in ("mp3", "flac", "ogg", "wav") and (
         not nome.lower().endswith("." + fmt) or norm or bitrate)
     if precisa_converter:
@@ -1827,6 +1830,11 @@ def _resolver_local(url):
     rel = url.replace("\\", "/").lstrip("/")
     if rel.startswith("gerados/"):
         rel = rel[len("gerados/"):]
+    if url.replace('\\','/').lstrip('/').startswith('gerados/'):
+        try:
+            mining=generated_mining(DATA_ROOT,rel)
+            return str(mining) if mining.is_file() else ''
+        except ValueError:return ''
     for cand in (os.path.join(OUT_DIR, rel), os.path.join(OUT_DIR, os.path.basename(rel)),
                  os.path.join(DATA_ROOT, url.lstrip("/"))):
         cand = os.path.realpath(cand)

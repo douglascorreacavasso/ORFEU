@@ -1,3 +1,4 @@
+from mining_storage import directory as storage_job_dir
 """Optional R47 technical observation sidecar; never blocks or changes R46 results.
 
 Run after native mining receipt is finalized. No transformation, synthesis, identity,
@@ -124,7 +125,8 @@ def segment_context(work,rec,row,i,decoded,adapter):
     if dem.get('files')!=row.get('files') or set(dem['files'])!={k+'.wav' for k in LABELS} or dem.get('instrument_identity_confirmed') is not False:
         raise ValueError('exact six estimated tracks are required')
     key=digest({'source_sha256':row['sha256'],'operation':'demucs','worker':WORKER_PINS['separation_worker.py']})
-    rd=owned(adapter.jobs/key/'result'/('separation-'+dem['id']),adapter.jobs)
+    jobdir=storage_job_dir(adapter,key)
+    rd=owned(jobdir/'result'/('separation-'+dem['id']),jobdir.parent)
     items={k:{'path':str(owned(rd/(k+'.wav'),rd)),'sha256':dem['files'][k+'.wav']} for k in LABELS}
     return p,rd,items
 

@@ -31,12 +31,17 @@ class Router:
         raise Unavailable('motor desconhecido')
 class SourceRegistry:
     """Only trusted owner-authorized register() at orchestration boundary; never from HTTP."""
-    def __init__(self,root):
-        self.root=Path(root).resolve();self.rows={}
+    def __init__(self,root,additional_roots=()):
+        self.root=Path(root).resolve();self.roots=(self.root,*tuple(Path(p).resolve() for p in additional_roots));self.rows={}
+    def source_root(self,p):
+        p=Path(p).resolve()
+        matches=[r for r in self.roots if p.is_relative_to(r)]
+        if len(matches)!=1:raise ValueError('fonte fora do escopo')
+        return matches[0]
     def register(self,source_id,path,expected_sha,authorized=False):
         if authorized is not True or not isinstance(source_id,str) or re.fullmatch('[A-Za-z0-9_-]{1,80}',source_id) is None:raise ValueError('autorizacao/ID invalido')
         raw=Path(path);p=raw.resolve()
-        if not p.is_relative_to(self.root) or raw.is_symlink() or p.suffix.lower() not in ('.wav','.flac') or not p.is_file() or sha(p)!=expected_sha:raise ValueError('fonte fora do escopo/hash divergente')
+        if self.source_root(p) is None or raw.is_symlink() or p.suffix.lower() not in ('.wav','.flac') or not p.is_file() or sha(p)!=expected_sha:raise ValueError('fonte fora do escopo/hash divergente')
         item={'path':p,'sha':expected_sha,'size':p.stat().st_size,'mtime':p.stat().st_mtime_ns}
         if source_id in self.rows and self.rows[source_id]!=item:raise ValueError('ID conflitante')
         self.rows[source_id]=item
@@ -44,7 +49,7 @@ class SourceRegistry:
         row=self.rows.get(source_id)
         if row is None:raise ValueError('fonte nao autorizada')
         p=row['path'];s=p.stat()
-        if not p.resolve().is_relative_to(self.root) or (s.st_size,s.st_mtime_ns)!=(row['size'],row['mtime']) or sha(p)!=row['sha']:raise ValueError('fonte alterada')
+        if self.source_root(p) is None or (s.st_size,s.st_mtime_ns)!=(row['size'],row['mtime']) or sha(p)!=row['sha']:raise ValueError('fonte alterada')
         return row
 class Service:
     def __init__(self,registry,out_dir,router):

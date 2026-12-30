@@ -1,3 +1,4 @@
+from mining_storage import generated
 """R50: local catalog credits and vocal reference associations, never biometric identity."""
 import hashlib, json, re, secrets, sqlite3, time, unicodedata
 from pathlib import Path
@@ -76,9 +77,9 @@ class Store:
   with closing(self.connect()) as c:
    for row in rows.values():
     for r in c.execute('SELECT payload,url,id FROM metadata_receipt WHERE source_sha=? ORDER BY rowid DESC',(row['source_sha256'],)):
-     z=json.loads(r['payload']);path=self.root/'gerados'/r['url'].rsplit('/',1)[1]
-     try:st=path.stat()
-     except OSError:continue
+     z=json.loads(r['payload'])
+     try:path=generated(self.root,r['url'].rsplit('/',1)[1]);st=path.stat()
+     except (OSError,ValueError):continue
      if r['url'] not in row['urls'] or st.st_size!=z.get('source_size') or st.st_mtime_ns!=z.get('source_mtime_ns'):continue
      for item in z['entries']:
       e=entity(item['kind'],item['label']);p=candidate(row['source_sha256'],e,item['kind'] if item['kind']!='group' else 'unknown','embedded_metadata',{'receipt':r['id'],'field':item['field']})
@@ -87,8 +88,8 @@ class Store:
   return rows
  def observe_source(self,url,key):
   if not safe_url(url) or not HEX.fullmatch(str(key)):raise ValueError('source')
-  p=self.root/'gerados'/url.rsplit('/',1)[1]
-  if not p.is_file() or p.is_symlink() or p.resolve().parent!=(self.root/'gerados').resolve():raise ValueError('local original')
+  p=generated(self.root,url.rsplit('/',1)[1])
+  if not p.is_file():raise ValueError('local original')
   st=p.stat()
   with closing(self.connect()) as c:
    for rec in c.execute('SELECT payload,id FROM metadata_receipt WHERE source_sha=? AND url=? ORDER BY rowid DESC',(key,url)):
@@ -116,9 +117,9 @@ class Store:
    for row in rows.values():
     row['metadata_state']='not_scanned'
     for r in c.execute('SELECT payload,url,id FROM metadata_receipt WHERE source_sha=? ORDER BY rowid DESC',(row['source_sha256'],)):
-     z=json.loads(r['payload']);path=self.root/'gerados'/r['url'].rsplit('/',1)[1]
-     try:st=path.stat()
-     except OSError:continue
+     z=json.loads(r['payload'])
+     try:path=generated(self.root,r['url'].rsplit('/',1)[1]);st=path.stat()
+     except (OSError,ValueError):continue
      if r['url'] not in row['urls'] or st.st_size!=z.get('source_size') or st.st_mtime_ns!=z.get('source_mtime_ns'):continue
      row['metadata_state']=z['state'];row['metadata_receipt_sha256']=r['id']
      for item in z['entries']:
@@ -144,8 +145,9 @@ class Store:
   # Only current registered local content is eligible; one hash per selected source.
   if not row['urls']:raise ValueError('no source')
   for u in row['urls']:
-   p=self.root/'gerados'/u.rsplit('/',1)[1]
-   if not p.is_symlink() and p.is_file() and p.resolve().parent==(self.root/'gerados').resolve() and file_sha(p)==row['source_sha256']:return
+   try:p=generated(self.root,u.rsplit('/',1)[1])
+   except (OSError,ValueError):continue
+   if p.is_file() and file_sha(p)==row['source_sha256']:return
   raise ValueError('local source no longer matches verified SHA')
  def event(self,c,old,p,state,reason):
   if state not in STATES:raise ValueError('state')

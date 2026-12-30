@@ -28,7 +28,8 @@ def register_visual(app, qa=False):
             resource={'cpu_percent':round(psutil.cpu_percent(interval=.1),1),'ram_percent':round(vm.percent,1),'available_gib':round(vm.available/2**30,2),'sampled_at':time.time(),'gpu_percent':None}
         except Exception:pass
         backup_items=[{'name':x['nome'],'bytes':x['bytes'],'integrity':'not verified in list'} for x in listar(root)]
-        return jsonify({'data_root':str(root.resolve()),'generated_root':str((root/'gerados').resolve()),'app_root':str(__import__('pathlib').Path(__file__).resolve().parent),'paths':{k:str((root/k).resolve()) for k in ('dados_aprendizado','gerados','uploads','processed','vozes_clonadas')},'config':{k:conf.get(k) for k in ('qualidade','formato_padrao','previa_ao_vivo','motores_off')},'active':sum(x.get('estado') in ('rodando','fila') for x in jobs),'backups':len(backup_items),'backup_items':backup_items,'resource':resource,'preview':qa or os.getenv('ORFEU_R5_PREVIEW')=='1','scope':'current authorized local root'})
+        from mining_storage import status as mining_storage_status
+        return jsonify({'mining_storage':mining_storage_status(root),'data_root':str(root.resolve()),'generated_root':str((root/'gerados').resolve()),'app_root':str(__import__('pathlib').Path(__file__).resolve().parent),'paths':{k:str((root/k).resolve()) for k in ('dados_aprendizado','gerados','uploads','processed','vozes_clonadas')},'config':{k:conf.get(k) for k in ('qualidade','formato_padrao','previa_ao_vivo','motores_off')},'active':sum(x.get('estado') in ('rodando','fila') for x in jobs),'backups':len(backup_items),'backup_items':backup_items,'resource':resource,'preview':qa or os.getenv('ORFEU_R5_PREVIEW')=='1','scope':'current authorized local root'})
     from hybrid_desktop_r5 import register_desktop
     register_desktop(app,root)
     from mining_pipeline_r15 import register as register_mining_pipeline

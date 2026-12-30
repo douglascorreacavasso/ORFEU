@@ -1,3 +1,4 @@
+from mining_storage import work as storage_work, directory as storage_job_dir, generated, ensure_free
 """R15 explicit local-source mining. Technical receipts are not products.
 Only analysis/estimated separation of a selected imported original; no training,
 voice identity, cloning, generation, external fetch or automatic processing.
@@ -132,8 +133,14 @@ class Pipeline:
             except Exception:stable_wait()
             if time.monotonic()>deadline_job:
                 raise TimeoutError('Tempo maximo de tarefa integral excedido; original preservado.')
-            check_disk(self.root,self.adapter.jobs)
+            try:
+                check_disk(work.parent,self.adapter.jobs);ensure_free(self.root,self.root,work.parent,self.adapter.jobs)
+            except OSError as e:raise ResourceHold(str(e)) from e
         try:
+            try:work=storage_work(self.root,key,required=prior is not None)
+            except (OSError,ValueError) as e:
+                if prior is not None:raise ResourceHold(str(e)) from e
+                raise
             self.q.add(self.jobs[key]['url'],self.jobs[key]['title'],key)
             deadline=time.monotonic()+900
             while True:
@@ -146,8 +153,10 @@ class Pipeline:
                 time.sleep(.2)
             tech=row['metrics']
             duration=expected_duration(tech)
-            reserve=reserve_space(self.root,self.adapter.jobs,duration)
-            work=self.root/'gerados'/('.r15-'+key)
+            try:
+                reserve=reserve_space(work.parent,self.adapter.jobs,duration)
+                ensure_free(self.root,self.root,work.parent,self.adapter.jobs)
+            except OSError as e:raise ResourceHold(str(e)) from e
             def on_segment(ch,done,total):
                 h=ch['sha256'];source_id='r15-'+h[:50]
                 if source_id in self.adapter.registry.rows:self.adapter.registry.get(source_id)
@@ -203,7 +212,7 @@ class Pipeline:
                 check();r=verified_segment(self.adapter,ch['source_id'],'demucs',stable_wait);record(i,'demucs',r)
                 if not r.get('source_preserved') or r.get('instrument_identity_confirmed') is not False or set(r['files'])!={x+'.wav' for x in LABELS}:raise ValueError('Contrato de estimativa inválido.')
                 job_id=digest({'source_sha256':ch['sha256'],'operation':'demucs','worker':__import__('separation_external_adapter').WORKER_PINS['separation_worker.py']})
-                directory=self.adapter.jobs/job_id/'result'/('separation-'+r['id'])
+                directory=storage_job_dir(self.adapter,job_id)/'result'/('separation-'+r['id'])
                 ch.update(separation_receipt_sha256=r['receipt_sha256'],result_dir=str(directory),files=r['files'],residual=r.get('sum_residual_rms'))
                 if i+1>=prior_dem:self.state(key,completed_segments=i+1)
             check()
@@ -215,7 +224,9 @@ class Pipeline:
                 rms,assembled_cov=assemble_stream(chunks,info.frames,label,tmp,check)
                 if assembled_cov['written_frames']!=info.frames:raise ValueError('Estimativa integral incompleta.')
                 if rms>1e-5:
-                    target=self.root/'gerados'/('estimativa-r15-'+key[:24]+'-'+label+'.wav')
+                    name='estimativa-r15-'+key[:24]+'-'+label+'.wav'
+                    target=work.parent/name
+                    if generated(self.root,name,required=False).exists():raise ValueError('Artefato de destino ja existe; sem sobrescrita.')
                     if target.exists():raise ValueError('Artefato de destino ja existe; sem sobrescrita.')
                     out_info=sf.info(tmp);h=sha(tmp)
                     products.append({'url':'/gerados/'+target.name,'label':label,'title':title+' - '+self.jobs[key]['title'],'sha256':h,'rms':rms,'duration_s':out_info.duration,'frames':out_info.frames,'type':'voz' if label=='vocals' else 'instrumento'})
@@ -311,7 +322,7 @@ class Pipeline:
         # R47 auxiliary failure must never invalidate already published R46 estimates.
         try:
             from mining_observations_r47 import scan
-            work=self.root/'gerados'/('.r15-'+key)
+            work=storage_work(self.root,key)
             from threadpoolctl import threadpool_limits
             with threadpool_limits(limits=1):
                 result=scan(work,key,path,self.jobs[key],self.adapter,progress=lambda **fields:self.state(key,**fields),available=self.folga_medidas)
@@ -323,7 +334,7 @@ class Pipeline:
         try:
             from mining_observations_r48 import scan_r48
             from threadpoolctl import threadpool_limits
-            work=self.root/'gerados'/('.r15-'+key)
+            work=storage_work(self.root,key)
             with threadpool_limits(limits=1):
                 result=scan_r48(work,key,path,self.jobs[key],self.adapter,progress=lambda **fields:self.state(key,**fields),available=self.folga_medidas)
             self.state(key,**result,r48_error=None)
@@ -334,7 +345,7 @@ class Pipeline:
                 raise ValueError('technical integrity review required before graph projection')
             # Only verified receipts are projected, no training or identity claim.
             from dsp_observation_graph import record_graph
-            work=self.root/'gerados'/('.r15-'+key)
+            work=storage_work(self.root,key)
             self.state(key,dsp_graph_global_status=record_graph(self.root,work,key),dsp_graph_error=None)
         except Exception as e:
             self.state(key,dsp_graph_error=type(e).__name__+': '+str(e)[:140])
@@ -375,7 +386,7 @@ class Pipeline:
             j=self.jobs.get(key)
             if not j or j['state']!='awaiting_validation':raise ValueError('Sem resultados aguardando aprovação.')
             if sha(self.q.source(j['url']))!=key:raise ValueError('Original alterado.')
-            rec=json.loads((self.root/'gerados'/('.r15-'+key)/'pipeline-receipt.json').read_text(encoding='utf8'))
+            rec=json.loads((storage_work(self.root,key)/'pipeline-receipt.json').read_text(encoding='utf8'))
             if rec['receipt_sha256']!=digest({k:v for k,v in rec.items() if k!='receipt_sha256'}) or rec['receipt_sha256']!=j['receipt_sha256']:raise ValueError('Recibo divergente.')
             products=list(j['products'])
         # No pipeline lock while taking catalog lock (catalog status calls pipeline.status).

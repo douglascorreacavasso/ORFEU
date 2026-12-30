@@ -1,3 +1,4 @@
+from mining_storage import generated
 # -*- coding: utf-8 -*-
 """Biblioteca do ORFEU segundo a regra do dono (28/12/2026).
 
@@ -94,7 +95,7 @@ class Biblioteca:
                 raise ValueError("A prévia expirou. Prepare de novo.")
             return p
         if isinstance(url, str) and LOCAL.match(url):
-            p = self.gerados / url.rsplit("/", 1)[1]
+            p = generated(self.raiz,url.rsplit("/", 1)[1])
         else:
             m = re.match(r"^/api/r53/voz/(v-[0-9a-f]{32})/([a-z-]{2,5})/([0-9a-f]{64})\.wav$", str(url))
             if m:
@@ -105,7 +106,7 @@ class Biblioteca:
             if not m:
                 raise ValueError("Endereço inválido.")
             return self._caminho_entrada(m.group(1))
-        if p.is_symlink() or not p.is_file() or p.resolve().parent != self.gerados.resolve():
+        if p.is_symlink() or not p.is_file():
             raise ValueError("Arquivo não encontrado.")
         return p
 

@@ -1,3 +1,4 @@
+from mining_storage import locate_in_roots, source_root
 """Frozen-safe external runtime adapter. Host never imports torch/demucs/ONNX."""
 import os,json,hashlib,threading,time,subprocess,sys,concurrent.futures,queue
 from pathlib import Path
@@ -19,12 +20,15 @@ class SemServidor(RuntimeError):pass
 def valid(p,h):
     return p.is_file() and not p.is_symlink() and sha(p)==h
 class Adapter:
-    def __init__(self,registry,jobs_root,worker_dir,runtime_root):
+    def __init__(self,registry,jobs_root,worker_dir,runtime_root,legacy_jobs=None):
         self.registry=registry;self.jobs=Path(jobs_root).resolve(strict=True);self.worker=Path(worker_dir).resolve(strict=True);self.venv=Path(runtime_root).resolve(strict=True)
-        if self.jobs.is_relative_to(registry.root) or registry.root.is_relative_to(self.jobs):raise ValueError("separate output root")
+        self.job_roots=tuple(dict.fromkeys([Path(legacy_jobs).resolve()] if legacy_jobs is not None else []))+(() if legacy_jobs is not None and Path(legacy_jobs).resolve()==self.jobs else (self.jobs,))
+        if any(j.is_relative_to(r) or r.is_relative_to(j) for j in self.job_roots for r in getattr(registry,'roots',(registry.root,))):raise ValueError("separate output root")
         self.runpath=self.venv/"Scripts/python.exe"
         self.lock=threading.RLock();self.pool=concurrent.futures.ThreadPoolExecutor(max_workers=1,thread_name_prefix="orfeu-separation");self.futures={}
         self.servidor=None;self.sem_servidor=False
+    def job_dir(self,key):
+        return locate_in_roots(self.job_roots,key,required=False)
     def status(self):
         en=os.getenv("ORFEU_HYBRID_SEPARATION")=="1"
         pinned=en and all(valid(self.worker/n,h) for n,h in WORKER_PINS.items()) and all(valid(self.venv/n,h) for n,h in RUNTIME_PINS.items())
@@ -33,7 +37,7 @@ class Adapter:
         return {"schema":"orfeu.hybrid.separation-status/1","enabled":en,"vad_local":vad,"demucs_local":dem,"device":"cpu","external_runtime_pinned":bool(pinned),"runtime_version_checked_in_worker":True,"manual_fallback":"Selecao manual A/B/E existente, sem inventar stems.","scope":"Disponibilidade de arquivos pinados, runtime verificado na tarefa; nao certifica qualidade."}
     def state(self,job_id):
         if not isinstance(job_id,str) or len(job_id)!=64 or any(c not in "0123456789abcdef" for c in job_id):raise ValueError("job id")
-        d=self.jobs/job_id
+        d=self.job_dir(job_id)
         if d.is_symlink():raise ValueError("job symlink")
         r=json.loads((d/"status.json").read_bytes())
         # No fake running after server restart.
@@ -57,8 +61,8 @@ class Adapter:
         if confirmed is not True or operation not in ("vad","demucs"):raise ValueError("confirmed authorized analysis")
         if not self.status()[operation+"_local"]:raise Unavailable("runtime/checkpoint unavailable")
         row=self.registry.get(source_id); key=hashlib.sha256(canon({"source_sha256":row["sha"],"operation":operation,"worker":WORKER_PINS["separation_worker.py"]})).hexdigest()
-        d=self.jobs/key
-        req={"schema":1,"id":key,"source_id":source_id,"source_root":str(self.registry.root),"source_path":str(row["path"]),"source_sha256":row["sha"],"operation":operation,"confirmed":True}
+        d=self.job_dir(key)
+        req={"schema":1,"id":key,"source_id":source_id,"source_root":str(source_root(self.registry,row['path'])),"source_path":str(row["path"]),"source_sha256":row["sha"],"operation":operation,"confirmed":True}
         with self.lock:
             if key in self.futures and not self.futures[key].done():return key
             if d.exists():
@@ -146,11 +150,11 @@ class Adapter:
             state("blocked",actual_worker_alive=False,reason=type(ex).__name__)
     def run(self,source_id,operation,confirmed):
         row=self.registry.get(source_id);key=hashlib.sha256(canon({"source_sha256":row["sha"],"operation":operation,"worker":WORKER_PINS["separation_worker.py"]})).hexdigest()
-        reused=(self.jobs/key/"status.json").is_file() and self.state(key)["state"]=="completed"
+        reused=(self.job_dir(key)/"status.json").is_file() and self.state(key)["state"]=="completed"
         job=self.submit(source_id,operation,confirmed)
         f=self.futures.get(job)
         if f is not None:f.result(timeout=750)
-        d=self.jobs/job;req=json.loads((d/"request.json").read_bytes())
+        d=self.job_dir(job);req=json.loads((d/"request.json").read_bytes())
         if self.state(job)["state"]!="completed":raise Unavailable("worker blocked; see job status")
         return {**self.verify(d,req),"reused":reused}
 def register(app,adapter):

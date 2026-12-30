@@ -1,3 +1,4 @@
+from mining_storage import output_root
 """Local opt-in external separation jobs; no ingestion, media scan or auto-run."""
 import os,pathlib,json,re
 from ops_review_desktop_r5 import flags
@@ -9,11 +10,12 @@ def register_separation(app,root,service):
     try:
         if not p.is_file() or p.is_symlink() or p.stat().st_size>16384:return None
         cfg=json.loads(p.read_text(encoding="utf-8-sig"));rt=pathlib.Path(cfg["python"]).parent.parent
-        out=root/"hybrid_separation_jobs"
-        if out.is_symlink() or out.resolve().parent!=root:raise ValueError("output")
-        out.mkdir(exist_ok=True)
+        legacy=root/"hybrid_separation_jobs"
+        if legacy.is_symlink() or legacy.resolve().parent!=root:raise ValueError("output")
+        legacy.mkdir(exist_ok=True)
+        out=output_root(root,'hybrid_separation_jobs')
         worker=pathlib.Path(__file__).resolve().parent/"separation_worker_src"
-        adapter=Adapter(service.registry,out,worker,rt)
+        adapter=Adapter(service.registry,out,worker,rt,legacy_jobs=legacy)
         os.environ["ORFEU_HYBRID_SEPARATION"]="1"
         # Register exact sidecar handlers on a temporary Flask map to avoid generic
         # endpoint names (status/run/job) colliding with the canonical backend.
@@ -40,7 +42,7 @@ def register_separation(app,root,service):
             try:
                 state=adapter.state(job)
                 if state["state"]=="completed":
-                    d=adapter.jobs/job;req=json.loads((d/"request.json").read_bytes());state["receipt"]=adapter.verify(d,req)
+                    d=adapter.job_dir(job);req=json.loads((d/"request.json").read_bytes());state["receipt"]=adapter.verify(d,req)
                 return jsonify(state)
             except (ValueError,OSError,Unavailable,KeyError):return jsonify(error="job unavailable"),422
         return adapter

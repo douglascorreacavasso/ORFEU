@@ -48,7 +48,7 @@ class Tech:
 
 class ResumeTests(unittest.TestCase):
     def setUp(self):
-        self.tmp=tempfile.TemporaryDirectory(prefix='orfeu-r46-noise-',ignore_cleanup_errors=True);self.root=Path(self.tmp.name)
+        self.tmp=tempfile.TemporaryDirectory(prefix='orfeu-r46-noise-',ignore_cleanup_errors=True);self.root=Path(self.tmp.name).resolve()
         self.media=self.root/'gerados';self.media.mkdir();(self.root/'dados_aprendizado').mkdir();self.jobs=self.root/'jobs';self.jobs.mkdir()
         self.source=self.media/'noise.wav';noise=np.random.default_rng(46).uniform(-.02,.02,size=(RATE*10,CHANNELS)).astype('float32')
         sf.write(self.source,noise,RATE,subtype='FLOAT');self.key=sha(self.source);self.work=self.media/('.r15-'+self.key);self.work.mkdir()
@@ -110,4 +110,49 @@ class ResumeTests(unittest.TestCase):
         (d/'worker.log').write_text('RuntimeError: pin drift\n')
         self.assertIsNone(resource_failure(self.adapter,self.chunks[2]['source_id'],'demucs'))
         self.assertEqual(self.adapter.calls,[])
+    def activate_split(self):
+        import mining_storage as storage
+        import types
+        self.extra=tempfile.TemporaryDirectory(prefix='orfeu-split-storage-',ignore_cleanup_errors=True)
+        self.addCleanup(self.extra.cleanup)
+        self.dest=Path(self.extra.name).resolve()/'artifacts'
+        (self.root/'orfeu_dados.json').write_text('{"schema":1}')
+        self.storage_disk=patch('mining_storage.shutil.disk_usage',return_value=types.SimpleNamespace(free=40*2**30))
+        self.storage_disk.start();self.addCleanup(self.storage_disk.stop)
+        storage.prepare(self.root,self.dest)
+        self.adapter.registry.roots=(self.media,self.dest/'gerados')
+        self.adapter.job_roots=(self.jobs,self.dest/'hybrid_separation_jobs')
+        self.adapter.jobs=self.dest/'hybrid_separation_jobs'
+    def test_split_legacy_interrupted_receipts_reused_and_new_segment_external(self):
+        self.activate_split()
+        self.test_interruption_resume_pause_then_idempotent_publish()
+        self.assertEqual(len(self.adapter.calls),1)
+        self.assertTrue((self.work/'pipeline-receipt.json').is_file())
+        self.assertFalse((self.dest/'gerados'/self.work.name).exists())
+        key,_,d=request_for(self.adapter,self.chunks[2]['source_id'],'demucs')
+        self.assertEqual(d.parent,self.dest/'hybrid_separation_jobs')
+        self.assertTrue((d/'worker-result.json').is_file())
+        self.assertFalse((self.jobs/key).exists())
+    def test_new_split_job_work_and_products_external(self):
+        self.activate_split()
+        import shutil
+        new=self.dest/'gerados'/'new-noise.wav'
+        sf.write(new,np.random.default_rng(999).uniform(-.01,.01,size=(RATE*10,CHANNELS)).astype('float32'),RATE,subtype='FLOAT')
+        key=sha(new);entry={'url':'/gerados/new-noise.wav','nome':'Synthetic noise fixture','tags':['fonte_original']}
+        self.pipeline.q=Tech(self.root,new,key);self.adapter.calls=[]
+        def decoded(ff,path,dst,duration,check,progress):
+            check();shutil.copyfile(path,dst);return sf.info(dst)
+        with patch.object(pipe,'listar',return_value=[entry]),patch.object(pipe,'add_som',side_effect=lambda *args,**kw:self.catalog.append(args)),patch.object(pipe,'guard',return_value=None),patch('psutil.cpu_percent',return_value=5.0),patch('psutil.virtual_memory',return_value=type('RAM',(),{'available':12*2**30})()),patch('audio_banks_r32.ingest',return_value=6),patch.object(pipe,'decode_full',side_effect=decoded),patch.object(self.pipeline,'run_analytics',return_value=None):
+            self.assertEqual(self.pipeline.start(entry['url'],True,key,'ungrouped'),key)
+            self.pipeline.worker.join(timeout=30);self.assertFalse(self.pipeline.worker.is_alive())
+            j=self.pipeline.status()['jobs'][key]
+            self.assertEqual(j['state'],'awaiting_validation',j)
+            self.assertEqual(len(self.adapter.calls),6)
+            w=self.dest/'gerados'/('.r15-'+key)
+            self.assertTrue((w/'pipeline-receipt.json').is_file())
+            self.assertFalse((self.media/w.name).exists())
+            self.assertTrue(all((self.dest/'gerados'/Path(x['url']).name).is_file() for x in j['products']))
+            self.assertTrue(all(not (self.media/Path(x['url']).name).exists() for x in j['products']))
+            self.assertEqual(sha(new),key)
+            self.assertEqual(sha(self.source),self.key)
 if __name__=='__main__':unittest.main()
