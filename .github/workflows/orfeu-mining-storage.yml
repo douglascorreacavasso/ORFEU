@@ -10,6 +10,7 @@ permissions:
 jobs:
   split:
     strategy:
+      fail-fast: false
       matrix:
         os: [windows-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
@@ -18,7 +19,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python -m pip install psutil numpy flask soundfile scipy
+      - run: python -m pip install -r programa/requirements-core.txt
       - run: python -m compileall -q programa
       - working-directory: programa
         run: python -m unittest test_mining_storage_split test_data_root test_mining_resume_r46 test_lazy_import_r44_public

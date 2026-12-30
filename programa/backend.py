@@ -1830,10 +1830,11 @@ def _resolver_local(url):
     rel = url.replace("\\", "/").lstrip("/")
     if rel.startswith("gerados/"):
         rel = rel[len("gerados/"):]
-    try:
-        mining=generated_mining(DATA_ROOT,rel)
-        if mining.is_file():return str(mining)
-    except ValueError:pass
+    if url.replace('\\\\','/').lstrip('/').startswith('gerados/'):
+        try:
+            mining=generated_mining(DATA_ROOT,rel)
+            return str(mining) if mining.is_file() else ''
+        except ValueError:return ''
     for cand in (os.path.join(OUT_DIR, rel), os.path.join(OUT_DIR, os.path.basename(rel)),
                  os.path.join(DATA_ROOT, url.lstrip("/"))):
         cand = os.path.realpath(cand)
