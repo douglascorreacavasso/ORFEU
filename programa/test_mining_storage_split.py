@@ -72,4 +72,22 @@ class SplitStorageTests(unittest.TestCase):
         r.register("new",new,hashlib.sha256(new.read_bytes()).hexdigest(),authorized=True)
         self.assertEqual(r.source_root(r.get("new")["path"]),new.parent)
 
+    def test_real_backend_http_split_read(self):
+        self.enable()
+        import subprocess,sys,os
+        new=self.dest/"gerados"/"new.wav";new.write_bytes(b"synthetic bytes for transport only")
+        code=r"""
+import backend,os
+from pathlib import Path
+root=Path(os.environ['ORFEU_DATA_DIR']); app=backend.app.test_client()
+assert app.get('/gerados/legacy.wav').data==b'synthetic legacy bytes'
+assert app.get('/gerados/new.wav').data==b'synthetic bytes for transport only'
+assert backend._resolver_local('/gerados/new.wav').endswith('new.wav')
+assert backend._resolver_local('/gerados/../orfeu_dados.json')==''
+assert app.get('/gerados/../orfeu_dados.json').status_code==404
+"""
+        env={**os.environ,"ORFEU_DATA_DIR":str(self.root)}
+        r=subprocess.run([sys.executable,"-c",code],cwd=Path(__file__).parent,env=env,capture_output=True,text=True,timeout=90)
+        self.assertEqual(r.returncode,0,r.stdout+"\n"+r.stderr)
+
 if __name__=="__main__":unittest.main()
