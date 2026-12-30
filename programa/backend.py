@@ -1830,7 +1830,7 @@ def _resolver_local(url):
     rel = url.replace("\\", "/").lstrip("/")
     if rel.startswith("gerados/"):
         rel = rel[len("gerados/"):]
-    if url.replace('\\\\','/').lstrip('/').startswith('gerados/'):
+    if url.replace('\\','/').lstrip('/').startswith('gerados/'):
         try:
             mining=generated_mining(DATA_ROOT,rel)
             return str(mining) if mining.is_file() else ''
