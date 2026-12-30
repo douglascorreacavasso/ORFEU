@@ -1,3 +1,4 @@
+from mining_storage import output_root, generated, ensure_free
 """Native, lazy and resumable ORFEU import queue. A selection reads metadata only.
 Only a user-authorized file selected in the desktop picker is materialized, one at a time,
 when processing is requested. No cloning, generation, voice identity or neural training.
@@ -43,7 +44,7 @@ def safe_group(group):
 class Queue:
     def __init__(self,app,root,ff,*,catalog_list=None,catalog_add=None,guard=None,mode='mining'):
         self.medindo=None;self.medidas_tentadas=set()
-        self.app=app;self.root=Path(root).resolve();self.out=self.root/'gerados';self.out.mkdir(parents=True,exist_ok=True)
+        self.app=app;self.root=Path(root).resolve();self.out=output_root(self.root);self.out.mkdir(parents=True,exist_ok=True)
         self.db=self.root/'dados_aprendizado'/'lazy_import_r44.sqlite3';self.db.parent.mkdir(parents=True,exist_ok=True)
         if catalog_list is None or catalog_add is None:
             from biblioteca import listar,add_som
@@ -99,12 +100,14 @@ class Queue:
             if 'fonte_original' not in (x.get('tags') or []) or (x.get('source_metadata') or {}).get('source_sha256')!=digest:continue
             u=x.get('url')
             if not isinstance(u,str) or not re.fullmatch(r'/gerados/[^/\\?#]+',u):continue
-            p=self.out/u.split('/')[-1]
-            if not p.is_symlink() and p.is_file() and p.resolve().parent==self.out.resolve() and sha_file(p)==digest:return x
+            p=generated(self.root,u.split('/')[-1],required=False)
+            if p.is_file() and sha_file(p)==digest:return x
         return None
     def _materialize(self,row,p,digest):
         # Single streaming copy during processing only. The user's original is never moved.
         if row['size']>500*1024*1024:raise ValueError('Arquivo excede limite de processamento de 500 MiB.')
+        try:ensure_free(self.root,self.root,self.out)
+        except OSError as e:raise MiningCheckpointHold(str(e)) from e
         ext=row['ext'];name='fonte_lazy_'+uuid.uuid4().hex+ext;dst=self.out/name
         with tempfile.TemporaryDirectory(dir=self.out,prefix='.lazy-r44-') as temp:
             q=Path(temp)/name;h=hashlib.sha256();total=0
@@ -128,7 +131,7 @@ class Queue:
         self.catalog_add(name_txt,url,tags=tags,tipo='musica',source_metadata=provenance)
         return {'nome':name_txt,'url':url,'tags':tags,'source_metadata':provenance}
     def _available(self):
-        self.guard()
+        self.guard();ensure_free(self.root,self.root,self.out)
         p=self.app.extensions.get('r15_pipeline')
         if self.analysis_mode=='mining' and (p is None or not p.status()['adapter_available']):raise RuntimeError('Separador local indisponível.')
         if p and (p.status()['running'] or p.status().get('worker_live')):raise RuntimeError('Outra mineração em curso.')

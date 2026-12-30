@@ -1,3 +1,4 @@
+from mining_storage import generated
 """R5 candidate display-name and image-cover overlay, isolated data root only."""
 import hashlib,json,math,os,pathlib,re,threading,io,secrets,time
 from flask import request,jsonify
@@ -110,8 +111,9 @@ def register(app,data):
         if 'fonte_original' in tags or 'importado' in tags:return None
         u=x.get('url')
         if not isinstance(u,str) or not re.fullmatch(r'/gerados/[^/\\?#]+\.(wav|mp3|flac|ogg|opus|m4a|aac|aiff?|wma|mp4|webm)',u,re.I):return None
-        artifact=output/pathlib.Path(u).name
-        if artifact.is_symlink() or not artifact.is_file() or artifact.resolve().parent!=output.resolve():return None
+        try:artifact=generated(data,pathlib.Path(u).name)
+        except (OSError,ValueError):return None
+        if not artifact.is_file():return None
         st=artifact.stat()
         if st.st_size<=0:return None
         return artifact,{'url':u,'bytes':st.st_size,'mtime_ns':st.st_mtime_ns}

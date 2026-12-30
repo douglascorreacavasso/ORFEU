@@ -1,3 +1,4 @@
+from mining_storage import roots as artifact_roots
 """Canonical desktop adapter for the opt-in DSP sidecar; no HTTP source grants."""
 import json
 import os
@@ -58,7 +59,7 @@ def register_desktop(app,root):
         import threadpoolctl
         with LOCK:
             if app.extensions.get("orfeu_hybrid_dsp"):return {"registered":True,"idempotent":True}
-            service=GuardedService(SourceRegistry(source),out,Router(legacy))
+            service=GuardedService(SourceRegistry(source,additional_roots=artifact_roots(root,'gerados')[1:]),out,Router(legacy))
             result=register(app,service)
             if result.get("registered"):
                 SERVICE=service

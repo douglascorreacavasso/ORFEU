@@ -1,3 +1,4 @@
+from mining_storage import generated
 """Bounded local embedded artwork only. Never decode audio/video frames or fetch covers."""
 from pathlib import Path
 from dataclasses import dataclass
@@ -305,8 +306,9 @@ class CoverStore:
   self.lock=threading.Lock()
  def source(self,url):
   if not isinstance(url,str) or not LOCAL.fullmatch(url):raise CoverError('origem não autorizada')
-  p=self.media/url.split('/')[-1]
-  if self.media.is_symlink() or p.is_symlink() or not p.is_file() or p.resolve().parent!=self.media.resolve():raise CoverError('origem local indisponível')
+  try:p=generated(self.root,url.split('/')[-1])
+  except ValueError as e:raise CoverError('origem local indisponível') from e
+  if not p.is_file():raise CoverError('origem local indisponível')
   return p
  def sig(self,p):
   s=p.stat();return {'bytes':s.st_size,'mtime_ns':s.st_mtime_ns,'device':int(s.st_dev),'inode':int(s.st_ino)}

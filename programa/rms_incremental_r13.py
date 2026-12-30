@@ -1,3 +1,4 @@
+from mining_storage import generated
 """Persistent technical-only measurement queue. No source audio output or training."""
 import hashlib, json, math, os, re, sqlite3, subprocess, threading, time, secrets
 from pathlib import Path
@@ -104,8 +105,8 @@ class Queue:
         c=sqlite3.connect(self.db,timeout=10);c.row_factory=sqlite3.Row;c.execute('PRAGMA busy_timeout=10000');return c
     def source(self,url):
         if not isinstance(url,str) or not URL.fullmatch(url):raise ValueError('URL inválida')
-        p=self.root/'gerados'/url.split('/')[-1]
-        if not p.is_file() or p.is_symlink() or p.resolve().parent!=(self.root/'gerados').resolve():raise ValueError('Original indisponível')
+        p=generated(self.root,url.split('/')[-1])
+        if not p.is_file():raise ValueError('Original indisponível')
         return p
     def add(self,url,title,digest=None):
         if self.foreign_owner:raise ValueError('Fila pertence a outra instância')

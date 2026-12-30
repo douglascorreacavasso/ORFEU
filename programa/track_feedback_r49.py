@@ -1,3 +1,4 @@
+from mining_storage import work as storage_work, generated
 """Per-estimated-track human feedback, technical review, and recipe queue.
 Additive to the existing knowledge DB. No approval, identity claim, deletion,
 weight training, or automatic recreation of missing musical content.
@@ -43,8 +44,8 @@ def select_product(pipeline,key,product_sha=None,product_label=None,*,verify=Fal
     j=pipeline.jobs.get(key)
     if not j or j.get('source_sha256')!=key or j.get('state') not in ('awaiting_validation','archived') or j.get('authorization')!='explicit-selected-local-original':
         raise ValueError('no finalized authorized mining source')
-    work=pipeline.root/'gerados'/('.r15-'+key)
-    owned(work,pipeline.root/'gerados')
+    work=storage_work(pipeline.root,key)
+    owned(work,work.parent)
     rec=parse(work/'pipeline-receipt.json')
     if rec.get('source_sha256')!=key or rec.get('receipt_sha256')!=j.get('receipt_sha256') or rec.get('schema')!='orfeu-r15-mining/1':
         raise ValueError('pipeline receipt mismatch')
@@ -57,7 +58,7 @@ def select_product(pipeline,key,product_sha=None,product_label=None,*,verify=Fal
     def resolve(item):
         u=item['url']
         if not isinstance(u,str) or not re.fullmatch(r'/gerados/[a-zA-Z0-9_.-]+\.wav',u):raise ValueError('product path')
-        p=owned(pipeline.root/'gerados'/u.split('/')[-1],pipeline.root/'gerados')
+        p=generated(pipeline.root,u.split('/')[-1])
         if verify and sha(p)!=item['sha256']:raise ValueError('product hash changed')
         return p
     path=resolve(target)
@@ -193,7 +194,7 @@ def reverify_measure(pipeline,key,target,rec,work,path,available=resource_ready)
     peers={};all_products=rec['products'];mixture=None
     for x in all_products:
         if x['label']==target['label']:continue
-        u=x['url'];p=owned(pipeline.root/'gerados'/u.split('/')[-1],pipeline.root/'gerados')
+        u=x['url'];p=generated(pipeline.root,u.split('/')[-1])
         a=sf.info(p)
         if sha(p)!=x['sha256'] or (a.frames,a.samplerate,a.channels)!=(info.frames,info.samplerate,info.channels):
             raise ValueError('peer estimate provenance mismatch')

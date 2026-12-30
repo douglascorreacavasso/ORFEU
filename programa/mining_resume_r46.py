@@ -1,3 +1,4 @@
+from mining_storage import directory as storage_job_dir, job_roots as storage_job_roots, source_root
 """R46 checkpoint validation and bounded resource retry for authorized local analysis only."""
 from pathlib import Path
 import hashlib,json,os,time,uuid
@@ -69,8 +70,9 @@ def recover_chunks(work,job,duration,check,on_chunk):
 def request_for(adapter,source_id,operation):
     row=adapter.registry.get(source_id)
     key=digest({'source_sha256':row['sha'],'operation':operation,'worker':WORKER_PINS['separation_worker.py']})
-    req={'schema':1,'id':key,'source_id':source_id,'source_root':str(adapter.registry.root),'source_path':str(row['path']),'source_sha256':row['sha'],'operation':operation,'confirmed':True}
-    return key,req,owned(adapter.jobs/key,adapter.jobs)
+    req={'schema':1,'id':key,'source_id':source_id,'source_root':str(source_root(adapter.registry,row['path'])),'source_path':str(row['path']),'source_sha256':row['sha'],'operation':operation,'confirmed':True}
+    d=storage_job_dir(adapter,key)
+    return key,req,owned(d,d.parent)
 
 def cached(adapter,source_id,operation):
     key,req,d=request_for(adapter,source_id,operation)
@@ -110,10 +112,13 @@ def resource_failure(adapter,source_id,operation):
     return key,req,d,st,log
 
 def verify_retry_history(adapter,key):
-    root=adapter.jobs/'.r46-resource-attempts'
+    for base in storage_job_roots(adapter):
+        _verify_retry_history_at(base,key)
+def _verify_retry_history_at(base,key):
+    root=base/'.r46-resource-attempts'
     hist=root/key
     if not hist.exists():return
-    owned(root,adapter.jobs);owned(hist,root)
+    owned(root,base);owned(hist,root)
     for d in hist.iterdir():
         owned(d,hist)
         if not d.is_dir():raise ValueError('unexpected archived attempt')
@@ -132,14 +137,14 @@ def archive_resource_failure(adapter,source_id,operation,max_attempts=2):
         key,req,d,st,log=failed
         f=adapter.futures.get(key)
         if f is not None and not f.done():raise ValueError('worker still owned')
-        parent=adapter.jobs/'.r46-resource-attempts';parent.mkdir(exist_ok=True);owned(parent,adapter.jobs)
+        parent=d.parent/'.r46-resource-attempts';parent.mkdir(exist_ok=True);owned(parent,d.parent)
         hist=parent/key;hist.mkdir(exist_ok=True);owned(hist,parent)
         verify_retry_history(adapter,key)
-        previous=[p for p in hist.iterdir() if p.is_dir()]
+        previous=[p for base in storage_job_roots(adapter) for p in (base/'.r46-resource-attempts'/key).glob('attempt-*') if p.is_dir()]
         if len(previous)>=max_attempts:raise ValueError('Limite de novas tentativas de recurso; falhas preservadas.')
         target=hist/('attempt-'+uuid.uuid4().hex);owned(target,hist)
         # Exact same-volume move of an immutable failed directory, never delete or overwrite.
-        if d.resolve().parent!=adapter.jobs.resolve() or d.name!=key or target.exists():raise ValueError('retry archive target')
+        if d.resolve().parent not in storage_job_roots(adapter) or d.name!=key or target.exists():raise ValueError('retry archive target')
         evidence={'job':key,'attempt':len(previous)+1,'status_sha256':sha(d/'status.json'),'request_sha256':sha(d/'request.json'),'worker_log_sha256':sha(log),'reason':{'timeout':'worker_timeout','interrupted':'host_restarted'}.get(st.get('state'),'worker_resource_guard'),'preserved_at':time.time()}
         d.rename(target)
         with (target/'retry-archive-receipt.json').open('xb') as out:out.write(canon(evidence))
