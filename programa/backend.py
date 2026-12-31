@@ -2790,7 +2790,7 @@ registrar_treino(app, os.path.join(DATA_ROOT, "dados_aprendizado"), OUT_DIR,
                  library_fn=_treino_biblioteca,prova_cover=_treino_prova_cover)
 
 from qualidade_sonora import registrar as registrar_qualidade
-registrar_qualidade(app, _resolver_local, OUT_DIR, MV._ffmpeg, BIB.add_som)
+registrar_qualidade(app, _resolver_local, OUT_DIR, MV._ffmpeg, BIB.add_som, data_root=DATA_ROOT)
 
 from extensao_musical import registrar as registrar_extensao
 def _gerar_extensao(contexto, inicio, fim, estilo, letra, lado):
