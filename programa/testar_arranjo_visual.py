@@ -148,7 +148,7 @@ def main():
                 page.screenshot(path="prints_reais/19_loops_sinteticos.png")
                 page.locator("#lp-arrange").click()
                 page.wait_for_function("document.querySelectorAll('.ar-clip').length===4")
-                page.evaluate("window.irPara('smr')")
+                page.evaluate("window.OFTelas.tecnica('smr')")
                 page.locator('#r5-smr-tabs [data-r5-perf="export"]').click()
                 page.wait_for_function("document.querySelector('#smr-status').textContent.includes('Pronto')")
                 page.locator("#smr-duracao").fill("4")

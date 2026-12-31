@@ -127,19 +127,29 @@ def processar(ff, src, dst, modo="uniformizar", alvo=-16, teto=-1.5, perfil="ori
             "perfil": perfil, "alvo_lufs": alvo, "teto_dbtp": teto, "avisos": avisos}
 
 
-def registrar(app, resolver, out_dir, ffmpeg, cadastrar):
+def registrar(app, resolver, out_dir, ffmpeg, cadastrar, *, data_root=None):
     from flask import request, jsonify
     out = Path(out_dir).resolve()
     pasta_hist = out / ".qualidade_historico"
+    if data_root is not None and out != (Path(data_root).resolve() / "gerados").resolve():
+        raise ValueError("Raiz da qualidade divergente.")
     def fonte(url):
         if not isinstance(url, str) or not url.startswith("/gerados/"):
             raise ValueError("Selecione um audio local da biblioteca.")
         rel = url.removeprefix("/gerados/")
         if not rel or "\\" in rel or any(x in ("", ".", "..") or x.startswith(".") for x in rel.split("/")):
             raise ValueError("Caminho de audio invalido.")
+        if data_root is not None:
+            # O mesmo contrato de localização da biblioteca recusa colisões,
+            # links, rotas ambíguas e volumes sem marcador válido.
+            from mining_storage import generated
+            esperado = generated(data_root, rel)
+        else:
+            esperado = (out / rel).resolve()
+            if not esperado.is_relative_to(out):
+                raise ValueError("Audio nao encontrado.")
         p = resolver(url)
-        esperado = (out / rel).resolve()
-        if not p or not Path(p).is_file() or Path(p).resolve() != esperado or not esperado.is_relative_to(out):
+        if not p or not Path(p).is_file() or Path(p).resolve() != esperado or not esperado.is_file():
             raise ValueError("Audio nao encontrado.")
         return p
     @app.get("/api/qualidade/historico")

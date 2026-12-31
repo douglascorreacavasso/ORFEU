@@ -15,6 +15,16 @@ SCREENS = [
     ("biblioteca",None,"13_biblioteca"),("motores",None,"14_motores"),
     ("orquestrador",None,"15_orquestrador"),("qualidade",None,"16_qualidade_sonora"),("smr",None,"20_mesa_smr")
 ]
+# R53 manteve as bancadas técnicas e redirecionou a navegação pública
+# para telas novas. Os dois contratos devem ser cobertos, não um fallback
+# para qualquer painel que esteja visível.
+TARGETS = {"compositor":"telaMusica","dj":"telaDJ","beatbox":"telaBeat","smr":"telaAsmr"}
+TECHNICAL = [
+    ("compositor",None,"26_tecnica_compositor"),
+    ("dj",None,"27_tecnica_dj"),
+    ("beatbox",None,"28_tecnica_beatbox"),
+    ("smr",None,"29_tecnica_smr"),
+]
 def main():
     url=sys.argv[1] if len(sys.argv)>1 else "http://127.0.0.1:7860"
     dest=Path(sys.argv[2] if len(sys.argv)>2 else "prints_reais")
@@ -26,11 +36,22 @@ def main():
         page.goto(url,wait_until="domcontentloaded")
         page.wait_for_function("typeof window.irPara === 'function'")
         failures=[]
-        for screen,tab,name in SCREENS:
+        routes = [(screen,tab,name,False) for screen,tab,name in SCREENS]
+        routes += [(screen,tab,name,True) for screen,tab,name in TECHNICAL]
+        for screen,tab,name,technical in routes:
             try:
-                page.evaluate("(id)=>window.irPara(id)",screen)
-                panel=page.locator("#scr-"+("codigo" if screen in ("dj","beatbox") else screen))
+                if technical:
+                    page.evaluate("(id)=>window.OFTelas.tecnica(id)",screen)
+                    target="codigo" if screen in ("dj","beatbox") else screen
+                else:
+                    page.evaluate("(id)=>window.irPara(id)",screen)
+                    target=TARGETS.get(screen,screen)
+                panel=page.locator("#scr-"+target+".active")
                 panel.wait_for(state="visible",timeout=10000)
+                assert page.locator("#stage .screen.active").count()==1, "Mais de uma tela ativa"
+                if not technical and screen in TARGETS:
+                    # Renderização R53 é assíncrona; não capturar a tela vazia.
+                    panel.locator(".of-tela > *:visible").first.wait_for(state="visible",timeout=10000)
                 if tab:
                     panel.locator('[data-voztab="'+tab+'"]').click()
                 page.wait_for_timeout(1000)
